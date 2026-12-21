@@ -43,6 +43,15 @@ def languages
 end
 
 # A published app sends its changes for review in the Play Console; a draft app rejects the flag.
+# The newest version code of a track: supply needs a release on the track for an upload of the
+# listing.
+def track_release(options)
+  track = (options[:track] || "internal").to_s
+  codes = google_play_track_version_codes(package_name: PACKAGE, json_key_data: ENV["SUPPLY_JSON_KEY_DATA"], track: track)
+  UI.user_error!("the track #{track} has no release; upload a bundle first") if codes.empty?
+  [track, codes.max]
+end
+
 def not_sent_for_review(options)
   status = (options[:release_status] || "draft").to_s
   UI.user_error!("release_status must be one of #{RELEASE_STATUSES.join(', ')}") unless RELEASE_STATUSES.include?(status)
@@ -93,12 +102,15 @@ platform :android do
   lane :upload_listing do |options|
     UI.user_error!("SUPPLY_JSON_KEY_DATA is not set") if ENV["SUPPLY_JSON_KEY_DATA"].to_s.empty?
 
+    track, version_code = track_release(options)
     Dir.mktmpdir("quire-listing") do |staged|
       sh(python, STORE, "--platform", "android", "--screenshots", FRAMED_DIR, "--stage", staged)
       upload_to_play_store(
         package_name: PACKAGE,
         json_key_data: ENV["SUPPLY_JSON_KEY_DATA"],
         metadata_path: staged,
+        track: track,
+        version_code: version_code,
         skip_upload_apk: true,
         skip_upload_aab: true,
         skip_upload_metadata: true,
@@ -116,16 +128,13 @@ platform :android do
   lane :listing do |options|
     UI.user_error!("SUPPLY_JSON_KEY_DATA is not set") if ENV["SUPPLY_JSON_KEY_DATA"].to_s.empty?
 
-    # supply needs a release on a track for an upload of the listing.
-    track = (options[:track] || "internal").to_s
-    codes = google_play_track_version_codes(package_name: PACKAGE, json_key_data: ENV["SUPPLY_JSON_KEY_DATA"], track: track)
-    UI.user_error!("the track #{track} has no release; upload a bundle first") if codes.empty?
+    track, version_code = track_release(options)
     upload_to_play_store(
       package_name: PACKAGE,
       json_key_data: ENV["SUPPLY_JSON_KEY_DATA"],
       metadata_path: METADATA_DIR,
       track: track,
-      version_code: codes.max,
+      version_code: version_code,
       skip_upload_apk: true,
       skip_upload_aab: true,
       skip_upload_changelogs: true,

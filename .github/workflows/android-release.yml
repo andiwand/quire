@@ -197,4 +197,4 @@ jobs:
         run: bundle exec fastlane listing "track:${TRACK}" "release_status:${RELEASE_STATUS}"
 
       - name: Upload the screenshots
-        run: bundle exec fastlane upload_listing "release_status:${RELEASE_STATUS}"
+        run: bundle exec fastlane upload_listing "track:${TRACK}" "release_status:${RELEASE_STATUS}"
