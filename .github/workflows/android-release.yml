@@ -11,6 +11,11 @@
 # permission "Release apps to testing tracks". The app must exist in the Play Console. Without the
 # key, the workflow skips the upload with a notice. The repository variable PLAY_RELEASE_STATUS is
 # draft (the default; a draft app accepts only draft releases) or completed.
+#
+# After the upload, the job listing fills the store listing: the texts, the icon and the feature
+# graphic (lane listing), and the screenshots (lane upload_listing). screenshots.yml takes the
+# screenshots of the same commit. The service account needs "Manage store presence".
+# A manual run with listing_only fills the listing again and builds nothing.
 name: android-release
 
 on:
@@ -27,11 +32,19 @@ on:
         type: choice
         options: [none, internal, alpha, beta, production]
         default: none
+      listing_only:
+        description: Fill the store listing again (texts, icon, screenshots) and build nothing
+        type: boolean
+        default: false
 
 jobs:
   apk:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'android-v')
+    if: (github.event_name == 'workflow_dispatch' && !inputs.listing_only) || startsWith(github.event.release.tag_name, 'android-v')
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.app.outputs.version }}
+      track: ${{ steps.app.outputs.track }}
+      uploaded: ${{ steps.play.outputs.upload }}
     permissions:
       contents: write
     defaults:
@@ -75,7 +88,9 @@ jobs:
           if [ -n "${KEYSTORE_BASE64}" ]; then
             echo "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
             export QUIRE_KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
-            ./gradlew :app:assembleRelease :app:bundleRelease
+            # Two builds: the app bundle is built without the ABI splits of the APKs.
+            ./gradlew :app:assembleRelease
+            ./gradlew :app:bundleRelease
             for apk in app/build/outputs/apk/release/*.apk; do
               abi="$(basename "${apk}" .apk)"; abi="${abi#app-}"; abi="${abi%-release}"
               cp "${apk}" "out/open-scanner-${QUIRE_VERSION}-${abi}.apk"
@@ -142,3 +157,44 @@ jobs:
           "aab:${PWD}/out/open-scanner-${VERSION}.aab"
           "mapping:${PWD}/out/open-scanner-${VERSION}-mapping.txt"
           "track:${TRACK}" "release_status:${RELEASE_STATUS}" "version:${VERSION}"
+
+  screenshots:
+    if: >-
+      startsWith(github.event.release.tag_name, 'android-v') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.listing_only || inputs.track != 'none'))
+    uses: ./.github/workflows/screenshots.yml
+    with:
+      platform: android
+
+  listing:
+    needs: [apk, screenshots]
+    if: >-
+      !cancelled() && needs.screenshots.result == 'success' &&
+      (needs.apk.outputs.uploaded == 'true' || (github.event_name == 'workflow_dispatch' && inputs.listing_only))
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: android
+    env:
+      SUPPLY_JSON_KEY_DATA: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+      TRACK: ${{ needs.apk.outputs.track || 'internal' }}
+      RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: framed-android
+          path: android/fastlane
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      # The listing needs a release on the track, which the job apk has uploaded.
+      - name: Upload the texts, the icon and the feature graphic
+        run: bundle exec fastlane listing "track:${TRACK}" "release_status:${RELEASE_STATUS}"
+
+      - name: Upload the screenshots
+        run: bundle exec fastlane upload_listing "release_status:${RELEASE_STATUS}"

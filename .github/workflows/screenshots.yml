@@ -1,0 +1,210 @@
+# The store screenshots (screenshots/README.md), taken in CI: a capture job for each device, then a
+# job that checks the complete set of each platform and keeps it as the artifact framed-<platform>.
+#
+# The release workflows call this workflow, so a release uploads the screenshots of its own commit
+# (android-release.yml, ios-release.yml). A manual run takes them only, to look at them.
+#
+# The Android artifact also has the feature graphic, which storeframe draws from the captures.
+name: screenshots
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: all, android, or ios
+        type: string
+        default: all
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: The platform
+        type: choice
+        options: [all, android, ios]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: android (phone)
+    if: inputs.platform != 'ios'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Install storeframe
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r scripts/requirements-dev.txt
+
+      # The newest Pixel Pro profile of the runner.
+      - name: Pick the device profile
+        id: avd
+        run: |
+          candidates="pixel_9_pro pixel_9_pro_xl pixel_8_pro pixel_7_pro"
+          known="$("${ANDROID_HOME}/cmdline-tools/latest/bin/avdmanager" list device -c)"
+          for profile in ${candidates}; do
+            if grep -qx "${profile}" <<< "${known}"; then
+              echo "profile=${profile}" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+          done
+          echo "::error::The runner has none of the device profiles ${candidates}"
+          exit 1
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Capture and frame
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: ${{ steps.avd.outputs.profile }}
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-snapshot-load -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-metrics
+          working-directory: android
+          script: bundle exec fastlane screenshots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: framed-android-phone
+          path: |
+            android/fastlane/framed
+            android/fastlane/metadata/android/en-US/images/featureGraphic.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-android-phone
+          path: android/fastlane/screenshots
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-android
+          path: |
+            android/app/build/reports/androidTests
+            android/app/build/outputs/androidTest-results
+          if-no-files-found: ignore
+
+  ios:
+    name: ios (${{ matrix.device }})
+    if: inputs.platform != 'android'
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, ipad]
+    env:
+      QUIRE_SCREENSHOT_DEVICE: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen and storeframe
+        run: |
+          brew install xcodegen
+          python3 -m venv .venv
+          .venv/bin/pip install -r scripts/requirements-dev.txt
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Capture and frame
+        working-directory: ios
+        run: bundle exec fastlane screenshots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: framed-ios-${{ matrix.device }}
+          path: ios/fastlane/framed
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-ios-${{ matrix.device }}
+          path: |
+            ios/fastlane/screenshots
+            ~/Library/Logs/snapshot
+          if-no-files-found: ignore
+
+  # The complete set of a platform: the framed images of all its devices, checked.
+  set:
+    name: set (${{ matrix.platform }})
+    needs: [android, ios]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, ios]
+    steps:
+      - name: Skip the other platform
+        id: wanted
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          WANTED: ${{ inputs.platform }}
+          RESULT: ${{ matrix.platform == 'android' && needs.android.result || needs.ios.result }}
+        run: |
+          if [ "${WANTED}" != all ] && [ "${WANTED}" != "${PLATFORM}" ]; then
+            echo "run=false" >> "${GITHUB_OUTPUT}"
+          elif [ "${RESULT}" != success ]; then
+            echo "::error::The capture of ${PLATFORM} did not succeed (${RESULT})"
+            exit 1
+          else
+            echo "run=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.wanted.outputs.run == 'true'
+
+      - uses: actions/download-artifact@v4
+        if: steps.wanted.outputs.run == 'true'
+        with:
+          pattern: framed-${{ matrix.platform }}-*
+          merge-multiple: true
+          path: ${{ matrix.platform }}/fastlane${{ matrix.platform == 'ios' && '/framed' || '' }}
+
+      - name: Check the set
+        if: steps.wanted.outputs.run == 'true'
+        run: python3 scripts/screenshots/store.py --platform ${{ matrix.platform }} --screenshots ${{ matrix.platform }}/fastlane/framed
+
+      # Unpacked into android/fastlane: the framed images and the feature graphic.
+      - uses: actions/upload-artifact@v4
+        if: steps.wanted.outputs.run == 'true' && matrix.platform == 'android'
+        with:
+          name: framed-android
+          path: |
+            android/fastlane/framed
+            android/fastlane/metadata/android/en-US/images/featureGraphic.png
+
+      # Unpacked into ios/fastlane/framed.
+      - uses: actions/upload-artifact@v4
+        if: steps.wanted.outputs.run == 'true' && matrix.platform == 'ios'
+        with:
+          name: framed-ios
+          path: ios/fastlane/framed

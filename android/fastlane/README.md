@@ -39,6 +39,14 @@ Upload the framed screenshots to Google Play (images only, no app and no text)
 
 Upload the store listing to Google Play (the texts, the icon, the feature graphic)
 
+### android deploy
+
+```sh
+[bundle exec] fastlane android deploy
+```
+
+Upload an app bundle to a track of Google Play (aab:, mapping:, track:, release_status:, version:)
+
 ----
 
 This README.md is auto-generated and will be re-generated every time [_fastlane_](https://fastlane.tools) is run.

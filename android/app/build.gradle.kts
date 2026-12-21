@@ -51,10 +51,13 @@ android {
 
     // OpenCV and Tesseract are native: one APK per ABI keeps each small. Phones are arm64 or (old)
     // armv7; x86_64 is for the emulator. Google Play gets the app bundle; the GitHub release also
-    // gets the universal APK, because the APKs of the ABIs share one version code.
+    // gets the universal APK, because the APKs of the ABIs share one version code. A build of the
+    // app bundle has no splits: the Android Gradle Plugin cannot shrink the resources of both.
+    val buildsBundle =
+        gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
     splits {
         abi {
-            isEnable = true
+            isEnable = !buildsBundle
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true

@@ -10,6 +10,11 @@
 # Store Connect and an App Store provisioning profile for at.stefl.quire; the workflow downloads it.
 #
 # A manual run uploads only with `upload`.
+#
+# After the upload, the job listing fills App Store Connect for the version: the texts of
+# metadata/ (lane listing, which also makes the version or renames the draft) and the screenshots
+# (lane upload_listing). screenshots.yml takes the screenshots of the same commit. The icon comes
+# from the build. A manual run with listing_only fills the listing again and builds nothing.
 name: ios-release
 
 on:
@@ -25,15 +30,22 @@ on:
         description: Upload the build to TestFlight
         type: boolean
         default: false
+      listing_only:
+        description: Fill the store listing of the version again (texts, screenshots) and build nothing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   ipa:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'ios-v')
+    if: (github.event_name == 'workflow_dispatch' && !inputs.listing_only) || startsWith(github.event.release.tag_name, 'ios-v')
     runs-on: macos-26
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.app.outputs.version }}
+      uploaded: ${{ steps.upload.outcome == 'success' }}
     env:
       TAG: ${{ github.event.release.tag_name }}
       INPUT_VERSION: ${{ inputs.version }}
@@ -120,6 +132,7 @@ jobs:
             ios/build/ipa/*.dSYM.zip
 
       - name: Upload to TestFlight
+        id: upload
         if: steps.credentials.outputs.present == 'true' && (github.event_name == 'release' || inputs.upload)
         working-directory: ios
         env:
@@ -127,3 +140,44 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}
         run: bundle exec fastlane upload_build
+
+  screenshots:
+    if: >-
+      startsWith(github.event.release.tag_name, 'ios-v') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.listing_only || inputs.upload))
+    uses: ./.github/workflows/screenshots.yml
+    with:
+      platform: ios
+
+  listing:
+    needs: [ipa, screenshots]
+    if: >-
+      !cancelled() && needs.screenshots.result == 'success' &&
+      (needs.ipa.outputs.uploaded == 'true' || (github.event_name == 'workflow_dispatch' && inputs.listing_only))
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}
+      VERSION: ${{ needs.ipa.outputs.version || inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: framed-ios
+          path: ios/fastlane/framed
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Upload the texts
+        run: bundle exec fastlane listing "version:${VERSION}"
+
+      - name: Upload the screenshots
+        run: bundle exec fastlane upload_listing "version:${VERSION}"
