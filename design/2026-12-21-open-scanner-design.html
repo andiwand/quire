@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quire · Open Scanner — Design · 2026-12-21</title>
+<meta name="claude:search" content="A design document for an open-source phone document scanner app: logo concepts, colour and type system, a UX workflow diagram, eleven iPhone and Android screen mock-ups, UI components and motion notes, and a landing page mock-up for a GitHub Pages website. Dark hero with indigo and mint accents on warm paper backgrounds; all graphics are inline SVG.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%234B4BF0'/%3E%3Cpath d='M40 32h20l14 14v26a4 4 0 0 1-4 4H40a4 4 0 0 1-4-4V36a4 4 0 0 1 4-4z' fill='%23fff'/%3E%3Crect x='28' y='57' width='52' height='4' rx='2' fill='%232EE6B8'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#0F1424; --ink-2:#2A3145; --muted:#6B7287; --line:#E4E2DA; --paper:#F6F4EE; --card:#FFFFFF;
+  --indigo:#4B4BF0; --indigo-d:#3232C8; --violet:#8A5CF6; --mint:#2EE6B8; --mint-d:#12B892; --coral:#FF6B4A; --amber:#FFB547;
+  --grad: linear-gradient(135deg,#5B5BF7 0%,#7B5CF6 45%,#2EE6B8 130%);
+  --r-lg:22px; --r-md:14px; --r-sm:10px;
+  --shadow: 0 1px 2px rgba(15,20,36,.06), 0 8px 24px rgba(15,20,36,.08);
+  --font: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--text);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;line-height:1.5}
+a{color:var(--indigo)}
+svg{display:block}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+h1,h2,h3,h4{font-family:var(--font);letter-spacing:-.02em;margin:0}
+h2{font-size:40px;line-height:1.1;margin-bottom:12px}
+h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 12px}
+.eyebrow{font:600 12px/1 var(--text);letter-spacing:.14em;text-transform:uppercase;color:var(--indigo);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:22px;height:2px;border-radius:2px;background:var(--grad)}
+.lead{font-size:18px;color:var(--ink-2);max-width:760px}
+section{padding:96px 0;border-top:1px solid var(--line)}
+.small{font-size:13px;color:var(--muted)}
+code,.mono{font-family:var(--mono);font-size:.9em}
+code{background:rgba(75,75,240,.08);padding:2px 6px;border-radius:6px}
+
+/* top nav */
+.topnav{position:sticky;top:0;z-index:50;backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);background:rgba(246,244,238,.78);border-bottom:1px solid rgba(15,20,36,.06)}
+.topnav .wrap{display:flex;align-items:center;gap:28px;height:60px}
+.topnav .brand{display:flex;align-items:center;gap:10px;font:700 17px var(--font);text-decoration:none;color:var(--ink)}
+.topnav nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.topnav nav a{font-size:13px;font-weight:500;text-decoration:none;color:var(--ink-2);padding:7px 12px;border-radius:99px}
+.topnav nav a:hover{background:rgba(15,20,36,.06)}
+
+/* hero */
+.hero{background:radial-gradient(1200px 500px at 85% -10%,rgba(46,230,184,.25),transparent 60%),radial-gradient(900px 600px at 0% 0%,rgba(91,91,247,.35),transparent 60%),#0D1120;color:#fff;padding:110px 0 90px;border:0;overflow:hidden;position:relative}
+.hero .grid{display:grid;grid-template-columns:1.2fr 1fr;gap:56px;align-items:center}
+.hero h1{font-size:64px;line-height:1.02;letter-spacing:-.035em;margin:18px 0 20px}
+.hero h1 .g{background:linear-gradient(90deg,#9C9CFF,#2EE6B8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:rgba(255,255,255,.74);font-size:18px;max-width:560px}
+.meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#fff}
+.hero .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px var(--mint)}
+
+.cards{display:grid;gap:18px}
+.c2{grid-template-columns:repeat(2,1fr)} .c3{grid-template-columns:repeat(3,1fr)} .c4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--card);border-radius:var(--r-lg);padding:24px;box-shadow:var(--shadow);border:1px solid rgba(15,20,36,.04)}
+.card .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(75,75,240,.1);color:var(--indigo);margin-bottom:14px}
+.card p{color:var(--ink-2);font-size:14px;margin:0}
+.num{font:800 13px var(--font);color:var(--indigo)}
+
+/* logo section */
+.logo-stage{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+.logo-hero{background:#0D1120;border-radius:28px;display:grid;place-items:center;padding:50px;position:relative;overflow:hidden;min-height:420px}
+.logo-hero::after{content:"";position:absolute;inset:0;background:radial-gradient(400px 300px at 50% 40%,rgba(91,91,247,.35),transparent 70%)}
+.logo-hero>*{position:relative;z-index:1}
+.tile{border-radius:22px;display:grid;place-items:center;padding:26px;min-height:200px;position:relative}
+.tile .lbl{position:absolute;left:16px;bottom:12px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.6}
+.sizes{display:flex;align-items:flex-end;gap:22px}
+.concepts .card{display:flex;flex-direction:column;gap:14px}
+.concepts .art{background:var(--paper);border-radius:16px;display:grid;place-items:center;height:190px}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(46,230,184,.18);color:#0A8A6C;letter-spacing:.02em}
+.badge.alt{background:rgba(15,20,36,.06);color:var(--muted)}
+
+/* palette */
+.sw{border-radius:18px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.sw .c{height:110px;padding:14px;color:#fff;font:600 12px var(--mono);display:flex;align-items:flex-end}
+.sw .t{padding:12px 14px;font-size:13px}
+.sw .t b{display:block;font-family:var(--font)}
+.type-row{display:grid;grid-template-columns:160px 1fr 200px;gap:18px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line)}
+.type-row:last-child{border:0}
+
+/* flow */
+.flow{background:#fff;border-radius:28px;padding:28px;box-shadow:var(--shadow);overflow-x:auto}
+.flow svg text{font-family:var(--text)}
+
+/* phones */
+.phones{display:flex;flex-wrap:wrap;gap:46px 34px;justify-content:center;margin-top:44px}
+.shot{width:300px}
+.shot .cap{margin-top:18px}
+.shot .cap .n{font:800 12px var(--font);color:var(--indigo);letter-spacing:.06em}
+.shot .cap h4{font-size:17px;margin:2px 0 4px}
+.shot .cap p{font-size:13px;color:var(--muted);margin:0}
+.phone{width:300px;height:640px;border-radius:50px;background:#0B0D14;padding:9px;box-shadow:0 0 0 1.5px #2A2F3E inset,0 30px 60px -20px rgba(15,20,36,.45),0 12px 24px -12px rgba(15,20,36,.3);position:relative}
+.screen{width:100%;height:100%;border-radius:41px;overflow:hidden;position:relative;background:var(--paper);font-size:13px;color:var(--ink)}
+.screen.dark{background:#07090F;color:#fff}
+.sb{height:46px;display:flex;justify-content:space-between;align-items:center;padding:6px 28px 0 30px;font:600 14px var(--text);position:relative;z-index:5}
+.sb .r{display:flex;gap:5px;align-items:center}
+.island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:96px;height:28px;border-radius:20px;background:#000;z-index:6}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:112px;height:4.5px;border-radius:4px;background:var(--ink);opacity:.85;z-index:6}
+.dark .homebar{background:#fff}
+.scr-pad{padding:6px 18px}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.ibtn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(15,20,36,.06);color:var(--ink)}
+.dark .ibtn{background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(10px)}
+.ltitle{font:800 28px/1.1 var(--font);letter-spacing:-.03em}
+.sub{font-size:12px;color:var(--muted)}
+.list{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(15,20,36,.05)}
+.li{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid #EFEDE6}
+.li:last-child{border:0}
+.li .tx{flex:1;min-width:0}
+.li .tx b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .tx span{font-size:11.5px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb{width:34px;height:44px;border-radius:6px;background:#fff;box-shadow:0 0 0 1px #E6E3DA,0 2px 6px rgba(15,20,36,.1);overflow:hidden;flex:none}
+.sect{font:700 11px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 4px 8px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:16px;font:700 15px var(--font);border:0}
+.btn.pri{background:var(--indigo);color:#fff;box-shadow:0 8px 20px -8px rgba(75,75,240,.8)}
+.btn.sec{background:rgba(15,20,36,.06);color:var(--ink)}
+.btn.glass{background:rgba(255,255,255,.14);color:#fff}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:99px;background:#fff;border:1px solid #E6E3DA;font-size:12px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.sug{background:rgba(75,75,240,.08);border-color:rgba(75,75,240,.2);color:var(--indigo)}
+.seg{display:flex;background:rgba(15,20,36,.06);border-radius:12px;padding:3px}
+.seg span{flex:1;text-align:center;font-size:12px;font-weight:600;padding:7px 0;border-radius:9px;color:var(--ink-2)}
+.seg span.on{background:#fff;box-shadow:0 1px 3px rgba(15,20,36,.15);color:var(--ink)}
+.dark .seg{background:rgba(255,255,255,.1)} .dark .seg span{color:rgba(255,255,255,.7)} .dark .seg span.on{background:rgba(255,255,255,.95);color:var(--ink)}
+.banner{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:14px;font-size:12px}
+.banner.wait{background:#FFF4E2;color:#7A4A00}
+.banner.ok{background:#E3FBF4;color:#086650}
+.toggle{width:42px;height:26px;border-radius:99px;background:var(--mint-d);position:relative;flex:none}
+.toggle::after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.toggle.off{background:#D9D7D0} .toggle.off::after{right:auto;left:3px}
+.field{background:#fff;border-radius:14px;padding:9px 14px;border:1px solid #E6E3DA}
+.field label{display:block;font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.field div{font-size:14px;font-weight:500}
+.field.focus{border-color:var(--indigo);box-shadow:0 0 0 4px rgba(75,75,240,.12)}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid #CFCCC3;flex:none}
+.radio.on{border:6px solid var(--indigo)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:30px 30px 0 0;box-shadow:0 -20px 40px rgba(0,0,0,.25);padding:10px 16px 30px}
+.grab{width:38px;height:5px;border-radius:5px;background:#CFCCC3;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(7,9,15,.45)}
+.android{font-family:Roboto,"Google Sans",system-ui,sans-serif}
+.android .sb{padding:8px 22px 0 24px;height:36px;font-size:13px;font-weight:500}
+.android .punch{position:absolute;top:13px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000;z-index:6}
+.android .gest{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);width:90px;height:4px;border-radius:4px;background:#1b1b1f;opacity:.7}
+
+/* components */
+.comp{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.kv{display:grid;grid-template-columns:200px 1fr;gap:6px 22px;font-size:14px}
+.kv dt{font-weight:600}
+.kv dd{margin:0;color:var(--ink-2)}
+table.t{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+table.t th,table.t td{text-align:left;padding:13px 16px;border-bottom:1px solid #EFEDE6;vertical-align:top}
+table.t th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:#FBFAF7}
+table.t tr:last-child td{border:0}
+
+/* browser */
+.browser{border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 40px 80px -30px rgba(15,20,36,.45),0 0 0 1px rgba(15,20,36,.08);margin-top:40px}
+.browser .bar{height:44px;background:#ECEAE4;display:flex;align-items:center;gap:8px;padding:0 16px}
+.browser .bar i{width:12px;height:12px;border-radius:50%;background:#FF5F57;display:block}
+.browser .bar i:nth-child(2){background:#FEBC2E}.browser .bar i:nth-child(3){background:#28C840}
+.browser .url{margin:0 auto;background:#fff;border-radius:8px;padding:5px 60px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.site{font-family:var(--text)}
+.site .snav{display:flex;align-items:center;gap:26px;padding:18px 48px;background:#0D1120;color:#fff}
+.site .snav a{color:rgba(255,255,255,.75);text-decoration:none;font-size:14px}
+.site .shero{background:radial-gradient(700px 400px at 80% 20%,rgba(46,230,184,.22),transparent 60%),radial-gradient(700px 500px at 10% 0%,rgba(91,91,247,.4),transparent 60%),#0D1120;color:#fff;padding:60px 48px 0;display:grid;grid-template-columns:1.15fr 1fr;gap:30px;overflow:hidden}
+.site .shero h1{font-size:54px;line-height:1.02;letter-spacing:-.035em}
+.store{display:inline-flex;align-items:center;gap:10px;background:#fff;color:var(--ink);border-radius:14px;padding:10px 16px;font-weight:700;font-size:14px}
+.store small{display:block;font-size:10px;font-weight:500;color:var(--muted)}
+.store.d{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18)}
+.store.d small{color:rgba(255,255,255,.6)}
+.ssec{padding:64px 48px}
+.ssec h2{font-size:36px;text-align:center}
+.ssec .c{text-align:center;color:var(--muted);max-width:560px;margin:0 auto 36px}
+.step{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.step .bub{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:var(--grad);color:#fff;box-shadow:0 14px 30px -12px rgba(75,75,240,.8)}
+.dest{display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:14px 16px;box-shadow:var(--shadow);font-weight:600}
+.sfoot{background:#0D1120;color:rgba(255,255,255,.6);padding:30px 48px;display:flex;gap:30px;font-size:13px;align-items:center}
+
+@keyframes beam{0%{transform:translateY(0)}50%{transform:translateY(250px)}100%{transform:translateY(0)}}
+@keyframes ring{from{stroke-dashoffset:220}to{stroke-dashoffset:0}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.beam{animation:beam 3.2s ease-in-out infinite}
+.ringp{stroke-dasharray:220;animation:ring 1.6s ease-out infinite}
+.pop{animation:pop .9s cubic-bezier(.2,.8,.2,1.2) both}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.beam,.ringp,.pop,.pulse{animation:none}}
+@media (max-width:900px){.hero .grid,.logo-stage,.site .shero{grid-template-columns:1fr}.c3,.c4{grid-template-columns:1fr 1fr}h2{font-size:30px}.hero h1{font-size:44px}}
+
+.screen.android .homebar{display:none}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="g-brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6363FA"/><stop offset=".55" stop-color="#4B4BF0"/><stop offset="1" stop-color="#2D2DB8"/></linearGradient>
+<linearGradient id="g-brand2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5B5BF7"/><stop offset=".6" stop-color="#7B5CF6"/><stop offset="1" stop-color="#2EE6B8"/></linearGradient>
+<radialGradient id="g-shine" cx=".3" cy=".15" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="g-beam" x1="0" x2="1"><stop offset="0" stop-color="#2EE6B8" stop-opacity="0"/><stop offset=".2" stop-color="#2EE6B8"/><stop offset=".8" stop-color="#2EE6B8"/><stop offset="1" stop-color="#2EE6B8" stop-opacity="0"/></linearGradient>
+<linearGradient id="g-table" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#3B302A"/><stop offset="1" stop-color="#15100D"/></linearGradient>
+<filter id="f-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
+<filter id="f-shadow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-flash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z"/></symbol>
+<symbol id="i-cloudoff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5zM3 3l18 18"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-rotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+<symbol id="i-crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6 7l1 12.5a2 2 0 0 0 2 1.5h6a2 2 0 0 0 2-1.5L18 7"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5a2 2 0 0 1 2-2h2.2l1.8-2.5h6l1.8 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+<symbol id="i-shieldok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-4.5"/></symbol>
+<symbol id="i-pages" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.8L2.8 15a1.5 1.5 0 0 1 2.4-1.8L8 16"/></symbol>
+<symbol id="i-drag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+<symbol id="i-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 16l3.5-8.5 3.5 8.5M9.7 13.3h4.6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4M18.7 18.7l-1.4-1.4M6.7 6.7 5.3 5.3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+<symbol id="i-battery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="17" height="10" rx="3"/><path d="M22 10.5v3"/><rect x="4.5" y="9" width="11" height="6" rx="1.5" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18v-2M8.5 18v-5M13 18v-8M17.5 18V6" stroke-width="2.6"/></symbol>
+
+<!-- document artwork (A4, 210x297) -->
+<symbol id="doc-inv" viewBox="0 0 210 297">
+  <rect width="210" height="297" fill="#FFFDF8"/>
+  <rect x="18" y="20" width="26" height="26" rx="6" fill="#F0A03C"/><rect x="50" y="24" width="60" height="7" rx="3" fill="#2A3145"/><rect x="50" y="36" width="40" height="5" rx="2.5" fill="#B9B6AD"/>
+  <rect x="140" y="22" width="52" height="5" rx="2.5" fill="#B9B6AD"/><rect x="150" y="32" width="42" height="5" rx="2.5" fill="#B9B6AD"/>
+  <rect x="18" y="66" width="70" height="5" rx="2.5" fill="#B9B6AD"/><rect x="18" y="76" width="56" height="5" rx="2.5" fill="#B9B6AD"/><rect x="18" y="86" width="62" height="5" rx="2.5" fill="#B9B6AD"/>
+  <rect x="18" y="110" width="120" height="10" rx="3" fill="#2A3145"/>
+  <rect x="18" y="132" width="174" height="12" fill="#EEEAE0"/>
+  <g fill="#C9C6BD"><rect x="18" y="152" width="96" height="5" rx="2.5"/><rect x="160" y="152" width="32" height="5" rx="2.5"/><rect x="18" y="166" width="80" height="5" rx="2.5"/><rect x="160" y="166" width="32" height="5" rx="2.5"/><rect x="18" y="180" width="104" height="5" rx="2.5"/><rect x="160" y="180" width="32" height="5" rx="2.5"/><rect x="18" y="194" width="70" height="5" rx="2.5"/><rect x="160" y="194" width="32" height="5" rx="2.5"/></g>
+  <rect x="110" y="212" width="82" height="1.5" fill="#2A3145"/><rect x="118" y="222" width="40" height="7" rx="3" fill="#2A3145"/><rect x="166" y="222" width="26" height="7" rx="3" fill="#2A3145"/>
+  <g fill="#D8D5CC"><rect x="18" y="252" width="174" height="4" rx="2"/><rect x="18" y="262" width="150" height="4" rx="2"/><rect x="18" y="272" width="120" height="4" rx="2"/></g>
+</symbol>
+<symbol id="doc-let" viewBox="0 0 210 297">
+  <rect width="210" height="297" fill="#FFFDF8"/>
+  <circle cx="34" cy="34" r="13" fill="#4B4BF0" opacity=".85"/><rect x="54" y="28" width="70" height="7" rx="3" fill="#2A3145"/><rect x="54" y="40" width="46" height="4" rx="2" fill="#B9B6AD"/>
+  <g fill="#B9B6AD"><rect x="18" y="74" width="60" height="5" rx="2.5"/><rect x="18" y="84" width="74" height="5" rx="2.5"/><rect x="18" y="94" width="50" height="5" rx="2.5"/></g>
+  <rect x="18" y="122" width="90" height="8" rx="3" fill="#2A3145"/>
+  <g fill="#C9C6BD"><rect x="18" y="142" width="174" height="4.5" rx="2"/><rect x="18" y="152" width="168" height="4.5" rx="2"/><rect x="18" y="162" width="172" height="4.5" rx="2"/><rect x="18" y="172" width="120" height="4.5" rx="2"/><rect x="18" y="188" width="170" height="4.5" rx="2"/><rect x="18" y="198" width="174" height="4.5" rx="2"/><rect x="18" y="208" width="150" height="4.5" rx="2"/><rect x="18" y="224" width="166" height="4.5" rx="2"/><rect x="18" y="234" width="96" height="4.5" rx="2"/></g>
+  <path d="M22 266c8-10 14 4 20-4s10-6 14 0 8-2 12-4" stroke="#2A3145" stroke-width="2" fill="none" stroke-linecap="round"/>
+</symbol>
+<symbol id="doc-tab" viewBox="0 0 210 297">
+  <rect width="210" height="297" fill="#FFFDF8"/>
+  <rect x="18" y="22" width="110" height="9" rx="3" fill="#2A3145"/><rect x="18" y="38" width="70" height="5" rx="2.5" fill="#B9B6AD"/>
+  <g fill="none" stroke="#E2DED4" stroke-width="1.2"><rect x="18" y="60" width="174" height="170"/><path d="M18 80h174M18 100h174M18 120h174M18 140h174M18 160h174M18 180h174M18 200h174M76 60v170M134 60v170"/></g>
+  <rect x="18" y="60" width="174" height="20" fill="#EEEAE0"/>
+  <g fill="#C9C6BD"><rect x="24" y="88" width="40" height="5" rx="2.5"/><rect x="82" y="88" width="30" height="5" rx="2.5"/><rect x="140" y="88" width="36" height="5" rx="2.5"/><rect x="24" y="108" width="34" height="5" rx="2.5"/><rect x="82" y="108" width="40" height="5" rx="2.5"/><rect x="140" y="108" width="28" height="5" rx="2.5"/><rect x="24" y="128" width="44" height="5" rx="2.5"/><rect x="82" y="128" width="26" height="5" rx="2.5"/><rect x="140" y="128" width="40" height="5" rx="2.5"/><rect x="24" y="148" width="30" height="5" rx="2.5"/><rect x="82" y="148" width="36" height="5" rx="2.5"/><rect x="140" y="148" width="32" height="5" rx="2.5"/><rect x="24" y="168" width="40" height="5" rx="2.5"/><rect x="82" y="168" width="30" height="5" rx="2.5"/><rect x="140" y="168" width="38" height="5" rx="2.5"/></g>
+  <g fill="#D8D5CC"><rect x="18" y="250" width="174" height="4" rx="2"/><rect x="18" y="260" width="130" height="4" rx="2"/></g>
+</symbol>
+
+<!-- LOGO: "Fold & Frame" — a page with a folded corner, held in the viewfinder corners, crossed by the scan beam -->
+<symbol id="logo-glyph" viewBox="0 0 108 108">
+  <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".95">
+    <path d="M22 36V28a6 6 0 0 1 6-6h8"/><path d="M72 22h8a6 6 0 0 1 6 6v8"/><path d="M86 72v8a6 6 0 0 1-6 6h-8"/><path d="M36 86h-8a6 6 0 0 1-6-6v-8"/>
+  </g>
+  <path d="M40 32h20l14 14v26a4 4 0 0 1-4 4H40a4 4 0 0 1-4-4V36a4 4 0 0 1 4-4z" fill="#fff"/>
+  <path d="M60 32v10a4 4 0 0 0 4 4h10z" fill="#C7C8FF"/>
+  <g fill="#C7C8FF"><rect x="42" y="50" width="16" height="4" rx="2"/><rect x="42" y="58" width="24" height="4" rx="2"/><rect x="42" y="66" width="20" height="4" rx="2"/></g>
+  <rect x="28" y="56.5" width="52" height="5" rx="2.5" fill="#2EE6B8" filter="url(#f-glow)" opacity=".9"/>
+  <rect x="28" y="57.5" width="52" height="3" rx="1.5" fill="#2EE6B8"/>
+</symbol>
+<symbol id="logo-icon" viewBox="0 0 108 108">
+  <rect width="108" height="108" rx="24" fill="url(#g-brand)"/>
+  <rect width="108" height="108" rx="24" fill="url(#g-shine)"/>
+  <use href="#logo-glyph" width="108" height="108"/>
+</symbol>
+<symbol id="logo-mono" viewBox="0 0 108 108">
+  <g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 36V28a6 6 0 0 1 6-6h8"/><path d="M72 22h8a6 6 0 0 1 6 6v8"/><path d="M86 72v8a6 6 0 0 1-6 6h-8"/><path d="M36 86h-8a6 6 0 0 1-6-6v-8"/>
+  </g>
+  <path fill="currentColor" fill-rule="evenodd" d="M40 32h20l14 14v26a4 4 0 0 1-4 4H40a4 4 0 0 1-4-4V36a4 4 0 0 1 4-4zM60 32v10a4 4 0 0 0 4 4h10zM28 56.5h52v5H28z"/>
+</symbol>
+</svg>
+
+<header class="topnav"><div class="wrap">
+ <a class="brand" href="#top"><svg width="28" height="28"><use href="#logo-icon"/></svg>Quire <span style="font-weight:500;color:var(--muted);font-size:13px">design</span></a>
+ <nav><a href="#purpose">Purpose</a><a href="#principles">Principles</a><a href="#logo">Logo</a><a href="#system">System</a><a href="#flow">Workflow</a><a href="#screens">Screens</a><a href="#components">Components</a><a href="#website">Website</a><a href="#build">Hand-off</a></nav>
+</div></header>
+
+<section class="hero" id="top"><div class="wrap grid">
+ <div>
+  <span class="pill"><span class="dot"></span>Design · 21 December 2026 · v1</span>
+  <h1>Paper in.<br><span class="g">Searchable PDF out.</span></h1>
+  <p>The design of <b>Open Scanner</b> (the project is called Quire): a document scanner for iPhone and Android that keeps nothing to itself. Logo, visual system, UX workflow, app screens, and the website for GitHub Pages, all in one file.</p>
+  <div class="meta"><span class="pill"><svg width="15" height="15" ><use href="#i-shieldok"/></svg> No account</span><span class="pill"><svg width="15" height="15" ><use href="#i-phone"/></svg> On the phone</span><span class="pill"><svg width="15" height="15" ><use href="#i-server"/></svg> WebDAV</span><span class="pill"><svg width="15" height="15" ><use href="#i-code"/></svg> MIT</span></div>
+ </div>
+ <div style="display:flex;justify-content:center;gap:22px;align-items:center">
+  <div style="transform:rotate(-6deg) translateY(20px);opacity:.9"><div class="shot"><div class="phone"><div class="screen ">
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div class="scr-pad">
+ <div class="row" style="margin-top:4px"><svg width="30" height="30"><use href="#logo-icon"/></svg><div class="sp"></div><div class="ibtn"><svg width="18" height="18" ><use href="#i-sliders"/></svg></div></div>
+ <div class="ltitle" style="margin-top:14px">Good evening</div>
+ <div class="sub" style="margin-top:2px">Ready when your paper is.</div>
+ <div class="banner wait" style="margin-top:16px"><svg width="18" height="18" ><use href="#i-cloudoff"/></svg><div style="flex:1"><b>1 scan waits for Nextcloud</b><br>Uploads by itself once you're online.</div><svg width="16" height="16" ><use href="#i-chev"/></svg></div>
+ <div class="sect">Recently saved</div>
+ <div class="list">
+  <div class="li"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-inv"/></svg></div><div class="tx"><b>2026-12-21 Wien Energie Rechnung</b><span>3 pages · Nextcloud › Scans · 2 min</span></div><span style="color:var(--mint-d)"><svg width="18" height="18" ><use href="#i-check"/></svg></span></div>
+  <div class="li"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-let"/></svg></div><div class="tx"><b>2026-12-19 Finanzamt Bescheid</b><span>2 pages · Allod › Documents</span></div><span style="color:var(--mint-d)"><svg width="18" height="18" ><use href="#i-check"/></svg></span></div>
+  <div class="li"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-tab"/></svg></div><div class="tx"><b>2026-12-12 Mietvertrag</b><span>8 pages · On this phone</span></div><span style="color:var(--muted)"><svg width="18" height="18" ><use href="#i-phone"/></svg></span></div>
+ </div>
+</div>
+<div style="position:absolute;left:0;right:0;bottom:30px;display:flex;flex-direction:column;align-items:center;gap:8px">
+ <div style="width:84px;height:84px;border-radius:30px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 18px 34px -12px rgba(75,75,240,.9),inset 0 1px 0 rgba(255,255,255,.35)"><svg width="38" height="38" ><use href="#i-scan"/></svg></div>
+ <b style="font:700 13px var(--font)">Scan</b>
+</div>
+<div class="homebar"></div></div></div></div></div>
+ </div>
+</div></section>
+
+<section id="purpose"><div class="wrap">
+ <div class="eyebrow">01 · What we are designing</div>
+ <h2>A scanner that does one thing, beautifully</h2>
+ <p class="lead">Point the phone at a page: it is found, straightened and cleaned up. Several pages become one PDF with the text in it, read on the phone and named by date and what it says. It is saved on the phone or to any WebDAV folder: Nextcloud, a NAS, Allod. No account, no cloud of ours, no tracking.</p>
+ <div class="cards c4" style="margin-top:36px">
+  <div class="card"><div class="ic"><svg width="20" height="20" ><use href="#i-scan"/></svg></div><h3>Scan</h3><p>Live edges, taken by itself when steady. Colour, grey or black and white; shadows gone.</p></div>
+  <div class="card"><div class="ic"><svg width="20" height="20" ><use href="#i-pages"/></svg></div><h3>Document</h3><p>Many pages, one PDF. Add, reorder, rotate, retake, remove.</p></div>
+  <div class="card"><div class="ic"><svg width="20" height="20" ><use href="#i-text"/></svg></div><h3>Text</h3><p>OCR on the device, as an invisible layer: the PDF can be searched and copied from.</p></div>
+  <div class="card"><div class="ic"><svg width="20" height="20" ><use href="#i-cloud"/></svg></div><h3>Save</h3><p>Phone, share sheet or WebDAV. Offline uploads wait in a queue and are retried.</p></div>
+ </div>
+ <div class="card" style="margin-top:18px;display:flex;gap:18px;align-items:center;background:#0D1120;color:#fff"><div class="ic" style="background:rgba(255,107,74,.15);color:var(--coral);margin:0"><svg width="20" height="20" ><use href="#i-close"/></svg></div><p style="color:rgba(255,255,255,.75);margin:0"><b style="color:#fff">What it deliberately is not:</b> a document manager. No library to browse, no tags, no folders of our own, no sync, no cloud OCR. Finding and filing is the job of the place the PDF is saved to. The design must never pull the user into “organising”.</p></div>
+</div></section>
+
+<section id="principles"><div class="wrap">
+ <div class="eyebrow">02 · Design principles</div>
+ <h2>Five rules every screen follows</h2>
+ <div class="cards c3" style="margin-top:36px">
+  <div class="card"><div class="num">01</div><h3>Three taps to a PDF</h3><p><b>Scan → Done → Save.</b> Everything else (corners, filters, names, places) is already right by default and can be changed, not has to be.</p></div>
+  <div class="card"><div class="num">02</div><h3>The camera is the app</h3><p>Big shutter, live feedback, auto-capture. Controls sit in the bottom third, where the thumb is; the top stays clear for the paper.</p></div>
+  <div class="card"><div class="num">03</div><h3>Say what happens to the file</h3><p>Every save names the place it went. Waiting uploads are visible on Home. Trust is the product: show it, don't claim it.</p></div>
+  <div class="card"><div class="num">04</div><h3>Paper is the hero</h3><p>The interface is calm and neutral (warm paper, ink, one indigo) so the document stands out. Colour means something: <span style="color:var(--mint-d);font-weight:700">mint</span> = found / done, <span style="color:#B07400;font-weight:700">amber</span> = waiting, <span style="color:var(--coral);font-weight:700">coral</span> = destructive.</p></div>
+  <div class="card"><div class="num">05</div><h3>Native on each platform</h3><p>One flow, one vocabulary, one brand; SwiftUI idioms on iOS, Material 3 on Android. No custom chrome where the system already has a good one.</p></div>
+  <div class="card"><div class="num">06</div><h3>Forgiving</h3><p>Nothing is lost by accident: removing a page shows Undo; closing the camera with pages asks once; a failed upload keeps the scan.</p></div>
+ </div>
+</div></section>
+
+<section id="logo"><div class="wrap">
+ <div class="eyebrow">03 · Logo</div>
+ <h2>Fold &amp; Frame</h2>
+ <p class="lead">A sheet with a folded corner (a <i>quire</i> is a gathering of folded sheets) held in the four corners of a viewfinder, crossed by the mint scan line. It reads at 16&nbsp;px and works as a single-colour mask for the Android themed icon and the iOS tinted icon.</p>
+ <div class="logo-stage" style="margin-top:36px">
+  <div class="logo-hero">
+   <div style="display:flex;flex-direction:column;align-items:center;gap:28px">
+    <svg width="200" height="200" style="filter:drop-shadow(0 30px 50px rgba(75,75,240,.55))"><use href="#logo-icon"/></svg>
+    <div style="display:flex;align-items:center;gap:16px;color:#fff"><svg width="56" height="56"><use href="#logo-icon"/></svg><div><div style="font:800 40px/1 var(--font);letter-spacing:-.04em">quire</div><div style="font:600 12px var(--text);letter-spacing:.22em;text-transform:uppercase;color:#2EE6B8;margin-top:4px">Open Scanner</div></div></div>
+   </div>
+  </div>
+  <div class="cards c2">
+   <div class="tile" style="background:#fff;box-shadow:var(--shadow)"><svg width="110" height="110"><use href="#logo-icon"/></svg><span class="lbl">App icon</span></div>
+   <div class="tile" style="background:#1B1B22"><svg width="110" height="110" style="color:#C7C8FF"><rect width="110" height="110" rx="26" fill="#2A2B3A"/><use href="#logo-mono" width="110" height="110"/></svg><span class="lbl" style="color:#fff">Tinted / themed</span></div>
+   <div class="tile" style="background:var(--grad)"><svg width="110" height="110" style="color:#fff"><use href="#logo-mono"/></svg><span class="lbl" style="color:#fff">Mono on brand</span></div>
+   <div class="tile" style="background:#fff;box-shadow:var(--shadow)"><div class="sizes"><svg width="64" height="64"><use href="#logo-icon"/></svg><svg width="48" height="48"><use href="#logo-icon"/></svg><svg width="32" height="32"><use href="#logo-icon"/></svg><svg width="20" height="20"><use href="#logo-icon"/></svg><svg width="16" height="16"><use href="#logo-icon"/></svg></div><span class="lbl">64 → 16 px</span></div>
+  </div>
+ </div>
+ <div class="cards c3" style="margin-top:18px">
+  <div class="card"><h3>Lock-ups</h3>
+   <div style="display:flex;flex-direction:column;gap:18px;margin-top:14px">
+    <div class="row" style="gap:12px"><svg width="40" height="40"><use href="#logo-icon"/></svg><span style="font:800 28px var(--font);letter-spacing:-.04em">quire</span></div>
+    <div class="row" style="gap:12px"><svg width="40" height="40"><use href="#logo-icon"/></svg><span style="font:700 22px var(--font);letter-spacing:-.02em">Open Scanner</span></div>
+    <div class="row" style="gap:10px;color:var(--ink)"><svg width="30" height="30"><use href="#logo-mono"/></svg><span style="font:800 22px var(--font);letter-spacing:-.04em">quire</span></div>
+   </div>
+   <p style="margin-top:14px" class="small">“quire” for the project, the website and the repository; “Open Scanner” is the name under the icon on the phone.</p>
+  </div>
+  <div class="card"><h3>Construction</h3>
+   <svg viewBox="0 0 108 108" width="100%" height="200" style="margin-top:6px"><rect width="108" height="108" rx="24" fill="#F6F4EE"/><g stroke="#4B4BF0" stroke-width=".4" opacity=".5"><path d="M0 22H108M0 86H108M22 0V108M86 0V108M0 54H108M54 0V108M0 32H108M0 76H108M36 0V108M74 0V108"/></g><circle cx="54" cy="54" r="33" fill="none" stroke="#2EE6B8" stroke-width=".5" stroke-dasharray="2 2"/><g style="color:#0F1424" opacity=".85"><use href="#logo-mono" width="108" height="108"/></g></svg>
+   <p class="small">108-unit grid (the Android adaptive icon). Frame on 22/86, page 36–74 × 32–76, fold 14 units, stroke 5, all radii 4–6. Glyph sits inside the 66-unit safe circle.</p>
+  </div>
+  <div class="card"><h3>Don't</h3>
+   <div class="cards c3" style="gap:10px;margin-top:10px">
+    <div style="text-align:center"><svg width="64" height="64" style="margin:0 auto;transform:rotate(14deg)"><use href="#logo-icon"/></svg><div class="small">rotate</div></div>
+    <div style="text-align:center"><svg width="64" height="64" style="margin:0 auto;filter:hue-rotate(140deg)"><use href="#logo-icon"/></svg><div class="small">recolour</div></div>
+    <div style="text-align:center"><svg width="64" height="64" style="margin:0 auto;transform:scaleX(1.35)"><use href="#logo-icon"/></svg><div class="small">stretch</div></div>
+   </div>
+   <p class="small" style="margin-top:14px">Keep a clear space of ¼ of the icon around it. On photos, use the full-colour icon, never the bare glyph.</p>
+  </div>
+ </div>
+ <div class="cards c3 concepts" style="margin-top:18px">
+  <div class="card"><div class="art"><svg width="120" height="120"><use href="#logo-icon"/></svg></div><div><span class="badge">Chosen</span><h3 style="margin-top:8px">A · Fold &amp; Frame</h3><p>Page + viewfinder + scan line. Says “scanner” without words, and the fold nods to the name.</p></div></div>
+  <div class="card"><div class="art"><svg width="120" height="120" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="#0F1424"/><circle cx="52" cy="52" r="24" fill="none" stroke="#fff" stroke-width="9"/><path d="M62 62l18 18" stroke="#2EE6B8" stroke-width="9" stroke-linecap="round"/><path d="M40 46h24M40 54h18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/></svg></div><div><span class="badge alt">Alternative</span><h3 style="margin-top:8px">B · The Q lens</h3><p>A “Q” as a lens whose tail is the mint scan stroke. Strong monogram, less obviously “documents”.</p></div></div>
+  <div class="card"><div class="art"><svg width="120" height="120" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" fill="url(#g-brand2)"/><g transform="translate(54 58)"><rect x="-22" y="-30" width="44" height="56" rx="5" fill="#fff" opacity=".35" transform="rotate(-12)"/><rect x="-22" y="-30" width="44" height="56" rx="5" fill="#fff" opacity=".6" transform="rotate(-5)"/><rect x="-22" y="-30" width="44" height="56" rx="5" fill="#fff"/><path d="M-12 -14h24M-12 -5h20M-12 4h24M-12 13h14" stroke="#4B4BF0" stroke-width="3.5" stroke-linecap="round"/></g></svg></div><div><span class="badge alt">Alternative</span><h3 style="margin-top:8px">C · Gathering</h3><p>A fanned stack of sheets: many pages become one. Friendly, but close to every notes app.</p></div></div>
+ </div>
+</div></section>
+
+<section id="system"><div class="wrap">
+ <div class="eyebrow">04 · Visual system</div>
+ <h2>Warm paper, deep ink, one electric indigo</h2>
+ <p class="lead">Neutral surfaces keep the scanned paper the most colourful thing on screen. Indigo is for action, mint for success and the live edge, amber for waiting, coral for removing.</p>
+ <div class="cards c4" style="margin-top:36px">
+  <div class="sw"><div class="c" style="background:#4B4BF0;">#4B4BF0</div><div class="t"><b>Indigo</b><span class="small">Primary action, links, selection</span></div></div>
+  <div class="sw"><div class="c" style="background:#2EE6B8;color:#0F1424">#2EE6B8</div><div class="t"><b>Mint</b><span class="small">Live edges, scan line, done</span></div></div>
+  <div class="sw"><div class="c" style="background:#0F1424;">#0F1424</div><div class="t"><b>Ink</b><span class="small">Text, dark surfaces, camera chrome</span></div></div>
+  <div class="sw"><div class="c" style="background:#F6F4EE;color:#0F1424">#F6F4EE</div><div class="t"><b>Paper</b><span class="small">Light background</span></div></div>
+  <div class="sw"><div class="c" style="background:#FFB547;color:#0F1424">#FFB547</div><div class="t"><b>Amber</b><span class="small">Waiting, offline queue</span></div></div>
+  <div class="sw"><div class="c" style="background:#FF6B4A;">#FF6B4A</div><div class="t"><b>Coral</b><span class="small">Remove, errors</span></div></div>
+  <div class="sw"><div class="c" style="background:#6B7287;">#6B7287</div><div class="t"><b>Slate</b><span class="small">Secondary text</span></div></div>
+  <div class="sw"><div class="c" style="background:linear-gradient(135deg,#5B5BF7,#7B5CF6 45%,#2EE6B8 130%)">gradient</div><div class="t"><b>Signature</b><span class="small">Scan button, website hero only</span></div></div>
+ </div>
+ <div class="card" style="margin-top:18px">
+  <h3>Type</h3><p class="small">System fonts only: SF Pro (Rounded for display) on iOS, Roboto / Google Sans on Android, the same stack on the website. No web fonts to download, which suits an app that downloads nothing.</p>
+  <div class="type-row"><span class="small">Display · 34/800</span><span style="font:800 34px/1.1 var(--font);letter-spacing:-.03em">Paper in. PDF out.</span><span class="small mono">SF Pro Rounded / Google Sans</span></div>
+  <div class="type-row"><span class="small">Title · 22/700</span><span style="font:700 22px var(--font);letter-spacing:-.02em">3 pages · ready to save</span><span class="small mono">-0.02em</span></div>
+  <div class="type-row"><span class="small">Body · 15/400</span><span style="font-size:15px">Saved to Nextcloud › Scans. The text in it can be searched.</span><span class="small mono">SF Pro Text / Roboto</span></div>
+  <div class="type-row"><span class="small">File name · 13 mono</span><span class="mono" style="font-size:14px">2026-12-21 Wien Energie Rechnung.pdf</span><span class="small mono">SF Mono / Roboto Mono</span></div>
+ </div>
+ <div class="cards c4" style="margin-top:18px">
+  <div class="card"><h3>Radius</h3><p>10 · 14 · 22 · 30 (sheets). Large and soft; the paper itself keeps sharp-ish corners (6) to read as paper.</p></div>
+  <div class="card"><h3>Spacing</h3><p>4-pt grid; screen margins 18 (iOS) / 16 (Android); 12 between cards.</p></div>
+  <div class="card"><h3>Elevation</h3><p>Two shadows only: card (soft, 8 px) and floating (scan button, sheets). Dark camera UI uses blur instead.</p></div>
+  <div class="card"><h3>Icons</h3><p>SF Symbols on iOS, Material Symbols Rounded on Android; the custom ones in this file use the same 1.9-pt round stroke.</p></div>
+ </div>
+</div></section>
+
+<section id="flow"><div class="wrap">
+ <div class="eyebrow">05 · UX workflow</div>
+ <h2>One straight line, with short detours</h2>
+ <p class="lead">The main path is a line from Home to Saved. Every detour (adjusting corners, fixing one page, sharing instead of saving, waiting for the network) comes back to where it started. Setup happens once, and only if the user wants a server.</p>
+ <div class="flow" style="margin-top:36px"><svg viewBox="0 0 1180 470" width="100%" style="min-width:900px;height:auto">
+ <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4B4BF0"/></marker><marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9A98A0"/></marker></defs>
+ <text x="20" y="14" font-size="11" font-weight="700" fill="#4B4BF0" letter-spacing="1.5">THE HAPPY PATH · 3 TAPS: SCAN → DONE → SAVE</text>
+ <g><rect x="20" y="60" width="160" height="66" rx="16" fill="url(#g-brand)" stroke="none" stroke-width="1.6" /><text x="36" y="88" font-size="14" font-weight="700" fill="#fff">Home</text><text x="36" y="108" font-size="11.5" fill="#fff" opacity=".7">one big Scan button</text></g>
+ <g><rect x="216" y="60" width="160" height="66" rx="16" fill="#fff" stroke="#4B4BF0" stroke-width="1.6" /><text x="232" y="88" font-size="14" font-weight="700" fill="#0F1424">Camera</text><text x="232" y="108" font-size="11.5" fill="#0F1424" opacity=".7">page found, live edges</text></g>
+ <g><rect x="412" y="60" width="160" height="66" rx="16" fill="#fff" stroke="#4B4BF0" stroke-width="1.6" /><text x="428" y="88" font-size="14" font-weight="700" fill="#0F1424">Capture</text><text x="428" y="108" font-size="11.5" fill="#0F1424" opacity=".7">hold still · or tap</text></g>
+ <g><rect x="608" y="60" width="160" height="66" rx="16" fill="#fff" stroke="#4B4BF0" stroke-width="1.6" /><text x="624" y="88" font-size="14" font-weight="700" fill="#0F1424">Pages</text><text x="624" y="108" font-size="11.5" fill="#0F1424" opacity=".7">order · look · check</text></g>
+ <g><rect x="804" y="60" width="160" height="66" rx="16" fill="#fff" stroke="#4B4BF0" stroke-width="1.6" /><text x="820" y="88" font-size="14" font-weight="700" fill="#0F1424">Name & save</text><text x="820" y="108" font-size="11.5" fill="#0F1424" opacity=".7">suggested from text</text></g>
+ <g><rect x="1000" y="60" width="160" height="66" rx="16" fill="#E3FBF4" stroke="#12B892" stroke-width="1.6" /><text x="1016" y="88" font-size="14" font-weight="700" fill="#086650">Saved ✓</text><text x="1016" y="108" font-size="11.5" fill="#086650" opacity=".7">PDF with text layer</text></g>
+ <path d="M180 93 H212" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/><path d="M376 93 H408" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/><path d="M572 93 H604" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/><path d="M768 93 H800" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/><path d="M964 93 H996" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/>
+ <text x="198" y="84" font-size="11" font-weight="600" fill="#6B7287" text-anchor="middle">tap</text><text x="590" y="84" font-size="11" font-weight="600" fill="#6B7287" text-anchor="middle">Done</text><text x="982" y="84" font-size="11" font-weight="600" fill="#6B7287" text-anchor="middle">Save</text>
+ <path d="M492 60 C492 30 296 30 296 56" fill="none" stroke="#4B4BF0" stroke-width="1.8" marker-end="url(#ah)"/><text x="394" y="34" font-size="11" font-weight="600" fill="#6B7287" text-anchor="middle">next page, automatically</text>
+ <g><rect x="412" y="190" width="160" height="66" rx="16" fill="#FBFAF7" stroke="#CFCCC3" stroke-width="1.6" stroke-dasharray="5 4"/><text x="428" y="218" font-size="14" font-weight="700" fill="#2A3145">Adjust corners</text><text x="428" y="238" font-size="11.5" fill="#2A3145" opacity=".7">only when you tap the page</text></g>
+ <g><rect x="608" y="190" width="160" height="66" rx="16" fill="#FBFAF7" stroke="#CFCCC3" stroke-width="1.6" stroke-dasharray="5 4"/><text x="624" y="218" font-size="14" font-weight="700" fill="#2A3145">One page</text><text x="624" y="238" font-size="11.5" fill="#2A3145" opacity=".7">rotate · crop · retake · remove</text></g>
+ <g><rect x="1000" y="190" width="160" height="66" rx="16" fill="#FFF4E2" stroke="#FFB547" stroke-width="1.6" /><text x="1016" y="218" font-size="14" font-weight="700" fill="#7A4A00">Waiting</text><text x="1016" y="238" font-size="11.5" fill="#7A4A00" opacity=".7">offline: kept, retried</text></g>
+ <g><rect x="1000" y="320" width="160" height="66" rx="16" fill="#E3FBF4" stroke="#12B892" stroke-width="1.6" /><text x="1016" y="348" font-size="14" font-weight="700" fill="#086650">Uploaded ✓</text><text x="1016" y="368" font-size="11.5" fill="#086650" opacity=".7">scan removed from phone</text></g>
+ <g><rect x="804" y="190" width="160" height="66" rx="16" fill="#FBFAF7" stroke="#CFCCC3" stroke-width="1.6" stroke-dasharray="5 4"/><text x="820" y="218" font-size="14" font-weight="700" fill="#2A3145">Share sheet</text><text x="820" y="238" font-size="11.5" fill="#2A3145" opacity=".7">any app, no saving</text></g>
+ <path d="M480 126 V186" fill="none" stroke="#9A98A0" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ahg)"/><path d="M516 190 V130" fill="none" stroke="#9A98A0" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+ <path d="M676 126 V186" fill="none" stroke="#9A98A0" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ahg)"/><path d="M712 190 V130" fill="none" stroke="#9A98A0" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+ <path d="M872 126 V186" fill="none" stroke="#9A98A0" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ahg)"/><text x="900" y="160" font-size="11" font-weight="600" fill="#6B7287" text-anchor="middle">share</text>
+ <path d="M1080 126 V186" fill="none" stroke="#9A98A0" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ahg)"/><text x="1110" y="160" font-size="11" font-weight="600" fill="#6B7287" text-anchor="middle">offline</text>
+ <path d="M1080 256 V316" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/><text x="1124" y="292" font-size="11" font-weight="600" fill="#6B7287" text-anchor="middle">back online</text>
+ 
+ <text x="20" y="300" font-size="11" font-weight="700" fill="#4B4BF0" letter-spacing="1.5">SET UP ONCE (OPTIONAL)</text>
+ <g><rect x="20" y="320" width="160" height="66" rx="16" fill="#fff" stroke="#4B4BF0" stroke-width="1.6" /><text x="36" y="348" font-size="14" font-weight="700" fill="#0F1424">Settings</text><text x="36" y="368" font-size="11.5" fill="#0F1424" opacity=".7">from Home, top right</text></g>
+ <g><rect x="216" y="320" width="160" height="66" rx="16" fill="#fff" stroke="#4B4BF0" stroke-width="1.6" /><text x="232" y="348" font-size="14" font-weight="700" fill="#0F1424">Add a place</text><text x="232" y="368" font-size="11.5" fill="#0F1424" opacity=".7">Nextcloud · Allod · WebDAV</text></g>
+ <g><rect x="412" y="320" width="160" height="66" rx="16" fill="#fff" stroke="#4B4BF0" stroke-width="1.6" /><text x="428" y="348" font-size="14" font-weight="700" fill="#0F1424">Checked once</text><text x="428" y="368" font-size="11.5" fill="#0F1424" opacity=".7">connect, folder, write</text></g>
+ <g><rect x="608" y="320" width="160" height="66" rx="16" fill="#E3FBF4" stroke="#12B892" stroke-width="1.6" /><text x="624" y="348" font-size="14" font-weight="700" fill="#086650">Ready</text><text x="624" y="368" font-size="11.5" fill="#086650" opacity=".7">shows up in “Save to”</text></g>
+ <path d="M100 126 V316" fill="none" stroke="#9A98A0" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+ <path d="M180 353 H212" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/><path d="M376 353 H408" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/><path d="M572 353 H604" fill="none" stroke="#4B4BF0" stroke-width="1.8"  marker-end="url(#ah)"/>
+ <path d="M768 340 C800 340 830 300 860 256" fill="none" stroke="#9A98A0" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+ <text x="20" y="440" font-size="12" fill="#6B7287">Solid = main path. Dashed = optional detours, each returns to where it started. Nothing ever asks the user to sign up, sort or file.</text>
+ </svg></div>
+ <div class="cards c3" style="margin-top:18px">
+  <div class="card"><h3>Entry points</h3><p>App icon → Home. Long-press the icon, a widget, Siri / App Shortcuts, Android Quick Settings tile → straight into the Camera. Setting: “Open straight to the camera”.</p></div>
+  <div class="card"><h3>Leaving the camera</h3><p><b>Done</b> (or tap the thumbnail stack) → Pages. <b>✕</b> with pages taken asks once: “Discard 2 pages?”. With none, it just closes.</p></div>
+  <div class="card"><h3>Defaults that make 3 taps work</h3><p>Auto-capture on · look “Colour” (auto-picked per page) · name from the text · last place used · OCR languages from the phone's languages.</p></div>
+  <div class="card"><h3>Text reading in the background</h3><p>OCR starts while the user is on Pages, so the name suggestion is ready by Save. If it is not, the sheet shows the date name and swaps in the words when they arrive (with a subtle shimmer).</p></div>
+  <div class="card"><h3>Offline</h3><p>Saving to a server never blocks. The PDF goes to the queue; Home shows an amber banner; the system's background tasks retry. The scan stays in app storage until the upload is confirmed.</p></div>
+  <div class="card"><h3>Errors, in plain words</h3><p>“Nextcloud said the password is wrong.” → <u>Fix place</u>. “The folder Scans is gone.” → <u>Pick folder</u>. Always with the one action that fixes it.</p></div>
+ </div>
+</div></section>
+
+<section id="screens"><div class="wrap">
+ <div class="eyebrow">06 · App screens</div>
+ <h2>Eleven screens make the whole app</h2>
+ <p class="lead">Shown on iPhone; the Android version follows the same layouts in Material 3 (see 11). The camera and page editor are always dark, the rest follows the system appearance.</p>
+ <div class="phones"><div class="shot"><div class="phone"><div class="screen dark">
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div style="position:absolute;inset:0;background:radial-gradient(300px 260px at 50% 22%,rgba(91,91,247,.35),transparent 70%),radial-gradient(260px 200px at 80% 60%,rgba(46,230,184,.18),transparent 70%),#0D1120"></div>
+<div style="position:relative;z-index:2;color:#fff;padding:14px 22px 0;display:flex;flex-direction:column;align-items:center;text-align:center">
+  <svg width="76" height="76" class="pop" style="filter:drop-shadow(0 18px 30px rgba(75,75,240,.6))"><use href="#logo-icon"/></svg>
+  <div style="font:800 30px/1.05 var(--font);letter-spacing:-.03em;margin:18px 0 8px;font-size:26px">Paper in.<br><span style="background:linear-gradient(90deg,#A5A5FF,#2EE6B8);-webkit-background-clip:text;background-clip:text;color:transparent">Searchable PDF out.</span></div>
+  <div style="font-size:13px;color:rgba(255,255,255,.65);max-width:230px">Scan, read and name your documents on this phone, then save them where you choose.</div>
+  <div style="margin-top:18px;display:flex;flex-direction:column;gap:8px;width:100%;text-align:left">
+   <div class="row" style="gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px"><div style="width:32px;height:32px;border-radius:10px;background:rgba(46,230,184,.15);color:#2EE6B8;display:grid;place-items:center;flex:none"><svg width="17" height="17" ><use href="#i-shieldok"/></svg></div><div><b style="font-size:12.5px">No account, no tracking</b><div style="font-size:11px;color:rgba(255,255,255,.55);line-height:1.35">Nothing is sent to us. There is no “us” to send it to.</div></div></div><div class="row" style="gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px"><div style="width:32px;height:32px;border-radius:10px;background:rgba(46,230,184,.15);color:#2EE6B8;display:grid;place-items:center;flex:none"><svg width="17" height="17" ><use href="#i-phone"/></svg></div><div><b style="font-size:12.5px">Everything on the phone</b><div style="font-size:11px;color:rgba(255,255,255,.55);line-height:1.35">Page finding, clean-up and text reading work offline.</div></div></div><div class="row" style="gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px"><div style="width:32px;height:32px;border-radius:10px;background:rgba(46,230,184,.15);color:#2EE6B8;display:grid;place-items:center;flex:none"><svg width="17" height="17" ><use href="#i-server"/></svg></div><div><b style="font-size:12.5px">Saved where you choose</b><div style="font-size:11px;color:rgba(255,255,255,.55);line-height:1.35">This phone, Nextcloud, a NAS, Allod: any WebDAV.</div></div></div>
+  </div>
+</div>
+<div style="position:absolute;left:18px;right:18px;bottom:34px;z-index:2"><div class="btn pri" style="background:#fff;color:var(--ink);box-shadow:none"><svg width="19" height="19" ><use href="#i-camera"/></svg> Allow camera &amp; start</div><div style="text-align:center;color:rgba(255,255,255,.45);font-size:11px;margin-top:10px">Open source · MIT</div></div>
+<div class="homebar"></div></div></div><div class="cap"><div class="n">01 · FIRST LAUNCH</div><h4>A promise, then the camera</h4><p>One screen, no account, no sign-up. It says what the app keeps to itself, then asks for the camera at the moment it is needed.</p></div></div><div class="shot"><div class="phone"><div class="screen ">
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div class="scr-pad">
+ <div class="row" style="margin-top:4px"><svg width="30" height="30"><use href="#logo-icon"/></svg><div class="sp"></div><div class="ibtn"><svg width="18" height="18" ><use href="#i-sliders"/></svg></div></div>
+ <div class="ltitle" style="margin-top:14px">Good evening</div>
+ <div class="sub" style="margin-top:2px">Ready when your paper is.</div>
+ <div class="banner wait" style="margin-top:16px"><svg width="18" height="18" ><use href="#i-cloudoff"/></svg><div style="flex:1"><b>1 scan waits for Nextcloud</b><br>Uploads by itself once you're online.</div><svg width="16" height="16" ><use href="#i-chev"/></svg></div>
+ <div class="sect">Recently saved</div>
+ <div class="list">
+  <div class="li"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-inv"/></svg></div><div class="tx"><b>2026-12-21 Wien Energie Rechnung</b><span>3 pages · Nextcloud › Scans · 2 min</span></div><span style="color:var(--mint-d)"><svg width="18" height="18" ><use href="#i-check"/></svg></span></div>
+  <div class="li"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-let"/></svg></div><div class="tx"><b>2026-12-19 Finanzamt Bescheid</b><span>2 pages · Allod › Documents</span></div><span style="color:var(--mint-d)"><svg width="18" height="18" ><use href="#i-check"/></svg></span></div>
+  <div class="li"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-tab"/></svg></div><div class="tx"><b>2026-12-12 Mietvertrag</b><span>8 pages · On this phone</span></div><span style="color:var(--muted)"><svg width="18" height="18" ><use href="#i-phone"/></svg></span></div>
+ </div>
+ 
+</div>
+<div style="position:absolute;left:0;right:0;bottom:30px;display:flex;flex-direction:column;align-items:center;gap:8px">
+ <div style="width:84px;height:84px;border-radius:30px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 18px 34px -12px rgba(75,75,240,.9),inset 0 1px 0 rgba(255,255,255,.35)"><svg width="38" height="38" ><use href="#i-scan"/></svg></div>
+ <b style="font:700 13px var(--font)">Scan</b>
+</div>
+<div class="homebar"></div></div></div><div class="cap"><div class="n">02 · HOME</div><h4>One big button</h4><p>The Scan button sits in the thumb zone. Above it: what waits to upload and a short log of recent saves, never a library. Files live where they were saved.</p></div></div><div class="shot"><div class="phone"><div class="screen dark">
+
+<svg viewBox="0 0 282 622" width="282" height="622" style="position:absolute;inset:0" preserveAspectRatio="xMidYMid slice">
+ <rect width="282" height="622" fill="url(#g-table)"/>
+ <g transform="translate(0,-28)"><g opacity=".08" stroke="#fff"><path d="M-20 90 L320 40M-20 260 L320 210M-20 520 L320 470" stroke-width="40"/></g>
+ <polygon points="62,162 254,180 240,482 44,464" fill="#000" opacity=".55" filter="url(#f-shadow)"/>
+ <g transform="matrix(0.914 0.0857 -0.0606 1.0168 58 150)"><use href="#doc-inv" width="210" height="297"/><rect width="210" height="297" fill="url(#g-shine)" opacity=".5"/></g>
+ <ellipse cx="200" cy="230" rx="120" ry="80" fill="#000" opacity=".12"/>
+ 
+ <polygon points="58,150 250,168 232,470 40,452" fill="#2EE6B8" fill-opacity=".14" stroke="#2EE6B8" stroke-width="2.5" stroke-linejoin="round"/>
+ <g fill="#fff" stroke="#2EE6B8" stroke-width="3"><circle cx="58" cy="150" r="6"/><circle cx="250" cy="168" r="6"/><circle cx="232" cy="470" r="6"/><circle cx="40" cy="452" r="6"/></g></g>
+</svg>
+<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent 18%,transparent 72%,rgba(0,0,0,.75))"></div>
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div class="row" style="position:relative;z-index:3;padding:4px 16px"><div class="ibtn"><svg width="18" height="18" ><use href="#i-close"/></svg></div><div class="sp"></div><div class="ibtn"><svg width="17" height="17" ><use href="#i-flash"/></svg></div><div class="ibtn" style="background:rgba(46,230,184,.22);color:#2EE6B8"><svg width="18" height="18" ><use href="#i-auto"/></svg></div></div>
+<div style="position:absolute;top:96px;left:50%;transform:translateX(-50%);z-index:3;background:rgba(0,0,0,.45)" class="pill pulse"><span class="dot" style="width:7px;height:7px;border-radius:50%;background:#2EE6B8;box-shadow:0 0 10px #2EE6B8"></span>Hold still…</div>
+<div style="position:absolute;left:0;right:0;bottom:30px;z-index:3;padding:0 22px">
+ <div class="seg" style="margin:0 30px 18px"><span>Document</span><span class="on">Auto</span><span>Book</span></div>
+ <div class="row" style="justify-content:space-between">
+  <div style="position:relative;width:46px;height:58px"><div style="position:absolute;inset:0;transform:rotate(-8deg);background:#fff;border-radius:6px;opacity:.6"></div><div style="position:absolute;inset:0;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px #fff"><svg viewBox="0 0 210 297" width="46" height="58" preserveAspectRatio="none"><use href="#doc-let"/></svg></div><div style="position:absolute;top:-8px;right:-10px;background:var(--indigo);color:#fff;font:700 11px var(--font);border-radius:99px;padding:2px 7px">2</div></div>
+  <svg width="82" height="82" viewBox="0 0 82 82"><circle cx="41" cy="41" r="35" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="4"/><circle class="ringp" cx="41" cy="41" r="35" fill="none" stroke="#2EE6B8" stroke-width="4" stroke-linecap="round" transform="rotate(-90 41 41)"/><circle cx="41" cy="41" r="28" fill="#fff"/></svg>
+  <div style="font:700 15px var(--font);color:#fff;background:rgba(255,255,255,.16);padding:10px 14px;border-radius:14px">Done</div>
+ </div>
+</div><div class="homebar"></div></div></div><div class="cap"><div class="n">03 · CAMERA</div><h4>Live edges, auto-capture</h4><p>The page is outlined in mint as soon as it is found. Hold still and the ring fills: it takes the shot itself. Pages stack in the bottom-left corner.</p></div></div><div class="shot"><div class="phone"><div class="screen dark">
+<div style="position:absolute;inset:0;background:#07090F"></div>
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div class="row" style="position:relative;z-index:3;padding:4px 16px;color:#fff"><div style="font-weight:600;font-size:15px">Cancel</div><div class="sp"></div><b style="font:700 15px var(--font)">Adjust</b><div class="sp"></div><div style="font-weight:700;font-size:15px;color:#2EE6B8">Apply</div></div>
+<svg viewBox="0 0 282 440" width="282" height="440" style="position:absolute;top:90px;left:0">
+ <rect width="282" height="440" fill="url(#g-table)" opacity=".85"/>
+ <g transform="matrix(0.914 0.0857 -0.0606 1.0168 58 70)"><use href="#doc-inv" width="210" height="297"/></g>
+ <rect width="282" height="440" fill="#000" opacity=".35"/>
+ <polygon points="58,70 250,88 232,390 40,372" fill="#fff" fill-opacity=".04" stroke="#fff" stroke-width="2"/>
+ <g stroke="#fff" stroke-width="1" opacity=".35"><path d="M122,76 L102,378M186,82 L168,384M52,170 L244,188M46,272 L238,290"/></g>
+ <g fill="#fff"><circle cx="58" cy="70" r="9" opacity=".9"/><circle cx="232" cy="390" r="9"/><circle cx="40" cy="372" r="9"/></g>
+ <circle cx="250" cy="88" r="13" fill="#2EE6B8" stroke="#fff" stroke-width="3"/>
+ <g transform="translate(150,10)"><circle cx="40" cy="40" r="40" fill="#14100D" stroke="#fff" stroke-width="3"/><clipPath id="lp"><circle cx="40" cy="40" r="38"/></clipPath><g clip-path="url(#lp)"><g transform="translate(-460 -134) scale(2)"><rect x="200" y="50" width="80" height="80" fill="url(#g-table)"/><g transform="matrix(0.914 0.0857 -0.0606 1.0168 58 70)"><use href="#doc-inv" width="210" height="297"/></g></g></g><path d="M40 30v20M30 40h20" stroke="#2EE6B8" stroke-width="2"/></g>
+</svg>
+<div style="position:absolute;left:0;right:0;bottom:34px;z-index:3;display:flex;justify-content:center;gap:12px">
+ <div class="chip" style="background:rgba(255,255,255,.12);color:#fff;border:0"><svg width="15" height="15" ><use href="#i-crop"/></svg> Whole photo</div><div class="chip" style="background:rgba(255,255,255,.12);color:#fff;border:0"><svg width="15" height="15" ><use href="#i-spark"/></svg> Detect again</div>
+</div><div class="homebar"></div></div></div><div class="cap"><div class="n">04 · ADJUST (ONLY IF NEEDED)</div><h4>Drag a corner, see it up close</h4><p>Corners come from detection; this screen appears only when you tap the page. A loupe shows the corner under your finger; edges snap to the paper.</p></div></div><div class="shot"><div class="phone"><div class="screen ">
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div class="scr-pad">
+ <div class="row"><div class="ibtn"><svg width="18" height="18" ><use href="#i-back"/></svg></div><div class="sp"></div><div class="chip" style="height:28px;background:rgba(46,230,184,.15);border-color:transparent;color:#087A60"><svg width="14" height="14" ><use href="#i-text"/></svg> Text read · DE</div></div>
+ <div class="ltitle" style="margin-top:12px;font-size:24px">3 pages</div>
+ <div class="sub">Drag to reorder · tap a page to edit it</div>
+ <div class="seg" style="margin-top:14px"><span>Original</span><span class="on">Colour</span><span>Grey</span><span>B&amp;W</span></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:16px">
+  <div style="position:relative"><div style="aspect-ratio:210/297;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(15,20,36,.1),0 8px 18px -8px rgba(15,20,36,.25)"><svg viewBox="0 0 210 297" width="100%" height="100%" style="transform:rotate(0deg)"><use href="#doc-inv"/></svg></div><div style="position:absolute;left:6px;bottom:6px;background:rgba(15,20,36,.75);color:#fff;font:700 10px var(--font);padding:2px 7px;border-radius:99px">1</div></div><div style="position:relative"><div style="aspect-ratio:210/297;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 0 0 3px var(--indigo),0 1px 2px rgba(15,20,36,.1),0 8px 18px -8px rgba(15,20,36,.25)"><svg viewBox="0 0 210 297" width="100%" height="100%" style="transform:rotate(0deg)"><use href="#doc-tab"/></svg></div><div style="position:absolute;left:6px;bottom:6px;background:rgba(15,20,36,.75);color:#fff;font:700 10px var(--font);padding:2px 7px;border-radius:99px">2</div></div><div style="position:relative"><div style="aspect-ratio:210/297;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(15,20,36,.1),0 8px 18px -8px rgba(15,20,36,.25)"><svg viewBox="0 0 210 297" width="100%" height="100%" style="transform:rotate(0deg)"><use href="#doc-let"/></svg></div><div style="position:absolute;left:6px;bottom:6px;background:rgba(15,20,36,.75);color:#fff;font:700 10px var(--font);padding:2px 7px;border-radius:99px">3</div></div>
+  <div style="aspect-ratio:210/297;border-radius:10px;border:2px dashed #CFCCC3;display:grid;place-items:center;color:var(--muted)"><div style="text-align:center"><svg width="22" height="22" style="margin:0 auto"><use href="#i-plus"/></svg><div style="font-size:10.5px;font-weight:600;margin-top:4px">Add page</div></div></div>
+ </div>
+</div>
+<div style="position:absolute;left:16px;right:16px;bottom:30px" class="row"><div class="btn sec" style="width:50px;flex:none"><svg width="19" height="19" ><use href="#i-share"/></svg></div><div class="btn pri" style="flex:1">Save PDF <svg width="17" height="17" ><use href="#i-chev"/></svg></div></div>
+<div class="homebar"></div></div></div><div class="cap"><div class="n">05 · PAGES</div><h4>Everything about the document, one screen</h4><p>Pages in a grid: press and drag to reorder, tap to edit one. The look applies to all pages at once. Text is read in the background while you look.</p></div></div><div class="shot"><div class="phone"><div class="screen dark">
+<div style="position:absolute;inset:0;background:#1A1D26"></div>
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div class="row" style="position:relative;z-index:3;padding:4px 16px;color:#fff"><div class="ibtn"><svg width="18" height="18" ><use href="#i-back"/></svg></div><div class="sp"></div><b style="font:700 15px var(--font)">Page 2 of 3</b><div class="sp"></div><div class="ibtn"><svg width="18" height="18" ><use href="#i-more"/></svg></div></div>
+<div style="position:absolute;top:104px;left:34px;right:34px;aspect-ratio:210/297;border-radius:6px;overflow:hidden;box-shadow:0 30px 60px -20px #000"><svg viewBox="0 0 210 297" width="100%" height="100%"><use href="#doc-tab"/></svg></div>
+<div style="position:absolute;top:118px;left:6px;width:18px;height:280px;border-radius:5px;background:#fff;opacity:.35"></div>
+<div style="position:absolute;top:118px;right:6px;width:18px;height:280px;border-radius:5px;background:#fff;opacity:.35"></div>
+<div style="position:absolute;left:12px;right:12px;bottom:28px;display:flex;justify-content:space-around;color:#fff;background:rgba(255,255,255,.08);border-radius:22px;padding:12px 4px;backdrop-filter:blur(20px)">
+ <div style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:600;"><svg width="21" height="21" ><use href="#i-rotate"/></svg>Rotate</div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:600;"><svg width="21" height="21" ><use href="#i-crop"/></svg>Crop</div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:600;"><svg width="21" height="21" ><use href="#i-filter"/></svg>Look</div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:600;"><svg width="21" height="21" ><use href="#i-camera"/></svg>Retake</div><div style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#FF8A70"><svg width="21" height="21" ><use href="#i-trash"/></svg>Remove</div>
+</div><div class="homebar"></div></div></div><div class="cap"><div class="n">06 · ONE PAGE</div><h4>Fix one page</h4><p>Swipe between pages. Five actions, always in the same place: rotate, crop, look, retake, remove. Removing can be undone from the toast.</p></div></div><div class="shot"><div class="phone"><div class="screen ">
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div style="position:absolute;inset:0;top:46px;padding:0 18px;filter:blur(1px)"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:110px"><div style="position:relative"><div style="aspect-ratio:210/297;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(15,20,36,.1),0 8px 18px -8px rgba(15,20,36,.25)"><svg viewBox="0 0 210 297" width="100%" height="100%" style="transform:rotate(0deg)"><use href="#doc-inv"/></svg></div><div style="position:absolute;left:6px;bottom:6px;background:rgba(15,20,36,.75);color:#fff;font:700 10px var(--font);padding:2px 7px;border-radius:99px">1</div></div><div style="position:relative"><div style="aspect-ratio:210/297;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(15,20,36,.1),0 8px 18px -8px rgba(15,20,36,.25)"><svg viewBox="0 0 210 297" width="100%" height="100%" style="transform:rotate(0deg)"><use href="#doc-tab"/></svg></div><div style="position:absolute;left:6px;bottom:6px;background:rgba(15,20,36,.75);color:#fff;font:700 10px var(--font);padding:2px 7px;border-radius:99px">2</div></div><div style="position:relative"><div style="aspect-ratio:210/297;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(15,20,36,.1),0 8px 18px -8px rgba(15,20,36,.25)"><svg viewBox="0 0 210 297" width="100%" height="100%" style="transform:rotate(0deg)"><use href="#doc-let"/></svg></div><div style="position:absolute;left:6px;bottom:6px;background:rgba(15,20,36,.75);color:#fff;font:700 10px var(--font);padding:2px 7px;border-radius:99px">3</div></div></div></div>
+<div class="scrim"></div>
+<div class="sheet">
+ <div class="grab"></div>
+ <div style="font:800 20px var(--font);letter-spacing:-.02em;margin-bottom:12px">Save PDF</div>
+ <div class="field focus"><label>NAME</label><div>2026-12-21 Wien Energie Rechnung<span style="display:inline-block;width:2px;height:16px;background:var(--indigo);vertical-align:-3px;margin-left:1px" class="pulse"></span></div></div>
+ <div style="display:flex;gap:6px;margin:10px 0 2px;overflow:hidden"><svg width="14" height="14" style="color:var(--indigo);flex:none;margin-top:8px"><use href="#i-spark"/></svg><span class="chip sug">Jahresabrechnung</span><span class="chip sug">Wien Energie</span><span class="chip sug">Strom</span></div>
+ <div class="sect" style="margin-top:14px">Save to</div>
+ <div class="list">
+  <div class="li"><div style="width:32px;height:32px;border-radius:10px;background:#E8F3FF;color:#0B7BD8;display:grid;place-items:center"><svg width="18" height="18" ><use href="#i-cloud"/></svg></div><div class="tx"><b>Nextcloud</b><span>cloud.home.lan › Scans</span></div><div class="radio on"></div></div>
+  <div class="li"><div style="width:32px;height:32px;border-radius:10px;background:#EEEDFF;color:var(--indigo);display:grid;place-items:center"><svg width="18" height="18" ><use href="#i-server"/></svg></div><div class="tx"><b>Allod</b><span>Documents</span></div><div class="radio"></div></div>
+  <div class="li"><div style="width:32px;height:32px;border-radius:10px;background:#F1EFE8;color:var(--ink-2);display:grid;place-items:center"><svg width="18" height="18" ><use href="#i-phone"/></svg></div><div class="tx"><b>On this phone</b><span>Files › Scans</span></div><div class="radio"></div></div>
+ </div>
+ <div class="row" style="margin-top:14px"><div class="btn sec" style="width:50px;flex:none"><svg width="19" height="19" ><use href="#i-share"/></svg></div><div class="btn pri" style="flex:1">Save · 3 pages · 1.2 MB</div></div>
+</div><div class="homebar"></div></div></div><div class="cap"><div class="n">07 · NAME & SAVE</div><h4>Named by what it says</h4><p>The name is made from the date and words found on the page. Tap a suggestion to swap it in. The last place you used is already picked.</p></div></div><div class="shot"><div class="phone"><div class="screen ">
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div style="position:absolute;inset:0;background:radial-gradient(260px 220px at 50% 34%,rgba(46,230,184,.25),transparent 70%)"></div>
+<div style="position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:66px 24px 0">
+ <div class="pop" style="width:112px;height:112px;border-radius:38px;background:linear-gradient(135deg,#2EE6B8,#12B892);display:grid;place-items:center;color:#fff;box-shadow:0 24px 40px -14px rgba(18,184,146,.8)"><svg width="58" height="58" style="stroke-width:2.6"><use href="#i-check"/></svg></div>
+ <div style="font:800 26px var(--font);letter-spacing:-.02em;margin-top:26px">Saved</div>
+ <div class="sub" style="font-size:13px;margin-top:4px">to Nextcloud › Scans</div>
+ <div class="list" style="width:100%;margin-top:22px;text-align:left"><div class="li"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-inv"/></svg></div><div class="tx"><b>2026-12-21 Wien Energie Rechnung.pdf</b><span>3 pages · 1.2 MB · text searchable</span></div></div></div>
+ <div class="banner ok" style="width:100%;margin-top:10px;text-align:left"><svg width="16" height="16" ><use href="#i-lock"/></svg><span>The scan is gone from this phone's working storage.</span></div>
+</div>
+<div style="position:absolute;left:16px;right:16px;bottom:30px;display:flex;flex-direction:column;gap:10px"><div class="btn pri"><svg width="19" height="19" ><use href="#i-scan"/></svg> Scan another</div><div class="btn sec">Done</div></div>
+<div class="homebar"></div></div></div><div class="cap"><div class="n">08 · DONE</div><h4>A moment of delight, then back to work</h4><p>A check springs in; the file name and place are confirmed. Offline? The same screen says it waits in the queue; the scan is kept until it is uploaded.</p></div></div><div class="shot"><div class="phone"><div class="screen ">
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div class="scr-pad" style="padding-top:0">
+ <div class="row"><div class="ibtn"><svg width="18" height="18" ><use href="#i-back"/></svg></div></div>
+ <div class="ltitle" style="margin-top:8px;font-size:26px">Settings</div>
+ <div class="sect">Places to save</div>
+ <div class="list">
+  <div class="li"><div style="color:#0B7BD8"><svg width="19" height="19" ><use href="#i-cloud"/></svg></div><div class="tx"><b>Nextcloud</b><span>Scans · last used</span></div><svg width="15" height="15" style="color:#B9B6AD"><use href="#i-chev"/></svg></div>
+  <div class="li"><div style="color:var(--indigo)"><svg width="19" height="19" ><use href="#i-server"/></svg></div><div class="tx"><b>Allod</b><span>Documents</span></div><svg width="15" height="15" style="color:#B9B6AD"><use href="#i-chev"/></svg></div>
+  <div class="li" style="color:var(--indigo)"><svg width="19" height="19" ><use href="#i-plus"/></svg><div class="tx"><b>Add a place</b></div></div>
+ </div>
+ <div class="sect">Text</div>
+ <div class="list">
+  <div class="li"><div class="tx"><b>Languages</b></div><span class="sub">Deutsch, English</span><svg width="15" height="15" style="color:#B9B6AD"><use href="#i-chev"/></svg></div>
+  <div class="li"><div class="tx"><b>File name</b></div><span class="mono sub">{date} {title}</span><svg width="15" height="15" style="color:#B9B6AD"><use href="#i-chev"/></svg></div>
+ </div>
+ <div class="sect">Scanning</div>
+ <div class="list">
+  <div class="li"><div class="tx"><b>Take the photo by itself</b></div><div class="toggle"></div></div>
+  <div class="li"><div class="tx"><b>Open straight to the camera</b></div><div class="toggle off"></div></div>
+ </div>
+ <div class="small" style="text-align:center;margin-top:12px;font-size:11px">Open Scanner 1.0 · MIT · No data collected</div>
+</div><div class="homebar"></div></div></div><div class="cap"><div class="n">09 · SETTINGS</div><h4>Short and honest</h4><p>Four groups. Places to save come first, because that is the only thing that needs setting up.</p></div></div><div class="shot"><div class="phone"><div class="screen ">
+<div class="island"></div><div class="sb"><span>9:41</span><span class="r"><svg width="16" height="16" ><use href="#i-signal"/></svg><svg width="16" height="16" ><use href="#i-wifi"/></svg><svg width="22" height="22" ><use href="#i-battery"/></svg></span></div>
+<div class="scr-pad" style="padding-top:0">
+ <div class="row"><div style="font-weight:600;color:var(--indigo)">Cancel</div><div class="sp"></div><b style="font:700 15px var(--font)">New place</b><div class="sp"></div><div style="font-weight:700;color:var(--indigo)">Add</div></div>
+ <div class="seg" style="margin-top:16px"><span class="on">Nextcloud</span><span>Allod</span><span>WebDAV</span></div>
+ <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+  <div class="field"><label>SERVER</label><div>cloud.home.lan</div></div>
+  <div class="field"><label>USER</label><div>me</div></div>
+  <div class="field focus"><label>APP PASSWORD</label><div style="letter-spacing:3px">••••••••••••</div></div>
+  <div class="field"><label>FOLDER</label><div class="row" style="justify-content:space-between">Scans <svg width="16" height="16" style="color:var(--muted)"><use href="#i-folder"/></svg></div></div>
+ </div>
+ <div class="small" style="margin:8px 4px 0;font-size:11px">Use an app password, made in your Nextcloud under Security. It is kept in the phone's keychain.</div>
+ <div class="banner ok" style="margin-top:14px"><svg width="18" height="18" ><use href="#i-check"/></svg><div><b>Connected</b><br>Folder “Scans” found, writing works.</div></div>
+</div>
+<div style="position:absolute;left:16px;right:16px;bottom:30px"><div class="btn sec"><svg width="18" height="18" ><use href="#i-wifi"/></svg> Check again</div></div>
+<div class="homebar"></div></div></div><div class="cap"><div class="n">10 · ADD A PLACE</div><h4>A preset, four fields, one check</h4><p>Pick Nextcloud, Allod or any WebDAV; the preset fills in the path. It is checked once, right there, with a clear answer.</p></div></div><div class="shot"><div class="phone"><div class="screen android">
+<div class="punch"></div>
+<div class="sb"><span>9:41</span><span class="r"><svg width="15" height="15" ><use href="#i-wifi"/></svg><svg width="15" height="15" ><use href="#i-signal"/></svg><svg width="20" height="20" ><use href="#i-battery"/></svg></span></div>
+<div style="padding:4px 16px" class="android">
+ <div class="row" style="height:52px"><svg width="28" height="28"><use href="#logo-icon"/></svg><div style="font-size:21px;font-weight:500;margin-left:4px">Open Scanner</div><div class="sp"></div><svg width="22" height="22" ><use href="#i-sliders"/></svg></div>
+ <div style="background:#FFE9C7;color:#5C3A00;border-radius:16px;padding:14px;margin-top:10px;display:flex;gap:12px;align-items:center;font-size:13px"><svg width="20" height="20" ><use href="#i-cloudoff"/></svg><div><b>1 scan waits for Nextcloud</b><div style="font-size:12px;opacity:.8">Uploads once you're online</div></div></div>
+ <div style="font-size:14px;font-weight:500;color:var(--indigo);margin:22px 4px 6px">Recently saved</div>
+ <div class="row" style="padding:10px 4px;gap:14px"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-inv"/></svg></div><div style="min-width:0;flex:1"><div style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">2026-12-21 Wien Energie Rechnung</div><div style="font-size:12.5px;color:#5E5E6B">3 pages · Nextcloud</div></div></div><div class="row" style="padding:10px 4px;gap:14px"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-let"/></svg></div><div style="min-width:0;flex:1"><div style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">2026-12-19 Finanzamt Bescheid</div><div style="font-size:12.5px;color:#5E5E6B">2 pages · Allod</div></div></div><div class="row" style="padding:10px 4px;gap:14px"><div class="thumb"><svg viewBox="0 0 210 297" width="34" height="44"><use href="#doc-tab"/></svg></div><div style="min-width:0;flex:1"><div style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">2026-12-12 Mietvertrag</div><div style="font-size:12.5px;color:#5E5E6B">8 pages · Downloads/Scans</div></div></div>
+</div>
+<div class="android" style="position:absolute;right:16px;bottom:34px;height:58px;padding:0 22px 0 18px;border-radius:18px;background:#E0E0FF;color:#16168A;display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;box-shadow:0 6px 14px -4px rgba(0,0,40,.3)"><svg width="24" height="24" ><use href="#i-scan"/></svg> Scan</div>
+<div class="gest"></div><div class="homebar"></div></div></div><div class="cap"><div class="n">11 · ANDROID</div><h4>Same flow, Material 3</h4><p>Android keeps the layout but speaks Material: an extended FAB, a top app bar, dynamic colour taken from the brand seed. Same names, same order.</p></div></div></div>
+</div></section>
+
+<section id="components"><div class="wrap">
+ <div class="eyebrow">07 · Components &amp; motion</div>
+ <h2>A small kit</h2>
+ <div class="cards c2" style="margin-top:36px">
+  <div class="card"><h3>Buttons &amp; chips</h3>
+   <div class="comp" style="margin-top:14px"><div class="btn pri" style="padding:0 22px">Save PDF</div><div class="btn sec" style="padding:0 22px">Done</div><div style="width:64px;height:64px;border-radius:24px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 14px 26px -10px rgba(75,75,240,.9)"><svg width="30" height="30" ><use href="#i-scan"/></svg></div></div>
+   <div class="comp" style="margin-top:14px"><span class="chip on">Colour</span><span class="chip">Grey</span><span class="chip sug"><svg width="13" height="13" ><use href="#i-spark"/></svg> Wien Energie</span><span class="chip" style="color:#C2412A;border-color:#FFD3C7;background:#FFF3EF"><svg width="13" height="13" ><use href="#i-trash"/></svg> Remove</span></div>
+   <div class="seg" style="margin-top:14px;max-width:360px"><span>Original</span><span class="on">Colour</span><span>Grey</span><span>B&amp;W</span></div>
+  </div>
+  <div class="card"><h3>Status</h3>
+   <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+    <div class="banner wait"><svg width="18" height="18" ><use href="#i-cloudoff"/></svg><span><b>1 scan waits for Nextcloud.</b> It uploads by itself.</span></div>
+    <div class="banner ok"><svg width="18" height="18" ><use href="#i-check"/></svg><span><b>Saved</b> to Allod › Documents</span></div>
+    <div class="banner" style="background:#0F1424;color:#fff;justify-content:space-between"><span>Page removed</span><b style="color:#2EE6B8">Undo</b></div>
+   </div>
+  </div>
+  <div class="card"><h3>Motion</h3>
+   <dl class="kv" style="grid-template-columns:150px 1fr;margin-top:10px">
+    <dt>Edge found</dt><dd>Outline eases from the last quad to the new one (120 ms); light haptic when it locks.</dd>
+    <dt>Auto-capture</dt><dd>Ring fills over ~0.8 s of stillness; shutter flash is a white 80 ms fade; the page flies into the stack.</dd>
+    <dt>Reorder</dt><dd>Lift with scale 1.05 and shadow; others slide with spring (response .35, damping .8).</dd>
+    <dt>Saved</dt><dd>Check pops with a slight overshoot + success haptic. Nothing else bounces.</dd>
+    <dt>Reduce motion</dt><dd>All of the above become cross-fades.</dd>
+   </dl>
+  </div>
+  <div class="card"><h3>Accessibility</h3>
+   <dl class="kv" style="grid-template-columns:150px 1fr;margin-top:10px">
+    <dt>VoiceOver / TalkBack</dt><dd>The camera speaks: “Page found. Hold still… Taken, 2 pages.” Edges are also confirmed by haptics.</dd>
+    <dt>Contrast</dt><dd>Text ≥ 4.5:1; mint is never used for text on light backgrounds (use <code>#0A8A6C</code>).</dd>
+    <dt>Size</dt><dd>Dynamic Type / font scale up to 200 %; targets ≥ 44 pt / 48 dp.</dd>
+    <dt>One hand</dt><dd>Every main action is reachable in the bottom third.</dd>
+   </dl>
+  </div>
+ </div>
+</div></section>
+
+
+
+<section id="website"><div class="wrap">
+ <div class="eyebrow">08 · Website (GitHub Pages)</div>
+ <h2>One page that sells by explaining</h2>
+ <p class="lead">A static site, same brand, no trackers, no cookies, no web fonts, so there is no banner to click away. It answers three questions in order: <i>what does it do</i>, <i>where do my files go</i>, <i>how do I get it</i>.</p>
+ <div class="cards c4" style="margin-top:30px">
+  <div class="card"><div class="num">/</div><h3>Home</h3><p>Hero, how it works, where it saves, privacy, download.</p></div>
+  <div class="card"><div class="num">/help/</div><h3>Set up a place</h3><p>Step-by-step: Nextcloud app password, Allod, Synology / any WebDAV.</p></div>
+  <div class="card"><div class="num">/privacy/</div><h3>Privacy</h3><p>One short page: nothing is collected. Needed for both stores.</p></div>
+  <div class="card"><div class="num">/changelog/</div><h3>Changes</h3><p>Rendered from CHANGELOG.md at build time.</p></div>
+ </div>
+
+ <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url"><svg width="12" height="12" ><use href="#i-lock"/></svg> andiwand.github.io/quire</div></div>
+ <div class="site">
+  <div class="snav"><svg width="30" height="30"><use href="#logo-icon"/></svg><b style="font:800 20px var(--font);letter-spacing:-.04em">quire</b><span class="sp"></span><a>How it works</a><a>Privacy</a><a>Help</a><a style="display:flex;gap:6px;align-items:center"><svg width="16" height="16" ><use href="#i-code"/></svg> Source</a><span class="store" style="padding:8px 14px;font-size:13px">Get the app</span></div>
+  <div class="shero">
+   <div style="padding:30px 0 70px">
+    <span class="pill"><span class="dot"></span>Free &amp; open source · iPhone &amp; Android</span>
+    <h1 style="margin:22px 0 18px">Paper in.<br><span style="background:linear-gradient(90deg,#A5A5FF,#2EE6B8);-webkit-background-clip:text;background-clip:text;color:transparent">Searchable PDF out.</span></h1>
+    <p style="color:rgba(255,255,255,.72);font-size:18px;max-width:470px">Open Scanner finds the page, straightens it and reads the text, all on your phone. Then it saves the PDF where <i>you</i> choose. No account. No cloud. No tracking.</p>
+    <div style="display:flex;gap:10px;margin-top:28px;flex-wrap:wrap">
+     <span class="store"><svg width="22" height="22" ><use href="#i-phone"/></svg><span><small>Download on the</small>App Store</span></span>
+     <span class="store"><svg width="22" height="22" ><use href="#i-phone"/></svg><span><small>Get it on</small>Google Play</span></span>
+     <span class="store d"><svg width="22" height="22" ><use href="#i-code"/></svg><span><small>Get it on</small>F-Droid</span></span>
+    </div>
+   </div>
+   <div style="display:flex;align-items:flex-end;justify-content:center"><div style="width:282px;height:560px;border-radius:44px;background:#0B0D14;padding:8px;box-shadow:0 40px 80px -20px rgba(0,0,0,.7),0 0 0 1.5px #2A2F3E inset;position:relative;margin:0 auto -60px"><div style="width:100%;height:100%;border-radius:36px;overflow:hidden;position:relative">
+<svg viewBox="0 0 282 622" width="282" height="622" style="position:absolute;inset:0" preserveAspectRatio="xMidYMid slice">
+ <rect width="282" height="622" fill="url(#g-table)"/>
+ <g transform="translate(0,-28)"><g opacity=".08" stroke="#fff"><path d="M-20 90 L320 40M-20 260 L320 210M-20 520 L320 470" stroke-width="40"/></g>
+ <polygon points="62,162 254,180 240,482 44,464" fill="#000" opacity=".55" filter="url(#f-shadow)"/>
+ <g transform="matrix(0.914 0.0857 -0.0606 1.0168 58 150)"><use href="#doc-inv" width="210" height="297"/><rect width="210" height="297" fill="url(#g-shine)" opacity=".5"/></g>
+ <ellipse cx="200" cy="230" rx="120" ry="80" fill="#000" opacity=".12"/>
+ 
+ <polygon points="58,150 250,168 232,470 40,452" fill="#2EE6B8" fill-opacity=".14" stroke="#2EE6B8" stroke-width="2.5" stroke-linejoin="round"/>
+ <g fill="#fff" stroke="#2EE6B8" stroke-width="3"><circle cx="58" cy="150" r="6"/><circle cx="250" cy="168" r="6"/><circle cx="232" cy="470" r="6"/><circle cx="40" cy="452" r="6"/></g></g>
+</svg><div style="position:absolute;left:0;right:0;top:0;height:120px;overflow:hidden"></div><div class="beam" style="position:absolute;left:40px;right:30px;top:160px;height:3px;border-radius:3px;background:url(#);background:linear-gradient(90deg,transparent,#2EE6B8 20%,#2EE6B8 80%,transparent);box-shadow:0 0 14px #2EE6B8"></div><div style="position:absolute;bottom:26px;left:50%;transform:translateX(-50%)"><svg width="70" height="70" viewBox="0 0 82 82"><circle cx="41" cy="41" r="35" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="4"/><circle cx="41" cy="41" r="28" fill="#fff"/></svg></div></div></div></div>
+  </div>
+  <div class="ssec" style="background:var(--paper)">
+   <h2>Three steps. Nothing to learn.</h2><p class="c">The whole app is a straight line from paper to file.</p>
+   <div class="cards c3">
+    <div class="step"><div class="bub"><svg width="28" height="28" ><use href="#i-scan"/></svg></div><h3>Point</h3><p class="small">Edges appear by themselves. Hold still and it takes the photo.</p></div>
+    <div class="step"><div class="bub"><svg width="28" height="28" ><use href="#i-text"/></svg></div><h3>Read</h3><p class="small">Straightened, cleaned and read on the phone, in German, English and more.</p></div>
+    <div class="step"><div class="bub"><svg width="28" height="28" ><use href="#i-cloud"/></svg></div><h3>Save</h3><p class="small"><span class="mono">2026-12-21 Wien Energie Rechnung.pdf</span>, named for you, where you want it.</p></div>
+   </div>
+  </div>
+  <div class="ssec" style="background:#fff;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center">
+   <div><h2 style="text-align:left">Your files go where you say.<br>And nowhere else.</h2><p class="small" style="font-size:15px;margin-top:14px">Save on the phone, share to any app, or upload to any WebDAV folder. No signal? It waits and uploads later, and keeps the scan until it's safely there.</p></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="dest"><span style="color:var(--ink-2)"><svg width="22" height="22" ><use href="#i-phone"/></svg></span>This phone</div>
+    <div class="dest"><span style="color:#0B7BD8"><svg width="22" height="22" ><use href="#i-cloud"/></svg></span>Nextcloud</div>
+    <div class="dest"><span style="color:var(--indigo)"><svg width="22" height="22" ><use href="#i-server"/></svg></span>Allod</div>
+    <div class="dest"><span style="color:var(--mint-d)"><svg width="22" height="22" ><use href="#i-globe"/></svg></span>Any WebDAV / NAS</div>
+   </div>
+  </div>
+  <div class="ssec" style="background:#0D1120;color:#fff">
+   <div class="cards c4">
+    <div><div style="width:44px;height:44px;border-radius:14px;background:rgba(46,230,184,.14);color:#2EE6B8;display:grid;place-items:center;margin-bottom:14px"><svg width="22" height="22" ><use href="#i-shieldok"/></svg></div><h3>No account</h3><p style="color:rgba(255,255,255,.6);font-size:14px">Open it and scan.</p></div><div><div style="width:44px;height:44px;border-radius:14px;background:rgba(46,230,184,.14);color:#2EE6B8;display:grid;place-items:center;margin-bottom:14px"><svg width="22" height="22" ><use href="#i-lock"/></svg></div><h3>No tracking</h3><p style="color:rgba(255,255,255,.6);font-size:14px">No analytics, no ads, ever.</p></div><div><div style="width:44px;height:44px;border-radius:14px;background:rgba(46,230,184,.14);color:#2EE6B8;display:grid;place-items:center;margin-bottom:14px"><svg width="22" height="22" ><use href="#i-wifi"/></svg></div><h3>Works offline</h3><p style="color:rgba(255,255,255,.6);font-size:14px">The camera, the clean-up and the text reading all run on your phone.</p></div><div><div style="width:44px;height:44px;border-radius:14px;background:rgba(46,230,184,.14);color:#2EE6B8;display:grid;place-items:center;margin-bottom:14px"><svg width="22" height="22" ><use href="#i-code"/></svg></div><h3>Open source</h3><p style="color:rgba(255,255,255,.6);font-size:14px">MIT licence. Read the code, build it yourself.</p></div>
+   </div>
+  </div>
+  <div class="sfoot"><svg width="22" height="22"><use href="#logo-icon"/></svg><span>quire · Open Scanner</span><span class="sp" style="flex:1"></span><span>Help</span><span>Privacy</span><span>Changelog</span><span>GitHub</span><span>MIT</span></div>
+ </div></div>
+
+ <div class="cards c3" style="margin-top:30px">
+  <div class="card"><h3>Build</h3><p>Plain HTML + CSS in <code>website/</code>, no framework. Deployed by <code>.github/workflows/website.yml</code> with <code>actions/upload-pages-artifact</code> + <code>deploy-pages</code>, path filter <code>website/**</code>, like the per-platform workflows.</p></div>
+  <div class="card"><h3>Assets</h3><p>Logo and icons as inline SVG from this file; app screenshots exported from the simulators later (Release step in PLAN.md). Open Graph image 1200×630 = the hero.</p></div>
+  <div class="card"><h3>Rules for the site</h3><p>Same as the app: no analytics, no third-party requests, no cookies. Light and dark via <code>prefers-color-scheme</code>; works without JavaScript.</p></div>
+ </div>
+</div></section>
+<section id="build"><div class="wrap">
+ <div class="eyebrow">09 · Hand-off</div>
+ <h2>From this file to the apps</h2>
+ <table class="t" style="margin-top:30px">
+  <tr><th>Piece</th><th>iOS (SwiftUI)</th><th>Android (Compose)</th></tr>
+  <tr><td><b>Camera</b></td><td>Custom UI over AVFoundation + Vision rectangle detection, or VisionKit's document camera as a first step (its UI cannot be styled; accept it for “Capture”, replace later).</td><td>CameraX preview, edge overlay drawn in a Canvas; engine per PLAN.md open question.</td></tr>
+  <tr><td><b>App icon</b></td><td>Asset catalog: default, dark (glyph on <code>#0F1424</code>), tinted (from <code>logo-mono</code>).</td><td>Adaptive icon: background <code>#4B4BF0</code>, foreground = <code>logo-glyph</code> as vector drawable, monochrome = <code>logo-mono</code>. Replaces the placeholder <code>ic_launcher_foreground.xml</code>.</td></tr>
+  <tr><td><b>Colour</b></td><td>Asset catalog colours with light / dark variants; accent = Indigo.</td><td>Material 3 scheme generated from seed <code>#4B4BF0</code>; dynamic colour off by default to keep the brand, on as an option.</td></tr>
+  <tr><td><b>Pages grid</b></td><td><code>LazyVGrid</code> + <code>.draggable</code>/<code>.dropDestination</code>.</td><td><code>LazyVerticalGrid</code> + a reorder modifier.</td></tr>
+  <tr><td><b>Save sheet</b></td><td><code>.sheet</code> with <code>.presentationDetents([.medium, .large])</code>.</td><td><code>ModalBottomSheet</code>.</td></tr>
+  <tr><td><b>Shared spec</b></td><td colspan="2">Name rule, filter names (Original / Colour / Grey / B&amp;W), WebDAV presets and screen copy go into <code>spec/</code> so both apps say the same thing.</td></tr>
+ </table>
+ <p class="small" style="margin-top:30px">Every graphic in this file is inline SVG or CSS: copy any <code>&lt;symbol&gt;</code> from the source (<code>logo-icon</code>, <code>logo-glyph</code>, <code>logo-mono</code>, the icons) straight into the apps or the website. Screen texts and names in the mock-ups are examples.</p>
+</div></section>
+
+<footer style="background:#0D1120;color:rgba(255,255,255,.55);padding:40px 0;font-size:13px"><div class="wrap row" style="gap:14px"><svg width="26" height="26"><use href="#logo-icon"/></svg><span>Quire · Open Scanner — design document, 2026-12-21</span><span class="sp"></span><span>MIT</span></div></footer>
+</body></html>
