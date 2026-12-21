@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy and how it is built · Open Scanner</title>
+<meta name="description" content="No server, no account. Two native apps that share a written spec, not code.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:title" content="Privacy and how it is built · Open Scanner"><meta property="og:description" content="No server, no account. Two native apps that share a written spec, not code."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../../docs/" aria-current="page">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="dshell">
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/" aria-current="page">Privacy and design</a></nav></aside>
+<main id="main" class="doc">
+<div class="eb">How it works</div><h1>Privacy and how it is built</h1>
+<p class="lead">No server, no account. Two native apps that share a written spec, not code.</p>
+<h2 id="privacy">What stays, what leaves</h2>
+<p>Finding the page, the light, the looks, the checks, the text and the name all run on the phone. The app uses the network only to upload to a place you added. A scan leaves the phone only for the place you choose, or the app you share it to.</p>
+<ul>
+<li>No account, no server of ours, no analytics, no ads, no crash reports.</li>
+<li>Pages being worked on live in the app's own storage until they are saved or discarded. On Android, an unfinished scan comes back after the system closes the app.</li>
+<li>After saving, the PDF is where you saved it. The app keeps only a list of the recent names, no copies.</li>
+<li>Photos come through the system photo picker, which gives the app only the photos you pick.</li>
+</ul>
+<p>The <a href="../../privacy/">privacy policy</a> says the same in full.</p>
+
+<h2 id="native">Two native apps, one spec</h2>
+<figure class="fig"><svg class="dg" viewBox="0 0 720 360" role="img" aria-labelledby="ar-t"><title id="ar-t">The shared rules in spec are built twice: an iPhone app in Swift and an Android app in Kotlin. Both send a PDF only to the phone, to an app you share with, or to your WebDAV folder. There is no server of ours.</title>
+<rect x="250" y="16" width="220" height="74" rx="14" class="tb"/><text class="h tt" x="264" y="42">spec/</text><text class="s tt" x="264" y="64">the rules, written once</text>
+<path class="ar da" d="M300 90L195.5 133.7"/><path class="ah" d="M190 136L196.0 129.3L199.0 136.5Z"/><path class="ar da" d="M420 90L524.5 133.7"/><path class="ah" d="M530 136L521.0 136.5L524.0 129.3Z"/>
+<rect x="20" y="140" width="320" height="100" rx="14" class="bx"/><text class="h " x="34" y="166">iPhone app</text><text class="s" x="34" y="188">Swift, SwiftUI</text><text class="s" x="34" y="206">VisionKit, Vision, Core Image, Core Graphics</text>
+<rect x="380" y="140" width="320" height="100" rx="14" class="bx"/><text class="h " x="394" y="166">Android app</text><text class="s" x="394" y="188">Kotlin, Compose</text><text class="s" x="394" y="206">CameraX, OpenCV, Tesseract, OkHttp</text>
+<path class="ar " d="M180 240L180.0 280.0"/><path class="ah" d="M180 286L176.1 277.9L183.9 277.9Z"/><path class="ar " d="M540 240L540.0 280.0"/><path class="ah" d="M540 286L536.1 277.9L543.9 277.9Z"/>
+<rect x="20" y="290" width="680" height="54" rx="14" class="bx"/>
+<text class="h" x="130" y="323" text-anchor="middle">Your phone</text><text class="h" x="360" y="323" text-anchor="middle">An app you share to</text><text class="h" x="590" y="323" text-anchor="middle">Your WebDAV folder</text>
+</svg><figcaption>One set of rules, two native apps. The only ways out are the ones you choose.</figcaption></figure>
+<p>Open Scanner is two apps: Swift and SwiftUI on iOS (from iOS 17), Kotlin and Jetpack Compose on Android (from Android 9). They share no code. What they must do the same way is written once in <a href="https://github.com/andiwand/quire/blob/main/spec/README.md"><code>spec/</code></a>: the screens and their words, the looks, the checks, the names, the PDF, the places. Each rule has its numbers, and both apps test them with the same cases, on pages drawn in the tests, never real documents.</p>
+<p>Why not one shared code base? A scanner lives on the camera, the image libraries and the text reader of its system. Native code gets the best of each: on iOS, VisionKit and Vision, which come with the phone; on Android, open libraries that work without Google Play services, so the app can be on F-Droid. A web app was ruled out: the camera, finding edges and reading text are too weak in a browser, and a scanner should not need a server to load its code from.</p>
+
+<h2 id="libraries">The libraries</h2>
+<p>The iPhone app uses only what comes with iOS: VisionKit, Vision, Core Image, Core Graphics, URLSession, the Network framework, BackgroundTasks and the Keychain. It has no other dependencies.</p>
+<p>The Android app uses open libraries:</p>
+<div class="tscroll"><table class="t">
+<tr><th>Library</th><th>For</th><th>Licence</th></tr>
+<tr><td>Jetpack Compose, CameraX, WorkManager, DataStore</td><td>The screens, the camera, the upload queue, the settings</td><td>Apache 2.0</td></tr>
+<tr><td>OpenCV</td><td>Finding the page, straightening, the looks</td><td>Apache 2.0</td></tr>
+<tr><td>Tesseract (Tesseract4Android)</td><td>Reading the text</td><td>Apache 2.0</td></tr>
+<tr><td>tessdata_fast (English, German)</td><td>The models of the text reader</td><td>Apache 2.0</td></tr>
+<tr><td>OkHttp</td><td>WebDAV</td><td>Apache 2.0</td></tr>
+</table></div>
+<p>The PDF writer, the light, Auto, the checks and the names are the app's own code. Open Scanner itself is under the <a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a>.</p>
+
+<h2 id="build">Build it yourself</h2>
+<p>The <a href="https://github.com/andiwand/quire">repository</a> has both apps. iOS: Xcode and XcodeGen, then <code>xcodegen generate</code> in <code>ios/</code>. Android: a JDK 17 or later and the Android SDK, then <code>./gradlew assembleDebug</code> in <code>android/</code>. What is planned next is in <a href="https://github.com/andiwand/quire/blob/main/PLAN.md">PLAN.md</a>.</p>
+<div class="pn"><a class="p" href="../places/"><small>Before</small>Places and uploads</a></div>
+</main>
+</div>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../../docs/">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>

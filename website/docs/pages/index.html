@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From a photo to a clean page · Open Scanner</title>
+<meta name="description" content="The page is found, straightened, and the light of the room is divided out, so the paper is white. Then the look.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:title" content="From a photo to a clean page · Open Scanner"><meta property="og:description" content="The page is found, straightened, and the light of the room is divided out, so the paper is white. Then the look."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../../docs/" aria-current="page">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="dshell">
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/" aria-current="page">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<main id="main" class="doc">
+<div class="eb">How it works</div><h1>From a photo to a clean page</h1>
+<p class="lead">The page is found, straightened, and the light of the room is divided out, so the paper is white. Then the look.</p>
+<h2 id="find">Finding the page</h2>
+<p>The app looks for four corners: the edges of a sheet of paper on a darker ground.</p>
+<ul>
+<li><b>iPhone, the camera:</b> VisionKit's document camera finds the page while you hold the phone, takes the photo, and straightens it. The app then evens the light itself, the same way as on Android.</li>
+<li><b>iPhone, a photo:</b> Vision's document segmentation finds the page. Where that is not available, Vision's rectangle detection does.</li>
+<li><b>Android:</b> the app's own camera looks at the preview several times a second with OpenCV. It looks for edges (Canny, with thresholds from the median brightness) and for bright areas (Otsu), takes their outlines, and keeps the largest one with four corners that covers at least 12 % of the picture and does not run along its border. The outline is drawn live in teal. When the page has held still for 1 second, the photo is taken. The same search runs on imported photos.</li>
+</ul>
+<p>A photo with no page in it is kept whole: it is a picture, not paper. On Adjust corners you can drag each corner, look again, or take the whole photo.</p>
+
+<h2 id="straighten">Straightening</h2>
+<p>The four corners are mapped to a rectangle: a perspective transform, so a page taken at an angle looks as if taken from straight above. To keep enough detail, the app reads the photo with more pixels than it will draw, then scales the page to its size: 2480 pixels on the long side for reading the text, and the size of the File size setting for the PDF.</p>
+
+<h2 id="light">The light divided out</h2>
+<p>Other scanners change what white looks like with the room: yellow under a lamp, grey in a shadow, blue by a window. Open Scanner makes the paper the same white on every page.</p>
+<figure class="fig"><svg class="dg" viewBox="0 0 640 520" role="img" aria-labelledby="lt-t"><title id="lt-t">A photo of a page on a table, the page straightened, and the straightened page divided by the light on it, which leaves a white page with the ink.</title>
+<defs><linearGradient id="warm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8EBCF"/><stop offset="1" stop-color="#B49B73"/></linearGradient></defs>
+<text class="h" x="150" y="24" text-anchor="middle">The photo</text>
+<rect x="20" y="40" width="260" height="180" rx="14" fill="#5D4A3A"/>
+<polygon points="70,66 230,54 252,200 56,208" fill="url(#warm)"/>
+<polygon points="56,208 61,140 140,204" fill="#000" opacity=".18"/>
+<g stroke="#5B5146" stroke-width="4" stroke-linecap="round"><path d="M92 90L206 82"/><path d="M93 106L216 97"/><path d="M94 122L188 115"/><path d="M95 138L218 129"/><path d="M96 154L212 145"/><path d="M97 170L170 165"/></g>
+<circle class="tc" cx="70" cy="66" r="7"/><circle class="tc" cx="230" cy="54" r="7"/><circle class="tc" cx="252" cy="200" r="7"/><circle class="tc" cx="56" cy="208" r="7"/>
+<path class="ar " d="M296 130L368.0 130.0"/><path class="ah" d="M374 130L365.9 133.9L365.9 126.1Z"/><text class="s" x="335" y="154" text-anchor="middle">straighten</text>
+<text class="h" x="468" y="24" text-anchor="middle">Straightened</text>
+<rect x="400" y="40" width="136" height="180" fill="url(#warm)"/><polygon points="400,220 400,150 474,220" fill="#000" opacity=".18"/>
+<g><path d="M418 66H518" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M418 88H503" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M418 110H483" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M418 132H518" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M418 154H518" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M418 176H483" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M418 198H518" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/></g>
+<text class="h" x="95" y="290" text-anchor="middle">Straightened</text><text class="h" x="320" y="290" text-anchor="middle">The light</text><text class="h" x="545" y="290" text-anchor="middle">The page</text>
+<rect x="30" y="305" width="130" height="172" fill="url(#warm)"/><polygon points="30,477 30,410 100,477" fill="#000" opacity=".18"/><g><path d="M46 330H142" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M46 351H127.6" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M46 372H108.4" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M46 393H142" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M46 414H142" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M46 435H108.4" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/><path d="M46 456H142" stroke="#5B5146" stroke-width="4" stroke-linecap="round"/></g>
+<text class="op" x="207" y="404" text-anchor="middle">÷</text>
+<rect x="255" y="305" width="130" height="172" fill="url(#warm)"/><polygon points="255,477 255,410 325,477" fill="#000" opacity=".18"/>
+<g stroke="#000" stroke-opacity=".12"><path d="M271.25 305V477"/><path d="M287.5 305V477"/><path d="M303.75 305V477"/><path d="M320 305V477"/><path d="M336.25 305V477"/><path d="M352.5 305V477"/><path d="M368.75 305V477"/><path d="M255 322.2H385"/><path d="M255 339.4H385"/><path d="M255 356.6H385"/><path d="M255 373.8H385"/><path d="M255 391H385"/><path d="M255 408.2H385"/><path d="M255 425.4H385"/><path d="M255 442.6H385"/><path d="M255 459.79999999999995H385"/><path d="M255 477H385"/></g>
+<text class="op" x="432" y="404" text-anchor="middle">=</text>
+<rect x="480" y="305" width="130" height="172" fill="#fff" stroke="#D8D8DE"/><g><path d="M496 330H592" stroke="#1C1C1E" stroke-width="4" stroke-linecap="round"/><path d="M496 351H577.6" stroke="#1C1C1E" stroke-width="4" stroke-linecap="round"/><path d="M496 372H558.4" stroke="#1C1C1E" stroke-width="4" stroke-linecap="round"/><path d="M496 393H592" stroke="#1C1C1E" stroke-width="4" stroke-linecap="round"/><path d="M496 414H592" stroke="#1C1C1E" stroke-width="4" stroke-linecap="round"/><path d="M496 435H558.4" stroke="#1C1C1E" stroke-width="4" stroke-linecap="round"/><path d="M496 456H592" stroke="#1C1C1E" stroke-width="4" stroke-linecap="round"/></g>
+<text class="s" x="320" y="505" text-anchor="middle">the light: from the bare paper of each cell, smoothed</text>
+</svg><figcaption>A photo is the page times the light. The app finds the light from the bare paper between the lines and divides it out, each colour by itself. The shadow and the warm lamp are gone; the ink stays.</figcaption></figure>
+<p>Paper reflects the light that falls on it. So the photo of a page is the page times the light: a warm lamp makes it yellow, a hand makes a shadow, the far side is darker. If the app knows the light at each point, it can divide it out. It finds the light from the paper itself: between the lines of text there is bare paper, and bare paper shows the light.</p>
+<details class="more"><summary>How the light is found</summary>
+<ol>
+<li>A small copy of the straightened page, at most 512 pixels on the long side.</li>
+<li>A grid of about 32 cells on the long side. The paper of a cell is the mean colour of its brightest 5 % of pixels.</li>
+<li>A smooth light over the whole page: for each colour a quadratic surface in x and y, fitted to the cells by least squares, three times. After each fit, a cell counts as paper only if it is at least 60 % as bright as the fit and has about the same colour. So a photo or a coloured box on the page is not taken for paper, and keeps its colours.</li>
+<li>A cell that is paper keeps its own light, so a sharp shadow is followed. The other cells take the fit. The grid is smoothed, and never darker than 0.15, so a fold is not lit up too much.</li>
+<li>The page is divided by the grid, interpolated between the cells, each colour channel by itself. That takes away the shadows and the colour of the light together.</li>
+</ol>
+<p>Both apps do this with the same numbers, in a part called <code>PaperLight</code>. The white balance of the camera does not matter afterwards, so it is not locked.</p>
+</details>
+<h3 id="levels">The levels</h3>
+<p>After dividing, the paper is about 1. The levels make everything from 0.94 up white, and the darkest 1 % of the page black (but never more than 0.25 is stretched to black, so a page with little ink is not stretched more than one with much). All three channels get the same levels, so grey stays grey.</p>
+
+<h2 id="looks">The looks</h2>
+<div class="tscroll"><table class="t">
+<tr><th>Look</th><th>What it is</th><th>In the PDF</th></tr>
+<tr><td>Auto</td><td>Colour, Grey or B&amp;W for each page, by what is on it. The default.</td><td>As chosen</td></tr>
+<tr><td>Colour</td><td>The page divided and levelled.</td><td>JPEG</td></tr>
+<tr><td>Grey</td><td>The grey of Colour.</td><td>Grey JPEG</td></tr>
+<tr><td>B&amp;W</td><td>Only black and white. iPhone: the grey divided by its blur, then a threshold. Android: an adaptive threshold.</td><td>1-bit image</td></tr>
+</table></div>
+<p>The look of the document is set on Pages. Each page can have its own look on One page. A photo kept whole is a picture: Colour leaves it as it is, Grey is its grey.</p>
+
+<h3 id="auto">Auto</h3>
+<p>Auto looks at the small evened copy of the page and asks two questions.</p>
+<ol>
+<li><b>Is there colour?</b> If more than 0.2 % of the pixels are clearly coloured (the largest minus the smallest of red, green and blue is above 0.15), the page is <b>Colour</b>: a logo, a stamp, a highlighter, a photo.</li>
+<li><b>Is there grey?</b> If less than 1 % of the pixels are mid-grey (the pixel and all its 8 neighbours between 0.25 and 0.75), the page is only ink on paper: <b>B&amp;W</b>. The soft edges of letters do not count, because their neighbours are white or black; a flat grey area does.</li>
+</ol>
+<p>Otherwise the page is <b>Grey</b>: a grey photo, pencil, a faint print. Pages and One page show what Auto chose, for example "Auto · B&amp;W". Auto is the reason most PDFs are small: a page of text becomes a 1-bit image (see <a href="../pdf/#bw">the PDF</a>).</p>
+
+<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/looks.md">looks.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/PaperLight.swift">PaperLight.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/AutoLook.swift">AutoLook.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/PageImaging.swift">PageImaging.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/PaperLight.kt">PaperLight.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/PageFinder.kt">PageFinder.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/AutoLook.kt">AutoLook.kt</a>.</p>
+<div class="pn"><a class="p" href="../"><small>Before</small>How it works</a><a class="n" href="../checks/"><small>Next</small>Checks, cards and books</a></div>
+</main>
+</div>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../../docs/">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>

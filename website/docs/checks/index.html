@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checks, cards and books · Open Scanner</title>
+<meta name="description" content="Pages that may be blurry or taken twice are marked. Two sides of a card go on one page; a book spread becomes two.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:title" content="Checks, cards and books · Open Scanner"><meta property="og:description" content="Pages that may be blurry or taken twice are marked. Two sides of a card go on one page; a book spread becomes two."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../../docs/" aria-current="page">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="dshell">
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../checks/" aria-current="page">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<main id="main" class="doc">
+<div class="eb">How it works</div><h1>Checks, cards and books</h1>
+<p class="lead">Pages that may be blurry or taken twice are marked. Two sides of a card go on one page; a book spread becomes two.</p>
+<p>After a page is added, from the camera, a photo or a retake, the app looks at it once. A mark is a hint, never a block: the page is always kept, and you decide.</p>
+
+<h2 id="blurry">Blurry pages</h2>
+<p>A sharp page has hard edges between ink and paper. A blurry one has soft edges. The app measures that with the variance of the Laplacian: a small filter that answers strongly at edges and weakly on smooth areas. Many strong answers mean a sharp page.</p>
+<details class="more"><summary>The numbers</summary>
+<ul>
+<li>The grey of the straightened page, scaled to 1000 pixels on the long side, without the outer 5 % on each side (the border is often soft).</li>
+<li>The Laplacian with the kernel <code>0 1 0 / 1 −4 1 / 0 1 0</code>, and the variance of its answers.</li>
+<li>Below 100, the page is marked "This page may be blurry." One page offers <b>Retake</b>.</li>
+</ul>
+<p>On Android, when the camera takes the photo by itself, it also waits up to 2 seconds more for a frame of the preview that is sharp by the same measure. A shake then does not end in a blurry page.</p>
+</details>
+
+<h2 id="double">The same page twice</h2>
+<p>When you turn pages by hand, it is easy to take one twice. The app compares each page with the page before. It does not compare the pixels, which change with the light and the hand. It compares the shapes of the words.</p>
+<ol>
+<li><b>The print of a page:</b> the grey of the page with the light divided out (as for <a href="../pages/#light">the looks</a>), made small (96 × 128), smoothed a little, minus a copy smoothed much more. What is left are the edges of the words, not the light, and not where the text block is.</li>
+<li><b>Compare in tiles:</b> the prints are cut into 3 × 4 tiles. Empty tiles are left out. Each tile is matched against the page before, moved by up to 3 cells each way (about 23 pixels at 1000), and the best match counts (the Pearson correlation).</li>
+<li><b>The worst tile decides.</b> If even the worst tile matches at 0.6 or more, the page is marked "Same as page N?" with <b>Delete</b> at hand.</li>
+</ol>
+<p>Taking the worst tile is what tells apart two letters with the same letterhead: the head matches, the body does not. In the tests, the same page taken again scores 0.80 to 1.00 (moved, turned by 1°, darker, noisy, slightly blurred); other pages in the same layout score about 0.2, and two pages with the same title and other text 0.38.</p>
+
+<h2 id="cards">Two pages on one: ID cards</h2>
+<p>On One page, <b>Put the next page under this one</b> joins a page and the next into one A4 page: the first in the upper half, the second in the lower half. It is made for the two sides of an ID card, and works for two receipts.</p>
+<figure class="fig"><svg class="dg" viewBox="0 0 640 330" role="img" aria-labelledby="cb-t"><title id="cb-t">Left: the front and back of an ID card drawn at their real size on one A4 page. Right: a book spread cut at the middle into two pages.</title>
+<text class="h" x="135" y="24" text-anchor="middle">On one page</text>
+<rect x="60" y="40" width="150" height="212" fill="#fff" stroke="#D8D8DE"/>
+<path d="M60 146H210" stroke="#D8D8DE" stroke-dasharray="4 4"/>
+<rect x="104" y="74" width="61" height="38" rx="4" fill="#D8EFEA" stroke="#0F8C7E" stroke-width="1.5"/><rect x="110" y="82" width="14" height="18" rx="2" fill="#0F8C7E" opacity=".5"/><path d="M130 86H158M130 94H152M130 102H146" stroke="#0B6F64" stroke-width="2"/>
+<rect x="104" y="180" width="61" height="38" rx="4" fill="#D8EFEA" stroke="#0F8C7E" stroke-width="1.5"/><path d="M110 190H158M110 198H158M110 206H140" stroke="#0B6F64" stroke-width="2"/>
+<text class="s" x="135" y="276" text-anchor="middle">A4, each side of the card at</text><text class="s" x="135" y="294" text-anchor="middle">its real size, 85.6 × 54 mm</text>
+<text class="h" x="460" y="24" text-anchor="middle">In two</text>
+<polygon points="330,60 460,70 590,60 590,160 460,170 330,160" fill="#fff" stroke="#D8D8DE"/>
+<path d="M460 70V170" stroke="#0F8C7E" stroke-width="2" stroke-dasharray="6 5"/>
+<g stroke="#8A8A90" stroke-width="3" stroke-linecap="round"><path d="M348 84H440M348 98H436M348 112H442M348 126H420M348 140H438"/><path d="M480 84H572M480 98H566M480 112H570M480 126H548M480 140H568"/></g>
+<path class="ar " d="M460 182L460.0 208.0"/><path class="ah" d="M460 214L456.1 205.9L463.9 205.9Z"/>
+<rect x="368" y="222" width="84" height="86" fill="#fff" stroke="#D8D8DE"/><rect x="468" y="222" width="84" height="86" fill="#fff" stroke="#D8D8DE"/>
+<g stroke="#8A8A90" stroke-width="3" stroke-linecap="round"><path d="M380 240H440M380 254H436M380 268H440M380 282H420"/><path d="M480 240H540M480 254H536M480 268H540M480 282H520"/></g>
+</svg><figcaption>Left: the two sides of an ID card on one page, so a print is a true copy. Right: a book spread cut at the middle; each half is a page with its own corners.</figcaption></figure>
+<p>A part whose sides are in the ratio of a card (the long side 1.45 to 1.75 times the short one) is drawn at the real size of an ID card, 85.6 × 54 mm, so a print of the PDF has the size of the card. Anything else is scaled to fit its half with 10 mm margins. Each part keeps its own corners, turn and look, and the text of both is read. <b>Split</b> makes them two pages again.</p>
+
+<h2 id="books">One page in two: books</h2>
+<p>On a page that is wider than high, <b>Split in two</b> cuts it at the middle of its top and bottom edge into a left and a right page. The halves keep the corners of the page, so each can be adjusted like any page. Undo puts the spread back.</p>
+
+<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/quality.md">quality.md</a>, <a href="https://github.com/andiwand/quire/blob/main/spec/pages.md">pages.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/PageQuality.swift">PageQuality.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/CombinedPage.swift">CombinedPage.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/PageQuality.kt">PageQuality.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/Sheet.kt">Sheet.kt</a>.</p>
+<div class="pn"><a class="p" href="../pages/"><small>Before</small>From a photo to a clean page</a><a class="n" href="../text/"><small>Next</small>The text and the name</a></div>
+</main>
+</div>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../../docs/">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>

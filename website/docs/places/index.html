@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Places and uploads · Open Scanner</title>
+<meta name="description" content="Save on the phone, share, or upload to a WebDAV folder. Uploads wait in a queue and are tried again.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:title" content="Places and uploads · Open Scanner"><meta property="og:description" content="Save on the phone, share, or upload to a WebDAV folder. Uploads wait in a queue and are tried again."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../../docs/" aria-current="page">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="dshell">
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/" aria-current="page">Places and uploads</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<main id="main" class="doc">
+<div class="eb">How it works</div><h1>Places and uploads</h1>
+<p class="lead">Save on the phone, share, or upload to a WebDAV folder. Uploads wait in a queue and are tried again.</p>
+<p>A place is where a document is saved. There are three kinds.</p>
+<div class="tscroll"><table class="t">
+<tr><th>Place</th><th>What happens</th></tr>
+<tr><td>The phone</td><td>iPhone: the app's folder in Files (On My iPhone › Open Scanner). Android: a folder you pick once through the system's file picker; Documents/Open Scanner is suggested.</td></tr>
+<tr><td>Share</td><td>The system share sheet with the PDF. Nothing is remembered.</td></tr>
+<tr><td>WebDAV</td><td>A folder on a WebDAV server: Nextcloud, ownCloud, a NAS, or any other. <a href="../../help/">How to add one</a></td></tr>
+</table></div>
+
+<h2 id="webdav">WebDAV</h2>
+<p>WebDAV is plain HTTP with a few more verbs. Open Scanner speaks it directly, with no client library of a vendor. Nextcloud and ownCloud are only presets: they fill in the WebDAV path from the address and the user.</p>
+<div class="tscroll"><table class="t">
+<tr><th>Kind</th><th>The WebDAV root</th></tr>
+<tr><td>Nextcloud</td><td><code>&lt;address&gt;/remote.php/dav/files/&lt;user&gt;/</code></td></tr>
+<tr><td>ownCloud</td><td><code>&lt;address&gt;/remote.php/dav/files/&lt;user&gt;/</code></td></tr>
+<tr><td>WebDAV</td><td>the address as it is</td></tr>
+</table></div>
+<h3 id="check">Check and add</h3>
+<p>When you add or change a place, the app asks the server once for the folder (<code>PROPFIND</code> with <code>Depth: 0</code>). If the folder is missing, it makes it (<code>MKCOL</code>, one level after the other). Then it says "Connected". A wrong password, no answer, a redirect and a folder that cannot be made each get a sentence of their own, not an error code.</p>
+<h3 id="upload">An upload</h3>
+<ol>
+<li><code>PROPFIND</code> on the file name. If a file of that name is there, the next free name (<code>… 2.pdf</code>).</li>
+<li><code>PUT</code> of the PDF with <code>Content-Type: application/pdf</code>. A 201 or 204 is done.</li>
+<li>A 404 or 409 means the folder is gone: the app makes it again and tries once more.</li>
+</ol>
+
+<h2 id="queue">The upload queue</h2>
+<p>Saving to a WebDAV place first writes the PDF into the app's own storage and lists it on Home as waiting. The upload starts at once. If it cannot finish, the scan waits on the phone, and Home shows how many scans wait.</p>
+<figure class="fig"><svg class="dg" viewBox="0 0 720 330" role="img" aria-labelledby="q-t"><title id="q-t">Saving puts the PDF into the queue in the app's storage. The upload ends in one of four ways: done, and the copy is deleted; waiting and tried again later; a refused password, which asks for a new one; or failed after five other refusals.</title>
+<rect x="20" y="20" width="130" height="70" rx="14" class="bx"/><text class="h " x="34" y="46">Save</text><text class="s" x="34" y="68">to a place</text>
+<path class="ar " d="M150 55L180.0 55.0"/><path class="ah" d="M186 55L177.9 58.9L177.9 51.1Z"/>
+<rect x="190" y="20" width="240" height="70" rx="14" class="bx"/><text class="h " x="204" y="46">In the queue</text><text class="s" x="204" y="68">the PDF in the app's storage</text>
+<path class="ar " d="M430 55L460.0 55.0"/><path class="ah" d="M466 55L457.9 58.9L457.9 51.1Z"/>
+<rect x="470" y="20" width="230" height="70" rx="14" class="bx"/><text class="h " x="484" y="46">Upload</text><text class="s" x="484" y="68">PUT to the folder</text>
+<path class="ar " d="M585 90L105.9 194.7"/><path class="ah" d="M100 196L107.1 190.4L108.8 198.1Z"/><path class="ar " d="M585 90L278.7 194.1"/><path class="ah" d="M273 196L279.4 189.7L281.9 197.1Z"/><path class="ar " d="M585 90L450.8 192.4"/><path class="ah" d="M446 196L450.1 188.0L454.8 194.2Z"/><path class="ar " d="M585 90L617.2 190.3"/><path class="ah" d="M619 196L612.8 189.5L620.3 187.1Z"/>
+<rect x="20" y="200" width="160" height="110" rx="14" class="tb"/><text class="h tt" x="34" y="226">Done</text><text class="s tt" x="34" y="248">201 or 204</text><text class="s tt" x="34" y="266">the copy is deleted</text>
+<rect x="193" y="200" width="160" height="110" rx="14" class="ab"/><text class="h at" x="207" y="226">Waits</text><text class="s at" x="207" y="248">offline, timeout, 5xx</text><text class="s at" x="207" y="266">tried again: 30 s,</text><text class="s at" x="207" y="284">2 min, 10 min, hourly</text>
+<rect x="366" y="200" width="160" height="110" rx="14" class="ab"/><text class="h at" x="380" y="226">Asks</text><text class="s at" x="380" y="248">401 or 403</text><text class="s at" x="380" y="266">not tried by itself:</text><text class="s at" x="380" y="284">change the password</text>
+<rect x="539" y="200" width="161" height="110" rx="14" class="ab"/><text class="h at" x="553" y="226">Failed</text><text class="s at" x="553" y="248">5 other refusals</text><text class="s at" x="553" y="266">(full, no folder, 4xx)</text><text class="s at" x="553" y="284">the reason is shown</text>
+</svg><figcaption>A scan never waits only in memory. The PDF is in the queue until the server has the whole file.</figcaption></figure>
+<ul>
+<li><b>No network, a timeout, a server error (5xx):</b> tried again when the network comes back, and else after 30 seconds, 2 minutes, 10 minutes, then every hour.</li>
+<li><b>A refused password (401, 403):</b> not tried again by itself. Home and the Saved screen say so and lead to the place, where the password can be changed. Then the waiting scans go.</li>
+<li><b>Other refusals</b> (the server is full, a folder that cannot be made, another 4xx): tried again with the same pauses; after 5 such tries the scan is failed, and Home says why.</li>
+<li><b>The copy</b> in the queue is deleted only after a successful upload. Removing a place with waiting scans asks first and offers to share them instead.</li>
+</ul>
+<p><b>iPhone:</b> the queue tries again when the network comes back (Network framework), when the app becomes active, and in a background task that iOS runs when it sees fit. <b>Android:</b> each upload is a WorkManager job that needs a network, so Android runs it even after the app is closed.</p>
+
+<h2 id="security">Security</h2>
+<ul>
+<li><b>HTTPS only.</b> Plain <code>http://</code> is allowed only for a host in your own network (10.x, 172.16–31.x, 192.168.x, <code>.local</code>, localhost), and the app asks first.</li>
+<li><b>Basic authentication over TLS.</b> Use an app password of Nextcloud or ownCloud; you can revoke it at any time.</li>
+<li><b>The password</b> is kept in the Keychain on iPhone. On Android it is encrypted with AES-GCM under a key that stays in the Android Keystore. The rest of the place is in the app's settings.</li>
+<li><b>Redirects are never followed:</b> a password should not go to an address you did not enter. The app says that the server sends the address elsewhere.</li>
+<li>Self-signed certificates (common on a NAS) are not supported yet.</li>
+</ul>
+
+<h2 id="recent">Recently saved</h2>
+<p>Home lists the last 20 saved documents, and every waiting or failed one: the name, the pages, the place, the date. It is a list of names, not of files: no copy of a document is kept for it. A tap opens a saved file or says where it is, tries a waiting one now, or opens the place of a failed one.</p>
+
+<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/places.md">places.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Places/WebDAVClient.swift">WebDAVClient.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Places/UploadQueue.swift">UploadQueue.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Places/Keychain.swift">Keychain.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/places/WebDav.kt">WebDav.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/upload/Uploads.kt">Uploads.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/store/Secrets.kt">Secrets.kt</a>.</p>
+<div class="pn"><a class="p" href="../pdf/"><small>Before</small>The PDF</a><a class="n" href="../architecture/"><small>Next</small>Privacy and how it is built</a></div>
+</main>
+</div>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../../docs/">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>

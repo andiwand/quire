@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The text and the name · Open Scanner</title>
+<meta name="description" content="The text is read on the phone and the file is named by its date and its largest words.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:title" content="The text and the name · Open Scanner"><meta property="og:description" content="The text is read on the phone and the file is named by its date and its largest words."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../../docs/" aria-current="page">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="dshell">
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/" aria-current="page">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<main id="main" class="doc">
+<div class="eb">How it works</div><h1>The text and the name</h1>
+<p class="lead">The text is read on the phone and the file is named by its date and its largest words.</p>
+<h2 id="ocr">Reading the text on the phone</h2>
+<p>The text is read on the phone, never in a cloud. Each app uses the reader that its system has or that can be shipped openly.</p>
+<ul>
+<li><b>iPhone:</b> Vision, built into iOS, at its accurate level and with its language correction, in the languages chosen in Settings › Text.</li>
+<li><b>Android:</b> Tesseract (through Tesseract4Android) with the <code>tessdata_fast</code> models for English and German. The models are in the app: they are downloaded when the app is built, checked against their SHA-256 sums, and copied into the app's storage on the first start. Nothing is downloaded on the phone.</li>
+</ul>
+<p>The text is always read from the straightened page at 2480 pixels on the long side, whatever the File size, so a small PDF is as searchable as a large one. The reader gives lines of text, each with its box on the page. The reader gets the straightened page before its look, so the look you choose does not change what is read.</p>
+<p>The lines go into the PDF as an invisible layer over the image: see <a href="../pdf/#text">the PDF</a>. Then you can search the file and copy its text wherever it ends up: Files, Nextcloud, Paperless.</p>
+<div class="tip">Languages: English and German for now. More are planned.</div>
+
+<h2 id="name">The name from the text</h2>
+<p>A document is named <code>&lt;date&gt; &lt;words&gt;.pdf</code>: the day of the scan and up to five words from the first page. With no words, the name is <code>&lt;date&gt; Scan.pdf</code>. You can change it before saving.</p>
+<figure class="fig"><svg class="dg" viewBox="0 0 640 380" role="img" aria-labelledby="nm-t"><title id="nm-t">A letter. The largest line at the top, Brightline Energy, and the line Invoice below it are chosen. An e-mail address and the lines below 60 % of the page are not. The name is 2026-12-21 Brightline Energy Invoice.pdf.</title>
+<rect x="30" y="16" width="230" height="300" fill="#fff" stroke="#D8D8DE"/>
+<rect x="44" y="36" width="190" height="30" rx="6" fill="none" class="tl"/>
+<text x="52" y="58" style="font:800 20px var(--disp);fill:#1C1C1E">Brightline Energy</text>
+<rect x="44" y="70" width="84" height="24" rx="6" fill="none" class="tl"/>
+<text x="52" y="88" style="font:700 15px var(--body);fill:#1C1C1E">Invoice</text>
+<text x="52" y="118" style="font:500 10px var(--body);fill:#6B6B70">billing@brightline.example</text>
+<g stroke="#B8B8BE" stroke-width="4" stroke-linecap="round"><path d="M52 136H160M52 150H140M52 164H180"/><path d="M52 236H230M52 250H220M52 264H226M52 278H200M52 292H214"/></g>
+<path d="M30 196H260" class="ar da"/><text class="s" x="268" y="200">60 %</text>
+<path class="ar " d="M300 50L344.0 50.0"/><path class="ah" d="M350 50L341.9 53.9L341.9 46.1Z"/>
+<text x="362" y="44">Brightline Energy</text><text class="s" x="362" y="62">the tallest line, near the top: the best</text>
+<text x="362" y="100">Invoice</text><text class="s" x="362" y="118">near it, at least 60 % as tall: added</text>
+<text x="362" y="156">billing@…</text><text class="s" x="362" y="174">an e-mail address: noise</text>
+<text x="362" y="212">The rest</text><text class="s" x="362" y="230">small print, or below 60 %</text>
+<rect x="30" y="334" width="580" height="38" rx="12" class="bx"/><text class="mono" x="320" y="358" text-anchor="middle">2026-12-21 Brightline Energy Invoice.pdf</text>
+</svg><figcaption>The name comes from the largest words near the top of the first page.</figcaption></figure>
+<details class="more"><summary>How the words are chosen</summary>
+<ol>
+<li>Only lines in the upper 60 % of the first page with at least 3 letters.</li>
+<li>Lines that look like noise are dropped: more digits than letters, an e-mail or web address, a phone number, an IBAN, a date alone.</li>
+<li>Each line is scored by its height: the tallest wins. A line in the upper 25 % gets a little more.</li>
+<li>If the best line has fewer than 3 words, the next best line nearby is added (within 2 line heights, and at least 60 % as tall), so small print never joins a heading.</li>
+<li>The words are cleaned: letters, digits, <code>-</code> and <code>&amp;</code> stay; single characters go, except digits; a word in capitals longer than 3 letters is written Capitalised (<code>INVOICE</code> becomes <code>Invoice</code>).</li>
+<li>At most 5 words.</li>
+</ol>
+<p>Both apps have unit tests with the same cases.</p>
+</details>
+<h3 id="rules">The rules of a name</h3>
+<ul>
+<li>The date is <code>YYYY-MM-DD</code> in the phone's time zone, so the files sort by date.</li>
+<li>The characters <code>/ \ : * ? " &lt; &gt; |</code> and control characters become a space. At most 120 characters before <code>.pdf</code>.</li>
+<li>If the place already has a file of that name, the app adds <code> 2</code>, <code> 3</code> and so on. A file is never overwritten.</li>
+</ul>
+<p>While the text is still being read, the save sheet shows "Reading the text…" and the date alone. Name from the text can be turned off in Settings › Names.</p>
+
+<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/names.md">names.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Document/DocumentName.swift">DocumentName.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/DocumentName.kt">DocumentName.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/TextReader.kt">TextReader.kt</a>.</p>
+<div class="pn"><a class="p" href="../checks/"><small>Before</small>Checks, cards and books</a><a class="n" href="../pdf/"><small>Next</small>The PDF</a></div>
+</main>
+</div>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../../docs/">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>

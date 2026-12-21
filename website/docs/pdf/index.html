@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The PDF · Open Scanner</title>
+<meta name="description" content="A plain PDF: the page images and an invisible layer of text. Pages of black and white are stored as 1-bit images.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:title" content="The PDF · Open Scanner"><meta property="og:description" content="A plain PDF: the page images and an invisible layer of text. Pages of black and white are stored as 1-bit images."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../../docs/" aria-current="page">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="dshell">
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/" aria-current="page">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<main id="main" class="doc">
+<div class="eb">How it works</div><h1>The PDF</h1>
+<p class="lead">A plain PDF: the page images and an invisible layer of text. Pages of black and white are stored as 1-bit images.</p>
+<p>The result is a plain PDF 1.7 that every reader opens. Each scanned page is one page of the PDF. There is no format of our own and nothing that needs the app.</p>
+<figure class="fig"><svg class="dg" viewBox="0 0 640 250" role="img" aria-labelledby="ly-t"><title id="ly-t">A page of the PDF has two layers: the image of the page, and over it the text, drawn invisibly in the same places.</title>
+<polygon points="60,110 250,70 330,170 140,210" fill="#fff" stroke="#D8D8DE"/>
+<g stroke="#5B5146" stroke-width="5" stroke-linecap="round"><path d="M95 120L190 100M108 136L230 110M121 152L215 126M134 168L258 141M147 184L230 166"/></g>
+<polygon points="60,60 250,20 330,120 140,160" fill="var(--tealL)" fill-opacity=".55" stroke="var(--teal)" stroke-width="1.5" stroke-dasharray="6 5"/>
+<g fill="none" stroke="var(--teal)" stroke-width="1.5"><polygon points="90,66 192,45 197,53 95,74"/><polygon points="103,82 232,55 237,63 108,90"/><polygon points="116,98 217,77 222,85 121,106"/></g>
+<path d="M330 120H380" class="ar da"/><text class="h" x="392" y="114">The text</text><text class="s" x="392" y="134">each line in its box, invisible</text><text class="s" x="392" y="152">(render mode 3): search and copy</text>
+<path d="M330 170H380" class="ar da"/><text class="h" x="392" y="196">The image</text><text class="s" x="392" y="216">JPEG for Colour and Grey,</text><text class="s" x="392" y="234">a 1-bit image for B&amp;W</text>
+</svg><figcaption>Each page of the PDF: the image you see, and the text you can search, at the same place.</figcaption></figure>
+
+<h2 id="pages">The pages</h2>
+<p>A page found by the scanner is 842 points on its long side, the height of A4, and its short side follows the image. A photo kept whole keeps its own shape, also 842 points on the long side. A page with two parts (an ID card) is A4.</p>
+
+<h2 id="size">The size of the file</h2>
+<p>Settings › Scanning › File size sets how many pixels each page has and how much JPEG may lose:</p>
+<div class="tscroll"><table class="t">
+<tr><th>File size</th><th>Long side of a page</th><th>JPEG quality</th></tr>
+<tr><td>Small</td><td>1654 px (200 dpi for A4)</td><td>0.6</td></tr>
+<tr><td>Standard (default)</td><td>2480 px (300 dpi for A4)</td><td>0.7</td></tr>
+<tr><td>Best</td><td>2480 px (300 dpi for A4)</td><td>0.9</td></tr>
+</table></div>
+<p>The text is read at 2480 px for every setting, so a small file is as searchable as a large one. After saving, the Saved screen shows the size, for example "3 pages · 420 KB".</p>
+
+<h2 id="bw">Black and white in 1 bit</h2>
+<p>A page in B&amp;W has only two values per pixel. Stored as JPEG, it would use 8 bits per pixel and get grey smudges around each letter. Open Scanner stores it as what it is: an image of 1 bit per pixel, compressed with Flate (the compression of ZIP). Long runs of white paper compress very well. A page of text becomes a few tens of KB instead of a few hundred, and the letters stay crisp.</p>
+<p>With the look Auto, most pages of text are B&amp;W, so most PDFs are small without a setting.</p>
+<details class="more"><summary>In the file</summary>
+<ul>
+<li>Colour: <code>/DeviceRGB</code>, 8 bits, <code>/DCTDecode</code> (JPEG). Grey: <code>/DeviceGray</code>, 8 bits, JPEG.</li>
+<li>B&amp;W: <code>/BitsPerComponent 1</code>, <code>/DeviceGray</code> (or a grey ICC profile, as Core Graphics writes it), <code>/FlateDecode</code>.</li>
+<li>Metadata: the title is the name without <code>.pdf</code>, the creator "Open Scanner", the producer "Open Scanner" and its version, the creation date the time of saving.</li>
+</ul>
+</details>
+
+<h2 id="text">The invisible text</h2>
+<p>Every line that was read is written over the image in its box, in text render mode 3: the text is there but not painted. It is stretched across to fill its box, so selecting text in a reader marks the right words on the image, and search finds them where they are.</p>
+<ul>
+<li><b>iPhone:</b> the PDF is drawn with Core Graphics (<code>UIGraphicsPDFRenderer</code>), the text with the invisible drawing mode.</li>
+<li><b>Android:</b> the app has its own small PDF writer. It writes the JPEGs as they are, the 1-bit images with Flate, and the text in Helvetica with WinAnsiEncoding. That covers English and German; a character outside it is left out of the text layer, never out of the image. Unit tests read the PDF back with PDFBox.</li>
+</ul>
+<p>PDF/A for archives and a password for the file are planned, not built.</p>
+
+<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/pdf.md">pdf.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Document/PDFWriter.swift">PDFWriter.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/pdf/PdfWriter.kt">PdfWriter.kt</a>.</p>
+<div class="pn"><a class="p" href="../text/"><small>Before</small>The text and the name</a><a class="n" href="../places/"><small>Next</small>Places and uploads</a></div>
+</main>
+</div>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../../docs/">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>
