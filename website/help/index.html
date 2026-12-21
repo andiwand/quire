@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Help: add a place to save · Open Scanner</title>
+<meta name="description" content="How to save scans from Open Scanner to Nextcloud, ownCloud, a NAS or any WebDAV folder.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:title" content="Help: add a place to save · Open Scanner"><meta property="og:description" content="How to save scans from Open Scanner to Nextcloud, ownCloud, a NAS or any WebDAV folder."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../#how">How it works</a><a href="../help/">Help</a><a href="../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg><main id="main" class="doc"><div class="wrap narrow">
+<div class="eb">Help</div><h1>Add a place to save</h1>
+<p class="lead">Open Scanner saves on the phone and to any app through the share sheet without setup. To save straight into a folder on a server, add it once as a place. A place is a WebDAV folder: Nextcloud, ownCloud, a NAS and many hosts speak WebDAV.</p>
+<div class="tip">Open Scanner keeps the password in the phone's keychain (Keychain on iPhone, encrypted storage on Android) and sends it only to the address you enter.</div>
+
+<h2>The steps in the app</h2>
+<ol><li>Open <b>Settings</b> and tap <b>Add a place</b>.</li><li>Choose <b>Nextcloud</b>, <b>ownCloud</b> or <b>WebDAV</b>.</li><li>Enter the address, the user name and an app password.</li><li>Choose the folder. Open Scanner checks the place once, and then it shows up in the save sheet.</li></ol>
+
+<h2>Nextcloud</h2>
+<ol><li>In Nextcloud, open <b>Settings → Security</b> and create an <b>app password</b> named "Open Scanner". Use it instead of your real password.</li>
+<li>In Open Scanner, choose <b>Nextcloud</b> and enter the address of your Nextcloud, for example <code>https://cloud.example.com</code>. Open Scanner adds the WebDAV path itself.</li>
+<li>Enter your user name and the app password, then pick a folder such as <code>Documents/Scans</code>.</li></ol>
+<table class="kv"><tr><td>WebDAV address</td><td><code>https://cloud.example.com/remote.php/dav/files/&lt;user&gt;/</code></td></tr><tr><td>Password</td><td>An app password, which you can revoke at any time.</td></tr></table>
+
+<h2>ownCloud</h2>
+<ol><li>In ownCloud, open <b>Settings → Security</b> and create an <b>app password</b>. Use it instead of your real password.</li>
+<li>In Open Scanner, choose <b>ownCloud</b> and enter the address of your ownCloud. Open Scanner adds the WebDAV path itself.</li>
+<li>Enter your user name and the app password, then pick a folder.</li></ol>
+
+<h2>A NAS or any WebDAV server</h2>
+<p>Synology, QNAP, Seafile, Apache and nginx with WebDAV, rclone and many hosting providers work. Turn on WebDAV on the server (over HTTPS), then choose <b>WebDAV</b> in Open Scanner and enter the full address of the folder.</p>
+<div class="warn">Use HTTPS. Open Scanner refuses plain <code>http://</code> except for addresses in your own network, and then it asks first.</div>
+
+<h2>When there is no connection</h2>
+<p>A scan for a place that cannot be reached waits on the phone. The home screen shows how many scans wait. Open Scanner tries again when the phone is online, and it removes its own copy only after the server has the whole file.</p>
+
+<h2>Other questions</h2>
+<h3>Which languages does it read?</h3><p>English and German first, more to come. Choose them in Settings → Text.</p>
+<h3>Can I use photos I took before?</h3><p>Yes. Tap <b>Import</b> on the home screen, or share photos to Open Scanner from another app. Pages are found in the photos and treated like a scan. A photo with no page in it is kept whole.</p>
+<h3>Where are my scans in the app?</h3><p>Nowhere, on purpose. A scan lives in the app only until it is saved. After that the PDF is where you saved it, and the home screen lists only the recent ones as a shortcut.</p>
+<h3>Something does not work</h3><p>Please <a href="https://github.com/andiwand/quire/issues">open an issue on GitHub</a>. Do not attach real documents.</p>
+</div></main>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../help/">Help</a><a href="../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>
