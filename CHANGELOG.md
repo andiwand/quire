@@ -5,6 +5,7 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- Smaller PDFs: black-and-white pages are stored as 1-bit images, a File size setting (Small, Standard, Best), and the size shown after saving (iOS and Android).
 - Change the user or password of a place; a refused password, a failed scan and the home banner lead there, and the Saved screen says at once when the password was refused (iOS and Android).
 - Adding a place confirms "Connected", asks before throwing away typed fields, and says server errors as they are (iOS and Android).
 - Uploads make a missing folder on the server again, give up after repeated refusals and say why (Android).

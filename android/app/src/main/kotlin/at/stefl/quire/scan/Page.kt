@@ -9,6 +9,18 @@ enum class Look {
     BW,
 }
 
+/**
+ * The setting File size (spec/pdf.md): the long side of a page in the PDF in pixels and the quality
+ * of its JPEG (0..100). B&W pages are 1-bit images at the same long side.
+ */
+enum class FileSize(val side: Int, val quality: Int) {
+    /** 200 dpi for A4. */
+    SMALL(1654, 60),
+    /** 300 dpi for A4. */
+    STANDARD(2480, 70),
+    BEST(2480, 90),
+}
+
 /** A point in fractions of an image (0..1), from its top left corner. */
 data class Point(val x: Float, val y: Float)
 

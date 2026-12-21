@@ -102,19 +102,20 @@ class Scanner(context: Context, private val workDir: File) {
     fun writePdf(
         pages: List<Page>,
         documentLook: Look,
+        size: FileSize,
         texts: Map<String, List<TextLine>>,
         info: PdfInfo,
         out: OutputStream,
     ) =
         PdfWriter.write(pages.size, info, out) { i ->
             val page = pages[i]
-            val jpeg = PageRenderer.jpeg(load(page), page, page.lookIn(documentLook))
-            val (width, height) = PdfWriter.pageSize(jpeg.width, jpeg.height)
+            val image = PageRenderer.image(load(page), page, page.lookIn(documentLook), size)
+            val (width, height) = PdfWriter.pageSize(image.width, image.height)
             PdfPage(
-                jpeg.bytes,
-                jpeg.width,
-                jpeg.height,
-                jpeg.grey,
+                image.bytes,
+                image.width,
+                image.height,
+                image.kind,
                 width,
                 height,
                 texts[page.textKey].orEmpty(),

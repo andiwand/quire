@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import at.stefl.quire.BuildConfig
 import at.stefl.quire.R
 import at.stefl.quire.places.PlaceKind
+import at.stefl.quire.scan.FileSize
 import at.stefl.quire.scan.Look
 import at.stefl.quire.store.Settings
 
@@ -103,6 +104,21 @@ fun SettingsScreen(
                         settings.look,
                         { lookName(it) },
                         { look -> onChange { it.copy(look = look) } },
+                    )
+                }
+                RowDivider()
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        stringResource(R.string.file_size),
+                        style = Type.bodyStrong,
+                        color = colors.ink,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                    Segmented(
+                        FileSize.entries,
+                        settings.fileSize,
+                        { fileSizeName(it) },
+                        { size -> onChange { it.copy(fileSize = size) } },
                     )
                 }
                 RowDivider()

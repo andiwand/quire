@@ -520,6 +520,7 @@ class QuireModel(
                         scanner.writePdf(
                             document,
                             documentLook,
+                            settings.value.fileSize,
                             texts.toMap(),
                             PdfInfo(name, BuildConfig.VERSION_NAME, ZonedDateTime.now(clock)),
                             out,

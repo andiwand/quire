@@ -48,7 +48,7 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
    the file row ("searchable" only when text was read; a tap opens the PDF on iOS); **Scan
    another**, **Done**.
 10. **Settings**: Places (each place, **Add a place**), Scanning (Look for new scans: Colour /
-    Grey / B&W; Take the photo by itself: on, Android only, because the camera of iOS has its own
+    Grey / B&W; File size: Small / Standard / Best, see pdf.md; Take the photo by itself: on, Android only, because the camera of iOS has its own
     switch), Text (Languages: English, German), Names (Name from
     the text: on), About (the version, Help → the website, Privacy, Source code, MIT licence).
 11. **Add a place**: the kind (**Nextcloud**, **ownCloud**, **WebDAV**), then the address, the user,

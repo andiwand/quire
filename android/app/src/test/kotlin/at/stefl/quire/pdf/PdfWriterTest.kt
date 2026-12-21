@@ -2,12 +2,14 @@ package at.stefl.quire.pdf
 
 import at.stefl.quire.TextLine
 import java.awt.Color
+import java.awt.Font
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import javax.imageio.ImageIO
 import org.apache.pdfbox.Loader
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,7 +30,7 @@ class PdfWriterTest {
 
     private fun page(lines: List<TextLine>): PdfPage {
         val (width, height) = PdfWriter.pageSize(620, 877)
-        return PdfPage(jpeg(620, 877), 620, 877, grey = false, width, height, lines)
+        return PdfPage(jpeg(620, 877), 620, 877, PdfImage.COLOUR, width, height, lines)
     }
 
     private val created = ZonedDateTime.of(2026, 12, 21, 18, 30, 0, 0, ZoneId.of("Europe/Vienna"))
@@ -79,6 +81,104 @@ class PdfWriterTest {
             stripper.endPage = 2
             assertTrue("Seite zwei – 12,50 €" in stripper.getText(document))
         }
+    }
+
+    /** A PDF of the one [page]. */
+    private fun pdf(page: PdfPage): ByteArray =
+        ByteArrayOutputStream()
+            .also { PdfWriter.write(1, PdfInfo("Test", "1.0.0", created), it) { page } }
+            .toByteArray()
+
+    /** The pixels of [image], one byte each. */
+    private fun greyBytes(image: BufferedImage): ByteArray {
+        val grey = BufferedImage(image.width, image.height, BufferedImage.TYPE_BYTE_GRAY)
+        grey.createGraphics().apply { drawImage(image, 0, 0, null) }.dispose()
+        return (grey.raster.dataBuffer as java.awt.image.DataBufferByte).data
+    }
+
+    @Test
+    fun aBlackAndWhitePageIsOneBitAPixel() {
+        // 11 pixels wide, so each row is padded; a black pixel at a few known places.
+        val width = 11
+        val height = 3
+        val grey = ByteArray(width * height) { 255.toByte() }
+        val black = listOf(0 to 0, 7 to 0, 8 to 1, 10 to 2)
+        for ((x, y) in black) grey[y * width + x] = 0
+        val bits = PdfWriter.packBits(grey, width, height)
+        assertEquals(2 * height, bits.size)
+        assertEquals(0x7e, bits[0].toInt() and 0xff)
+
+        val (w, h) = PdfWriter.pageSize(width, height)
+        val bytes = pdf(PdfPage(bits, width, height, PdfImage.BITS, w, h, emptyList()))
+        Loader.loadPDF(bytes).use { document ->
+            val resources = document.getPage(0).resources
+            val image = resources.getXObject(resources.xObjectNames.first()) as PDImageXObject
+            assertEquals(1, image.bitsPerComponent)
+            assertEquals(width, image.width)
+            assertEquals(height, image.height)
+            val read = image.image
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    val value = read.getRGB(x, y) and 0xff
+                    val expected = if (x to y in black) 0 else 255
+                    assertEquals("pixel $x, $y", expected, value)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aBlackAndWhitePageOfTextIsMuchSmallerThanAJpeg() {
+        // A page of A4 at 300 dpi with lines of text, black on white.
+        val width = 2480
+        val height = 3508
+        val image = BufferedImage(width, height, BufferedImage.TYPE_BYTE_BINARY)
+        val g = image.createGraphics()
+        g.color = Color.WHITE
+        g.fillRect(0, 0, width, height)
+        g.color = Color.BLACK
+        g.font = Font(Font.SERIF, Font.PLAIN, 42)
+        val words = "The quick brown fox jumps over the lazy dog, 12,50 EUR due by 31 January. "
+        for (y in 300 until height - 300 step 60) g.drawString(words + words, 200, y)
+        g.dispose()
+        val grey = greyBytes(image)
+        val (w, h) = PdfWriter.pageSize(width, height)
+
+        val bits =
+            pdf(
+                PdfPage(
+                    PdfWriter.packBits(grey, width, height),
+                    width,
+                    height,
+                    PdfImage.BITS,
+                    w,
+                    h,
+                    emptyList(),
+                )
+            )
+        val jpeg = greyJpeg(image)
+        val asJpeg = pdf(PdfPage(jpeg, width, height, PdfImage.GREY, w, h, emptyList()))
+        println(
+            "A page of text: ${asJpeg.size / 1024} KB as greyscale JPEG, ${bits.size / 1024} KB as 1-bit"
+        )
+        assertTrue("${bits.size} vs ${asJpeg.size}", bits.size * 4 < asJpeg.size)
+    }
+
+    /** [image] as a greyscale JPEG of quality 0.7. */
+    private fun greyJpeg(image: BufferedImage): ByteArray {
+        val grey = BufferedImage(image.width, image.height, BufferedImage.TYPE_BYTE_GRAY)
+        grey.createGraphics().apply { drawImage(image, 0, 0, null) }.dispose()
+        val writer = ImageIO.getImageWritersByFormatName("jpg").next()
+        val out = ByteArrayOutputStream()
+        ImageIO.createImageOutputStream(out).use { stream ->
+            writer.output = stream
+            val param = writer.defaultWriteParam
+            param.compressionMode = javax.imageio.ImageWriteParam.MODE_EXPLICIT
+            param.compressionQuality = 0.7f
+            writer.write(null, javax.imageio.IIOImage(grey, null, null), param)
+        }
+        writer.dispose()
+        return out.toByteArray()
     }
 
     @Test

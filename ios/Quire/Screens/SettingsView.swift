@@ -39,6 +39,9 @@ struct SettingsView: View {
                 Picker("Look for new scans", selection: $settings.look) {
                     ForEach(Look.allCases) { look in Text(look.title).tag(look) }
                 }
+                Picker("File size", selection: $settings.fileSize) {
+                    ForEach(FileSize.allCases) { size in Text(size.title).tag(size) }
+                }
             } header: {
                 Text("Scanning")
             } footer: {

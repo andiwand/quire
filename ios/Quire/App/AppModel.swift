@@ -114,8 +114,9 @@ final class AppModel {
     func save(_ draft: Draft, name: String, to destination: Destination) async -> SaveOutcome {
         let cleaned = DocumentName.clean(name)
         let name = cleaned.isEmpty ? DocumentName.suggest(date: draft.created, lines: nil, calendar: calendar) : cleaned
-        let pdf = await draft.makePDF(title: name, version: Self.version)
+        let pdf = await draft.makePDF(title: name, version: Self.version, size: settings.fileSize)
         let pages = draft.pages.count
+        let searchable = draft.pages.contains { !(draft.lines[$0.geometry] ?? []).isEmpty }
         switch destination {
         case .phone:
             do {
@@ -123,7 +124,7 @@ final class AppModel {
                 settings.lastDestination = destination.key
                 let file = SaveOutcome.File(
                     name: String(fileName.dropLast(4)), pages: pages, bytes: pdf.count,
-                    url: PhoneFolder.url.appending(path: fileName))
+                    url: PhoneFolder.url.appending(path: fileName), searchable: searchable)
                 recents.add(Recent(
                     name: file.name, pages: pages, destination: destination.key, placeName: title(of: .phone),
                     state: .done, date: now(), fileName: fileName))
@@ -141,7 +142,7 @@ final class AppModel {
                 let uploaded = try await queue.add(pdf: pdf, id: entry.id, name: name, place: place)
                 // A copy to open and share from the Saved screen; the queue deletes its own.
                 let file = SaveOutcome.File(
-                    name: uploaded ?? name, pages: pages, bytes: pdf.count, url: Self.copyToShare(pdf, name: uploaded ?? name))
+                    name: uploaded ?? name, pages: pages, bytes: pdf.count, url: Self.copyToShare(pdf, name: uploaded ?? name), searchable: searchable)
                 if uploaded != nil { return .saved(file, to: place.label) }
                 if queue.refused(entry.id) { return .refused(file, place: place.name, id: place.id) }
                 return .waiting(file, for: place.name)
@@ -153,7 +154,7 @@ final class AppModel {
             guard let url = Self.copyToShare(pdf, name: name) else {
                 return .failed(String(localized: "The PDF could not be written on this phone."))
             }
-            return .share(SaveOutcome.File(name: name, pages: pages, bytes: pdf.count, url: url), url)
+            return .share(SaveOutcome.File(name: name, pages: pages, bytes: pdf.count, url: url, searchable: searchable), url)
         }
     }
 
@@ -193,6 +194,8 @@ enum SaveOutcome: Equatable {
         var bytes: Int
         /// The PDF to open or share: the file on the phone, or a copy.
         var url: URL?
+        /// Whether text was read on some page: only then is the PDF searchable.
+        var searchable = true
     }
 
     case saved(File, to: String)

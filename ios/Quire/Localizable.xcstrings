@@ -122,6 +122,9 @@
     "Back" : {
 
     },
+    "Best" : {
+
+    },
     "Bottom left corner" : {
 
     },
@@ -189,6 +192,9 @@
 
     },
     "Everything is uploaded." : {
+
+    },
+    "File size" : {
 
     },
     "Files › Open Scanner" : {
@@ -484,6 +490,12 @@
 
     },
     "Source code" : {
+
+    },
+    "Small" : {
+
+    },
+    "Standard" : {
 
     },
     "Start scanning" : {

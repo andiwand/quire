@@ -3,8 +3,19 @@
 - One page per scanned page. The page size follows the image's aspect ratio: the long side is
   842 pt (A4) for a page found by the scanner; a photo kept whole keeps its aspect ratio with the
   long side 842 pt.
-- The image: JPEG, quality 0.7, at most 2480 px on the long side (300 dpi for A4). B&W pages are
-  greyscale JPEG of the thresholded image.
+- The image, by the setting **File size** (Settings › Scanning; spec/flow.md):
+
+  | File size | Long side of a page | JPEG quality |
+  |---|---|---|
+  | Small | 1654 px (200 dpi for A4) | 0.6 |
+  | Standard (default) | 2480 px (300 dpi) | 0.7 |
+  | Best | 2480 px (300 dpi) | 0.9 |
+
+  Colour and Grey pages are JPEG (Grey a greyscale JPEG). **B&W pages are 1-bit images**
+  (`/BitsPerComponent 1`, grey: `/DeviceGray`, or a grey ICC profile as Core Graphics writes it, compressed with `/FlateDecode`), at the same long
+  side as the setting: a page of text is a few tens of KB instead of a few hundred.
+- The text is always read from the page at 2480 px, whatever the file size.
+- The size of the file is shown on the Saved screen, in the file row ("3 pages · 420 KB").
 - The text: every recognised line is drawn in its box with an invisible text render mode
   (render mode 3), scaled horizontally to fill the box, so selection and search match the image.
 - Metadata: Title = the name without `.pdf`, Creator = "Open Scanner", Producer = "Open Scanner

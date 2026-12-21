@@ -74,4 +74,107 @@ final class PDFTests: XCTestCase {
         XCTAssertGreaterThan(rgba[0], 240)
         XCTAssertTrue(page.string?.contains("Unsichtbar") ?? false)
     }
+
+    /// A page of text, drawn at 300 dpi for A4, made B&W as the app does.
+    private func bwTextPage() throws -> CGImage {
+        let width = 2480, height = 3508
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let drawn = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
+            UIColor(white: 0.93, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            let line = "Rechnung Nr. 2026-1187 · Gesamtbetrag € 187,42 · zahlbar binnen 14 Tagen"
+            for row in 0..<60 {
+                NSAttributedString(string: line, attributes: [.font: UIFont.systemFont(ofSize: 38)])
+                    .draw(at: CGPoint(x: 200, y: 200 + row * 52))
+            }
+        }
+        let url = URL.temporaryDirectory.appending(path: "bw-\(UUID().uuidString).jpg")
+        try XCTUnwrap(PageImaging.jpeg(try XCTUnwrap(drawn.cgImage), quality: 0.9)).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        let request = RenderRequest(
+            geometry: PageGeometry(source: url, quad: nil, rotation: 0), look: .bw, keptWhole: false, maxSide: FileSize.standard.maxSide)
+        return try XCTUnwrap(PageImaging.render(request))
+    }
+
+    /// The BitsPerComponent of each image on the first page, also of images inside forms.
+    private func imageBits(_ data: Data) throws -> [Int] {
+        let provider = try XCTUnwrap(CGDataProvider(data: data as CFData))
+        // The dictionaries belong to the document, so it stays alive while they are read.
+        let document = try XCTUnwrap(CGPDFDocument(provider))
+        let page = try XCTUnwrap(document.page(at: 1)?.dictionary)
+        var bits: [Int] = []
+        func walk(_ owner: CGPDFDictionaryRef) {
+            var resources: CGPDFDictionaryRef?
+            var objects: CGPDFDictionaryRef?
+            guard CGPDFDictionaryGetDictionary(owner, "Resources", &resources), let resources,
+                CGPDFDictionaryGetDictionary(resources, "XObject", &objects), let objects
+            else { return }
+            var streams: [CGPDFDictionaryRef] = []
+            CGPDFDictionaryApplyBlock(objects, { _, object, _ in
+                var stream: CGPDFStreamRef?
+                if CGPDFObjectGetValue(object, .stream, &stream), let stream, let info = CGPDFStreamGetDictionary(stream) {
+                    streams.append(info)
+                }
+                return true
+            }, nil)
+            for info in streams {
+                var value: CGPDFInteger = 0
+                if CGPDFDictionaryGetInteger(info, "BitsPerComponent", &value) { bits.append(value) } else { walk(info) }
+            }
+        }
+        withExtendedLifetime(document) { walk(page) }
+        return bits
+    }
+
+    func testABlackAndWhitePageIsA1BitImageAndMuchSmaller() throws {
+        let image = try bwTextPage()
+        let lines = [TextLine(text: "Rechnung", box: CGRect(x: 0.08, y: 0.057, width: 0.3, height: 0.02))]
+        let grey = PDFWriter.write(
+            pages: [PDFPageInput(jpeg: try XCTUnwrap(PageImaging.jpeg(image, quality: 0.7)), lines: lines)], title: "t",
+            version: "1", created: .now)
+        let bits = try XCTUnwrap(PDFPageInput.Bits(image))
+        let oneBit = PDFWriter.write(pages: [PDFPageInput(image: .bits(bits), lines: lines)], title: "t", version: "1", created: .now)
+        print("B&W page PDF: greyscale JPEG \(grey.count) bytes, 1-bit \(oneBit.count) bytes")
+
+        XCTAssertEqual(try imageBits(oneBit), [1])
+        XCTAssertEqual(try imageBits(grey), [8])
+        XCTAssertLessThan(oneBit.count * 3, grey.count)
+        // The page is still the size of the image, and the text can be found.
+        let document = try XCTUnwrap(PDFDocument(data: oneBit))
+        XCTAssertEqual(document.page(at: 0)!.bounds(for: .mediaBox).size.height, 842, accuracy: 0.5)
+        XCTAssertFalse(document.findString("Rechnung", withOptions: []).isEmpty)
+        // Ink stays black and paper white, the right way up: the first line of text is near the top.
+        let picture = try XCTUnwrap(document.page(at: 0)?.thumbnail(of: CGSize(width: 595, height: 842), for: .mediaBox).cgImage)
+        XCTAssertGreaterThan(try brightness(picture, x: 0.02, y: 0.5), 240)
+        XCTAssertLessThan(try darkest(picture, rows: 0.055..<0.075), 128)
+    }
+
+    func testTheFileSizesGetSmaller() {
+        XCTAssertLessThan(FileSize.small.maxSide, FileSize.standard.maxSide)
+        XCTAssertLessThan(FileSize.small.jpegQuality, FileSize.standard.jpegQuality)
+        XCTAssertLessThan(FileSize.standard.jpegQuality, FileSize.best.jpegQuality)
+    }
+
+    private func grey(_ image: CGImage) -> [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height)
+        let context = CGContext(
+            data: &bytes, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return bytes
+    }
+
+    /// The grey of a pixel, from the top left.
+    private func brightness(_ image: CGImage, x: Double, y: Double) throws -> UInt8 {
+        grey(image)[Int(y * Double(image.height)) * image.width + Int(x * Double(image.width))]
+    }
+
+    /// The darkest pixel of some rows, from the top.
+    private func darkest(_ image: CGImage, rows: Range<Double>) throws -> UInt8 {
+        let pixels = grey(image)
+        let start = Int(rows.lowerBound * Double(image.height)) * image.width
+        let end = Int(rows.upperBound * Double(image.height)) * image.width
+        return pixels[start..<end].min() ?? 255
+    }
 }

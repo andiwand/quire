@@ -161,6 +161,10 @@
     <string name="one_language">The text is read in at least one language.</string>
     <string name="scanning">Scanning</string>
     <string name="look_new_scans">Look for new scans</string>
+    <string name="file_size">File size</string>
+    <string name="file_size_small">Small</string>
+    <string name="file_size_standard">Standard</string>
+    <string name="file_size_best">Best</string>
     <string name="auto_shot">Take the photo by itself</string>
     <string name="text">Text</string>
     <string name="english">English</string>

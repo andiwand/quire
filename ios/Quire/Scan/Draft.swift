@@ -163,17 +163,21 @@ final class Draft {
 
     // MARK: - The PDF
 
-    func makePDF(title: String, version: String) async -> Data {
+    /// The text is read at 2480 px whatever the size; only the page images follow it.
+    func makePDF(title: String, version: String, size: FileSize) async -> Data {
         await waitForText()
-        let jobs = pages.map { page in (render(page, maxSide: 2480), lines[page.geometry] ?? []) }
+        let jobs = pages.map { page in (render(page, maxSide: size.maxSide), lines[page.geometry] ?? []) }
         let created = created
         return await Task.detached(priority: .userInitiated) {
             let inputs = jobs.compactMap { request, lines in
                 // One page's pixels at a time.
                 autoreleasepool { () -> PDFPageInput? in
-                    guard let image = PageImaging.render(request), let jpeg = PageImaging.jpeg(image, quality: 0.7) else {
-                        return nil
+                    guard let image = PageImaging.render(request) else { return nil }
+                    // A B&W page has two colours only: one bit a pixel, not a JPEG.
+                    if request.look == .bw, let bits = PDFPageInput.Bits(image) {
+                        return PDFPageInput(image: .bits(bits), lines: lines)
                     }
+                    guard let jpeg = PageImaging.jpeg(image, quality: size.jpegQuality) else { return nil }
                     return PDFPageInput(jpeg: jpeg, lines: lines)
                 }
             }

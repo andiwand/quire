@@ -8,6 +8,7 @@ final class Settings {
 
     var welcomeSeen: Bool { didSet { defaults.set(welcomeSeen, forKey: "welcomeSeen") } }
     var look: Look { didSet { defaults.set(look.rawValue, forKey: "look") } }
+    var fileSize: FileSize { didSet { defaults.set(fileSize.rawValue, forKey: "fileSize") } }
     /// The languages to read, as Vision's codes, in order of preference.
     var languages: [String] { didSet { defaults.set(languages, forKey: "languages") } }
     var nameFromText: Bool { didSet { defaults.set(nameFromText, forKey: "nameFromText") } }
@@ -23,6 +24,7 @@ final class Settings {
         self.defaults = defaults
         welcomeSeen = defaults.bool(forKey: "welcomeSeen")
         look = defaults.string(forKey: "look").flatMap(Look.init(rawValue:)) ?? .colour
+        fileSize = defaults.string(forKey: "fileSize").flatMap(FileSize.init(rawValue:)) ?? .standard
         languages = defaults.stringArray(forKey: "languages") ?? Self.defaultLanguages()
         nameFromText = defaults.object(forKey: "nameFromText") as? Bool ?? true
         lastDestination = defaults.string(forKey: "lastDestination") ?? Destination.phone.key

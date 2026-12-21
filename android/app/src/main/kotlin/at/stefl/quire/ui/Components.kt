@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import at.stefl.quire.R
+import at.stefl.quire.scan.FileSize
 import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
 import at.stefl.quire.scan.Scanner
@@ -368,6 +369,17 @@ fun lookName(look: Look): String =
             Look.COLOUR -> R.string.look_colour
             Look.GREY -> R.string.look_grey
             Look.BW -> R.string.look_bw
+        }
+    )
+
+/** The name of a file size, from the string resources. */
+@Composable
+fun fileSizeName(size: FileSize): String =
+    stringResource(
+        when (size) {
+            FileSize.SMALL -> R.string.file_size_small
+            FileSize.STANDARD -> R.string.file_size_standard
+            FileSize.BEST -> R.string.file_size_best
         }
     )
 

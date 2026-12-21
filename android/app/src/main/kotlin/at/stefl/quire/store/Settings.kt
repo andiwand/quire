@@ -2,6 +2,7 @@ package at.stefl.quire.store
 
 import at.stefl.quire.places.Place
 import at.stefl.quire.places.PlaceKind
+import at.stefl.quire.scan.FileSize
 import at.stefl.quire.scan.Look
 import org.json.JSONArray
 import org.json.JSONObject
@@ -47,6 +48,8 @@ data class Recent(
 data class Settings(
     val welcomed: Boolean = false,
     val look: Look = Look.COLOUR,
+    /** The size of the PDF: the long side and the JPEG quality of a page (spec/pdf.md). */
+    val fileSize: FileSize = FileSize.STANDARD,
     val autoShot: Boolean = true,
     val languages: Set<String> = setOf("eng", "deu"),
     val nameFromText: Boolean = true,
@@ -64,6 +67,7 @@ data class Settings(
         JSONObject()
             .put("welcomed", welcomed)
             .put("look", look.name)
+            .put("fileSize", fileSize.name)
             .put("autoShot", autoShot)
             .put("languages", JSONArray(languages.toList()))
             .put("nameFromText", nameFromText)
@@ -87,6 +91,9 @@ data class Settings(
             return Settings(
                 welcomed = o.optBoolean("welcomed"),
                 look = Look.entries.firstOrNull { it.name == o.optString("look") } ?: defaults.look,
+                fileSize =
+                    FileSize.entries.firstOrNull { it.name == o.optString("fileSize") }
+                        ?: defaults.fileSize,
                 autoShot = o.optBoolean("autoShot", defaults.autoShot),
                 languages =
                     o.optJSONArray("languages")?.let { a ->

@@ -10,26 +10,38 @@ import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 
 /**
- * One page of the PDF: a JPEG of [imageWidth] × [imageHeight] pixels drawn over the whole page of
- * [width] × [height] points, and the [lines] of text over it, invisible.
+ * One page of the PDF: an image of [imageWidth] × [imageHeight] pixels drawn over the whole page of
+ * [width] × [height] points, and the [lines] of text over it, invisible. [image] is a JPEG, or for
+ * [PdfImage.BITS] the rows of 1-bit pixels ([PdfWriter.packBits]).
  */
 class PdfPage(
-    val jpeg: ByteArray,
+    val image: ByteArray,
     val imageWidth: Int,
     val imageHeight: Int,
-    val grey: Boolean,
+    val kind: PdfImage,
     val width: Float,
     val height: Float,
     val lines: List<TextLine>,
 )
 
+/** How the image of a page is stored. */
+enum class PdfImage {
+    /** A colour JPEG. */
+    COLOUR,
+    /** A greyscale JPEG. */
+    GREY,
+    /** Black and white, one bit a pixel, compressed with Flate: small for a page of text. */
+    BITS,
+}
+
 /** The metadata of the PDF (spec/pdf.md). */
 class PdfInfo(val title: String, val version: String, val created: ZonedDateTime)
 
 /**
- * A small writer of PDF 1.7 for scans (spec/pdf.md): each page is a JPEG (`DCTDecode`) with an
- * invisible text layer (render mode 3) in Helvetica with WinAnsiEncoding, so the text can be
- * searched and copied. Characters WinAnsi does not have are left out of the text layer only.
+ * A small writer of PDF 1.7 for scans (spec/pdf.md): each page is a JPEG (`DCTDecode`) or a 1-bit
+ * image (`FlateDecode`) with an invisible text layer (render mode 3) in Helvetica with
+ * WinAnsiEncoding, so the text can be searched and copied. Characters WinAnsi does not have are
+ * left out of the text layer only.
  */
 object PdfWriter {
     /** The long side of a page in points (A4). */
@@ -76,14 +88,29 @@ object PdfWriter {
                     "/Contents ${id + 1} 0 R >>",
             )
             pdf.addStream(id + 1, "/Filter /FlateDecode", deflate(content(page)))
-            pdf.addStream(
-                id + 2,
+            val image =
                 "/Type /XObject /Subtype /Image /Width ${page.imageWidth} " +
-                    "/Height ${page.imageHeight} /ColorSpace " +
-                    (if (page.grey) "/DeviceGray" else "/DeviceRGB") +
-                    " /BitsPerComponent 8 /Filter /DCTDecode",
-                page.jpeg,
-            )
+                    "/Height ${page.imageHeight} "
+            when (page.kind) {
+                PdfImage.COLOUR ->
+                    pdf.addStream(
+                        id + 2,
+                        image + "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode",
+                        page.image,
+                    )
+                PdfImage.GREY ->
+                    pdf.addStream(
+                        id + 2,
+                        image + "/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode",
+                        page.image,
+                    )
+                PdfImage.BITS ->
+                    pdf.addStream(
+                        id + 2,
+                        image + "/ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /FlateDecode",
+                        deflate(page.image),
+                    )
+            }
         }
         pdf.finish(root = 1, info = 4)
     }
@@ -113,6 +140,27 @@ object PdfWriter {
         }
         line("ET")
         return out.toByteArray()
+    }
+
+    /**
+     * The rows of a black and white image of [width] × [height] pixels ([grey], one byte a pixel)
+     * as 1-bit pixels: 1 is white (a byte of 128 or more), 0 black; eight pixels a byte, the first
+     * in the highest bit, and each row padded to a whole byte.
+     */
+    fun packBits(grey: ByteArray, width: Int, height: Int): ByteArray {
+        val stride = (width + 7) / 8
+        val out = ByteArray(stride * height)
+        for (y in 0 until height) {
+            val row = y * width
+            val to = y * stride
+            for (x in 0 until width) {
+                if (grey[row + x].toInt() and 0xff >= 128) {
+                    val i = to + (x shr 3)
+                    out[i] = (out[i].toInt() or (0x80 ushr (x and 7))).toByte()
+                }
+            }
+        }
+        return out
     }
 
     /** The text in WinAnsiEncoding; characters it does not have are dropped. */

@@ -2,6 +2,8 @@ package at.stefl.quire.scan
 
 import android.graphics.Bitmap
 import androidx.core.graphics.createBitmap
+import at.stefl.quire.pdf.PdfImage
+import at.stefl.quire.pdf.PdfWriter
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -23,11 +25,8 @@ import org.opencv.imgproc.Imgproc
  * is keeps its colours.
  */
 object PageRenderer {
-    /** The long side of a page in the PDF: 300 dpi for A4 (spec/pdf.md). */
-    const val PDF_SIDE = 2480
-
-    /** JPEG quality 0.7 (spec/pdf.md). */
-    private const val JPEG_QUALITY = 70
+    /** The long side of a page for OCR: 300 dpi for A4, whatever the file size. */
+    const val TEXT_SIDE = 2480
 
     /** The page as a bitmap at most [maxSide] pixels long. */
     fun bitmap(source: Bitmap, page: Page, look: Look, maxSide: Int): Bitmap {
@@ -38,9 +37,25 @@ object PageRenderer {
         return bitmap
     }
 
-    /** The page as a JPEG for the PDF; B&W and Grey are greyscale JPEGs. */
-    fun jpeg(source: Bitmap, page: Page, look: Look): Jpeg {
-        val mat = render(source, page, look, PDF_SIDE)
+    /**
+     * The page as an image for the PDF, as long and as good as [size] says: Colour a JPEG, Grey a
+     * greyscale JPEG, B&W the 1-bit pixels of the threshold ([PdfWriter.packBits]).
+     */
+    fun image(source: Bitmap, page: Page, look: Look, size: FileSize): Image {
+        val mat = render(source, page, look, size.side)
+        if (look == Look.BW) {
+            val grey = ByteArray(mat.cols() * mat.rows())
+            mat.get(0, 0, grey)
+            val image =
+                Image(
+                    PdfWriter.packBits(grey, mat.cols(), mat.rows()),
+                    mat.cols(),
+                    mat.rows(),
+                    PdfImage.BITS,
+                )
+            mat.release()
+            return image
+        }
         val grey = mat.channels() == 1
         if (!grey) Imgproc.cvtColor(mat, mat, Imgproc.COLOR_RGBA2BGR)
         val bytes = MatOfByte()
@@ -48,18 +63,25 @@ object PageRenderer {
             ".jpg",
             mat,
             bytes,
-            MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, JPEG_QUALITY),
+            MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, size.quality),
         )
-        val jpeg = Jpeg(bytes.toArray(), mat.cols(), mat.rows(), grey)
+        val image =
+            Image(
+                bytes.toArray(),
+                mat.cols(),
+                mat.rows(),
+                if (grey) PdfImage.GREY else PdfImage.COLOUR,
+            )
         mat.release()
         bytes.release()
-        return jpeg
+        return image
     }
 
     /** The straightened page in grey, for OCR. */
-    fun greyForText(source: Bitmap, page: Page): Bitmap = bitmap(source, page, Look.GREY, PDF_SIDE)
+    fun greyForText(source: Bitmap, page: Page): Bitmap = bitmap(source, page, Look.GREY, TEXT_SIDE)
 
-    class Jpeg(val bytes: ByteArray, val width: Int, val height: Int, val grey: Boolean)
+    /** An image of a page for the PDF: [bytes] as [kind] says. */
+    class Image(val bytes: ByteArray, val width: Int, val height: Int, val kind: PdfImage)
 
     /** RGBA for Colour, one channel for Grey and B&W. */
     private fun render(source: Bitmap, page: Page, look: Look, maxSide: Int): Mat {

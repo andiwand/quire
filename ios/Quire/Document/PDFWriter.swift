@@ -1,10 +1,76 @@
 import CoreText
 import UIKit
 
-/// A page of the PDF: the JPEG of the page and the text read on it.
+/// A page of the PDF: the image of the page and the text read on it.
 struct PDFPageInput: Sendable {
-    var jpeg: Data
+    enum Image: Sendable {
+        /// A Colour or Grey page.
+        case jpeg(Data)
+        /// A B&W page, one bit a pixel.
+        case bits(Bits)
+    }
+
+    /// A black-and-white image packed eight pixels to a byte, each row starting on a new byte; a
+    /// set bit is white (DeviceGray, 0 is black).
+    struct Bits: Sendable {
+        var width: Int
+        var height: Int
+        var data: Data
+
+        var bytesPerRow: Int { (width + 7) / 8 }
+
+        /// Packs a grey image: a pixel lighter than half grey is white.
+        init?(_ image: CGImage) {
+            let width = image.width, height = image.height
+            guard width > 0, height > 0 else { return nil }
+            var grey = [UInt8](repeating: 0, count: width * height)
+            let drawn = grey.withUnsafeMutableBytes { buffer -> Bool in
+                guard
+                    let context = CGContext(
+                        data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+                else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+                return true
+            }
+            guard drawn else { return nil }
+            let rowBytes = (width + 7) / 8
+            var packed = [UInt8](repeating: 0, count: rowBytes * height)
+            for y in 0..<height {
+                let row = y * width, out = y * rowBytes
+                for x in 0..<width where grey[row + x] >= 128 {
+                    packed[out + (x >> 3)] |= 0x80 >> UInt8(x & 7)
+                }
+            }
+            self.init(width: width, height: height, data: Data(packed))
+        }
+
+        init(width: Int, height: Int, data: Data) {
+            self.width = width
+            self.height = height
+            self.data = data
+        }
+
+        /// A 1-bit DeviceGray image. Core Graphics cannot draw into one, but it can be made from
+        /// the bytes, and the PDF keeps it at one bit (FlateDecode).
+        var cgImage: CGImage? {
+            guard data.count >= bytesPerRow * height, let provider = CGDataProvider(data: data as CFData) else { return nil }
+            return CGImage(
+                width: width, height: height, bitsPerComponent: 1, bitsPerPixel: 1, bytesPerRow: bytesPerRow,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        }
+    }
+
+    var image: Image
     var lines: [TextLine]
+
+    init(image: Image, lines: [TextLine]) {
+        self.image = image
+        self.lines = lines
+    }
+
+    init(jpeg: Data, lines: [TextLine]) { self.init(image: .jpeg(jpeg), lines: lines) }
 }
 
 /// Writes the PDF of spec/pdf.md: one page per scanned page, the long side 842 pt, the page image,
@@ -21,19 +87,27 @@ enum PDFWriter {
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842), format: format)
         let data = renderer.pdfData { context in
             for page in pages {
-                guard let provider = CGDataProvider(data: page.jpeg as CFData),
-                    let image = CGImage(
-                        jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-                else { continue }
+                guard let image = cgImage(page.image) else { continue }
                 let size = pageSize(width: image.width, height: image.height)
                 let bounds = CGRect(origin: .zero, size: size)
                 context.beginPage(withBounds: bounds, pageInfo: [:])
-                // An image made from JPEG data goes into the PDF as the JPEG itself (DCTDecode).
+                // An image made from JPEG data goes into the PDF as the JPEG itself (DCTDecode); a
+                // 1-bit image stays 1-bit.
                 UIImage(cgImage: image).draw(in: bounds)
                 for line in page.lines { drawInvisible(line, on: bounds, in: context.cgContext) }
             }
         }
         return finish(data, title: title, version: version, created: created)
+    }
+
+    private static func cgImage(_ image: PDFPageInput.Image) -> CGImage? {
+        switch image {
+        case .jpeg(let jpeg):
+            guard let provider = CGDataProvider(data: jpeg as CFData) else { return nil }
+            return CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        case .bits(let bits):
+            return bits.cgImage
+        }
     }
 
     /// The long side is 842 pt (A4); the short side follows the image.

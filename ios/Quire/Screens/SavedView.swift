@@ -68,7 +68,9 @@ struct SavedView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(file.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
                                 .multilineTextAlignment(.leading)
-                            Text("\(pagesText(file.pages)) · \(file.bytes.formatted(.byteCount(style: .file))) · searchable")
+                            Text(file.searchable
+                                ? "\(pagesText(file.pages)) · \(file.bytes.formatted(.byteCount(style: .file))) · searchable"
+                                : "\(pagesText(file.pages)) · \(file.bytes.formatted(.byteCount(style: .file)))")
                                 .font(.caption)
                                 .foregroundStyle(Color.secondaryInk)
                         }
