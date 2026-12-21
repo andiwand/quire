@@ -1,4 +1,195 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Open Scanner</string>
+
+    <!-- Common -->
+    <string name="back">Back</string>
+    <string name="done">Done</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="undo">Undo</string>
+    <string name="scan">Scan</string>
+    <string name="import_photos">Import</string>
+    <string name="settings">Settings</string>
+    <string name="look_colour">Colour</string>
+    <string name="look_grey">Grey</string>
+    <string name="look_bw">B&amp;W</string>
+    <string name="place_phone">This phone</string>
+    <plurals name="pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+
+    <!-- Welcome -->
+    <string name="welcome_title">Paper in.\nPDF out.</string>
+    <string name="welcome_subtitle">Scanned, read and named on this phone.</string>
+    <string name="welcome_find">Finds the page</string>
+    <string name="welcome_find_more">Straightened and cleaned up on the phone.</string>
+    <string name="welcome_read">Reads the text</string>
+    <string name="welcome_read_more">So the PDF can be searched. Nothing is sent to us.</string>
+    <string name="welcome_save">Saves where you choose</string>
+    <string name="welcome_save_more">This phone, Nextcloud, a NAS.</string>
+    <string name="start_scanning">Start scanning</string>
+    <string name="open_source">Open source · MIT</string>
+
+    <!-- Home -->
+    <string name="good_morning">Good morning</string>
+    <string name="good_afternoon">Good afternoon</string>
+    <string name="good_evening">Good evening</string>
+    <string name="recently_saved">Recently saved</string>
+    <string name="nothing_scanned">Nothing scanned yet.</string>
+    <plurals name="scans_wait_for">
+        <item quantity="one">%1$d scan waits for %2$s</item>
+        <item quantity="other">%1$d scans wait for %2$s</item>
+    </plurals>
+    <plurals name="scans_wait">
+        <item quantity="one">%d scan waits</item>
+        <item quantity="other">%d scans wait</item>
+    </plurals>
+    <string name="uploads_by_itself">Uploads by itself when you\'re online. Tap to try now.</string>
+    <string name="place_refused">%s did not accept the password.</string>
+    <string name="place_refused_fix">Tap to change it in Settings.</string>
+    <string name="state_done">Saved</string>
+    <string name="state_waiting">Waiting</string>
+    <string name="state_failed">Not uploaded</string>
+
+    <!-- Camera -->
+    <string name="photos">Photos</string>
+    <string name="flash">Flash</string>
+    <string name="shutter">Take the photo</string>
+    <string name="hold_still">Hold still…</string>
+    <string name="looking_for_page">Looking for a page…</string>
+    <string name="camera_needed">The camera is needed to scan. Photos already on the phone can be imported instead.</string>
+    <string name="allow_camera">Allow the camera</string>
+
+    <!-- Import -->
+    <plurals name="pages_found">
+        <item quantity="one">%d page found</item>
+        <item quantity="other">%d pages found</item>
+    </plurals>
+    <plurals name="in_photos">
+        <item quantity="one">in %d photo</item>
+        <item quantity="other">in %d photos</item>
+    </plurals>
+    <string name="finding_pages">Finding the pages…</string>
+    <string name="page_found">Page found</string>
+    <string name="kept_as_is">Kept as is</string>
+    <string name="more">More</string>
+    <plurals name="add_pages">
+        <item quantity="one">Add %d page</item>
+        <item quantity="other">Add %d pages</item>
+    </plurals>
+
+    <!-- Corners -->
+    <string name="adjust">Adjust</string>
+    <string name="whole_photo">Whole photo</string>
+    <string name="detect_again">Detect again</string>
+    <string name="no_page_found">No page was found. Move the corners by hand.</string>
+
+    <!-- Pages -->
+    <string name="text_read">Text read</string>
+    <string name="reading_text">Reading text</string>
+    <string name="scan_more">Scan more</string>
+    <string name="from_photos">From photos</string>
+    <string name="save_pdf">Save PDF</string>
+    <string name="discard_title">Discard this scan?</string>
+    <string name="discard_text">The pages are not saved anywhere.</string>
+    <string name="discard">Discard</string>
+    <string name="keep">Keep</string>
+
+    <!-- One page -->
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="rotate">Rotate</string>
+    <string name="corners">Corners</string>
+    <string name="look">Look</string>
+    <string name="retake">Retake</string>
+    <string name="delete">Delete</string>
+    <string name="page_deleted">Page deleted</string>
+    <string name="look_of_document">As the document</string>
+
+    <!-- Name & save -->
+    <string name="name">Name</string>
+    <string name="reading_the_text">Reading the text…</string>
+    <string name="save_to">Save to</string>
+    <string name="share">Share…</string>
+    <string name="share_more">Send it to another app.</string>
+    <string name="pick_folder">A folder is picked when you first save.</string>
+    <plurals name="save_pages">
+        <item quantity="one">Save · %d page</item>
+        <item quantity="other">Save · %d pages</item>
+    </plurals>
+
+    <!-- Saved -->
+    <string name="saved">Saved</string>
+    <string name="shared">Shared</string>
+    <string name="saved_to">to %s</string>
+    <string name="waiting_for">Waiting for %s</string>
+    <string name="waiting_more">It uploads by itself when you\'re online.</string>
+    <string name="shared_more">Sent to the share sheet. It is not kept here.</string>
+    <string name="searchable">searchable</string>
+    <string name="scan_another">Scan another</string>
+
+    <!-- Settings -->
+    <string name="places">Places to save</string>
+    <string name="add_place">Add a place</string>
+    <string name="last_used">%s · last used</string>
+    <string name="phone_folder_none">No folder picked yet</string>
+    <string name="scanning">Scanning</string>
+    <string name="look_new_scans">Look for new scans</string>
+    <string name="auto_shot">Take the photo by itself</string>
+    <string name="text">Text</string>
+    <string name="english">English</string>
+    <string name="german">German</string>
+    <string name="names">Names</string>
+    <string name="name_from_text">Name from the text</string>
+    <string name="name_from_text_more">The date and the largest words on the first page.</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+    <string name="help">Help</string>
+    <string name="privacy">Privacy</string>
+    <string name="source_code">Source code</string>
+    <string name="licence">MIT licence</string>
+    <string name="url_help" translatable="false">https://andiwand.github.io/quire/help/</string>
+    <string name="url_privacy" translatable="false">https://andiwand.github.io/quire/privacy/</string>
+    <string name="url_source" translatable="false">https://github.com/andiwand/quire</string>
+    <string name="url_licence" translatable="false">https://github.com/andiwand/quire/blob/main/LICENSE</string>
+
+    <!-- Add a place -->
+    <string name="new_place">New place</string>
+    <string name="edit_place">Place</string>
+    <string name="place_name">Name</string>
+    <string name="address">Address</string>
+    <string name="user">User</string>
+    <string name="app_password">App password</string>
+    <string name="password_unchanged">Unchanged</string>
+    <string name="folder">Folder</string>
+    <string name="check_and_add">Check and add</string>
+    <string name="check_and_save">Check and save</string>
+    <string name="delete_place">Delete this place</string>
+    <string name="hint_nextcloud">Make an app password in Nextcloud under Settings › Security. It is kept encrypted on this phone.</string>
+    <string name="hint_owncloud">Make an app password in ownCloud under Settings › Security. It is kept encrypted on this phone.</string>
+    <string name="hint_webdav">The address of the WebDAV folder, for example of a NAS. The password is kept encrypted on this phone.</string>
+    <string name="error_auth">The server did not accept the user or the password.</string>
+    <string name="error_no_answer">No server answers at this address.</string>
+    <string name="error_folder">This folder does not exist and could not be made.</string>
+    <string name="error_address">This is not a web address.</string>
+    <string name="error_http">The address must start with https://. Plain http:// is only for a server at home.</string>
+    <string name="http_title">Use plain http?</string>
+    <string name="http_text">%s is in your home network, but the connection is not encrypted. Others in this network could read the password and the scans.</string>
+    <string name="use_http">Use http</string>
+    <string name="delete_place_title">Delete %s?</string>
+    <plurals name="delete_place_waiting">
+        <item quantity="one">%d scan still waits for this place. Share it first to keep it.</item>
+        <item quantity="other">%d scans still wait for this place. Share them first to keep them.</item>
+    </plurals>
+    <string name="delete_place_text">Its scans that were uploaded stay on the server.</string>
+    <string name="share_and_delete">Share, then delete</string>
+    <string name="delete_anyway">Delete</string>
+
+    <!-- Messages -->
+    <string name="no_app">No app on this phone can open this.</string>
+    <string name="photo_unreadable">A photo could not be read.</string>
+    <string name="save_failed">The PDF could not be saved. The pages are still here.</string>
+    <string name="saved_to_place">Saved to %s.</string>
+    <string name="waiting_for_place">Waiting for %s. It uploads by itself.</string>
 </resources>

@@ -1,0 +1,372 @@
+package at.stefl.quire.pdf
+
+import at.stefl.quire.TextLine
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
+import java.text.Normalizer
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
+
+/**
+ * One page of the PDF: a JPEG of [imageWidth] × [imageHeight] pixels drawn over the whole page of
+ * [width] × [height] points, and the [lines] of text over it, invisible.
+ */
+class PdfPage(
+    val jpeg: ByteArray,
+    val imageWidth: Int,
+    val imageHeight: Int,
+    val grey: Boolean,
+    val width: Float,
+    val height: Float,
+    val lines: List<TextLine>,
+)
+
+/** The metadata of the PDF (spec/pdf.md). */
+class PdfInfo(val title: String, val version: String, val created: ZonedDateTime)
+
+/**
+ * A small writer of PDF 1.7 for scans (spec/pdf.md): each page is a JPEG (`DCTDecode`) with an
+ * invisible text layer (render mode 3) in Helvetica with WinAnsiEncoding, so the text can be
+ * searched and copied. Characters WinAnsi does not have are left out of the text layer only.
+ */
+object PdfWriter {
+    /** The long side of a page in points (A4). */
+    const val LONG_SIDE = 842f
+
+    /** The page size for an image of [width] × [height] pixels: the long side is [LONG_SIDE]. */
+    fun pageSize(width: Int, height: Int): Pair<Float, Float> {
+        val scale = LONG_SIDE / maxOf(width, height)
+        return width * scale to height * scale
+    }
+
+    fun write(pages: List<PdfPage>, info: PdfInfo, out: OutputStream) {
+        val pdf = Objects()
+        // The numbers of the objects are fixed up front: 1 catalog, 2 pages, 3 font, 4 info, then
+        // three per page (the page, its content, its image).
+        val pageIds = pages.indices.map { 5 + it * 3 }
+        pdf.add(1, "<< /Type /Catalog /Pages 2 0 R >>")
+        pdf.add(
+            2,
+            "<< /Type /Pages /Kids [${pageIds.joinToString(" ") { "$it 0 R" }}] " +
+                "/Count ${pages.size} >>",
+        )
+        pdf.add(
+            3,
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        )
+        val date = "D:" + info.created.format(PDF_DATE) + offset(info.created)
+        pdf.add(
+            4,
+            "<< /Title ${text(info.title)} /Creator ${text("Open Scanner")} " +
+                "/Producer ${text("Open Scanner ${info.version}")} /CreationDate ($date) " +
+                "/ModDate ($date) >>",
+        )
+        pages.forEachIndexed { i, page ->
+            val id = pageIds[i]
+            pdf.add(
+                id,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] " +
+                    "/Resources << /Font << /F1 3 0 R >> /XObject << /Im1 ${id + 2} 0 R >> >> " +
+                    "/Contents ${id + 1} 0 R >>",
+            )
+            pdf.addStream(id + 1, "/Filter /FlateDecode", deflate(content(page)))
+            pdf.addStream(
+                id + 2,
+                "/Type /XObject /Subtype /Image /Width ${page.imageWidth} " +
+                    "/Height ${page.imageHeight} /ColorSpace " +
+                    (if (page.grey) "/DeviceGray" else "/DeviceRGB") +
+                    " /BitsPerComponent 8 /Filter /DCTDecode",
+                page.jpeg,
+            )
+        }
+        pdf.write(out, root = 1, info = 4)
+    }
+
+    /** The content stream of a page: the image over the page, then the invisible text. */
+    private fun content(page: PdfPage): ByteArray {
+        val out = ByteArrayOutputStream()
+        fun line(s: String) = out.write((s + "\n").toByteArray(Charsets.ISO_8859_1))
+        line("q ${num(page.width)} 0 0 ${num(page.height)} 0 0 cm /Im1 Do Q")
+        line("BT 3 Tr")
+        for (textLine in page.lines) {
+            val bytes = winAnsi(textLine.text.trim())
+            if (bytes.isEmpty()) continue
+            val boxWidth = textLine.width * page.width
+            val boxHeight = textLine.height * page.height
+            // The box of a line reaches from the ascender to the descender of Helvetica.
+            val size = boxHeight / (ASCENT + DESCENT)
+            val natural = bytes.sumOf { widthOf(it.toInt() and 0xff) } * size / 1000f
+            if (natural <= 0f || size <= 0f) continue
+            val baseline = page.height * (1 - textLine.top - textLine.height) + DESCENT * size
+            line(
+                "/F1 ${num(size)} Tf ${num(boxWidth / natural * 100)} Tz " +
+                    "1 0 0 1 ${num(textLine.left * page.width)} ${num(baseline)} Tm"
+            )
+            out.write(literal(bytes))
+            line(" Tj")
+        }
+        line("ET")
+        return out.toByteArray()
+    }
+
+    /** The text in WinAnsiEncoding; characters it does not have are dropped. */
+    internal fun winAnsi(text: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        for (c in text) {
+            val code =
+                when {
+                    c.code in 0x20..0x7e || c.code in 0xa0..0xff -> c.code
+                    else -> WIN_ANSI_EXTRA[c] ?: continue
+                }
+            out.write(code)
+        }
+        return out.toByteArray()
+    }
+
+    /** A PDF string of [bytes]: (…) with backslash and parentheses escaped, high bytes as octal. */
+    private fun literal(bytes: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write('('.code)
+        for (b in bytes) {
+            val c = b.toInt() and 0xff
+            when {
+                c == '\\'.code || c == '('.code || c == ')'.code -> {
+                    out.write('\\'.code)
+                    out.write(c)
+                }
+                c < 0x20 || c > 0x7e ->
+                    out.write("\\%03o".format(c).toByteArray(Charsets.ISO_8859_1))
+                else -> out.write(c)
+            }
+        }
+        out.write(')'.code)
+        return out.toByteArray()
+    }
+
+    /** A text string for the metadata: UTF-16BE with its byte order mark, as hex. */
+    private fun text(s: String): String =
+        "<FEFF" + s.toByteArray(Charsets.UTF_16BE).joinToString("") { "%02X".format(it) } + ">"
+
+    /**
+     * The width of a WinAnsi character in Helvetica (1/1000 em). Accented letters take the width of
+     * their letter; that is close enough for selecting text in a line that is scaled to its box.
+     */
+    private fun widthOf(code: Int): Int {
+        if (code in 0x20..0x7e) return HELVETICA[code - 0x20]
+        val c = String(byteArrayOf(code.toByte()), Charsets.ISO_8859_1)
+        val base = Normalizer.normalize(c, Normalizer.Form.NFD)[0]
+        return when {
+            code == 0xdf -> 611 // sharp s
+            base.code in 0x20..0x7e -> HELVETICA[base.code - 0x20]
+            else -> 556
+        }
+    }
+
+    private fun deflate(bytes: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        DeflaterOutputStream(out, Deflater(Deflater.BEST_COMPRESSION)).use { it.write(bytes) }
+        return out.toByteArray()
+    }
+
+    private fun num(value: Float): String =
+        "%.2f".format(java.util.Locale.ROOT, value).trimEnd('0').trimEnd('.')
+
+    private fun offset(time: ZonedDateTime): String {
+        val seconds = time.offset.totalSeconds
+        if (seconds == 0) return "Z"
+        val sign = if (seconds < 0) "-" else "+"
+        val minutes = kotlin.math.abs(seconds) / 60
+        return "%s%02d'%02d'".format(sign, minutes / 60, minutes % 60)
+    }
+
+    private const val ASCENT = 0.718f
+    private const val DESCENT = 0.207f
+
+    private val PDF_DATE = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+
+    /** The characters of WinAnsiEncoding in 0x80..0x9f. */
+    private val WIN_ANSI_EXTRA =
+        mapOf(
+            '€' to 0x80,
+            '‚' to 0x82,
+            '„' to 0x84,
+            '…' to 0x85,
+            '‘' to 0x91,
+            '’' to 0x92,
+            '“' to 0x93,
+            '”' to 0x94,
+            '•' to 0x95,
+            '–' to 0x96,
+            '—' to 0x97,
+            '™' to 0x99,
+        )
+
+    /** The widths of Helvetica for 0x20..0x7e (its AFM). */
+    private val HELVETICA =
+        intArrayOf(
+            278,
+            278,
+            355,
+            556,
+            556,
+            889,
+            667,
+            191,
+            333,
+            333,
+            389,
+            584,
+            278,
+            333,
+            278,
+            278,
+            556,
+            556,
+            556,
+            556,
+            556,
+            556,
+            556,
+            556,
+            556,
+            556,
+            278,
+            278,
+            584,
+            584,
+            584,
+            556,
+            1015,
+            667,
+            667,
+            722,
+            722,
+            667,
+            611,
+            778,
+            722,
+            278,
+            500,
+            667,
+            556,
+            833,
+            722,
+            778,
+            667,
+            778,
+            722,
+            667,
+            611,
+            722,
+            667,
+            944,
+            667,
+            667,
+            611,
+            278,
+            278,
+            278,
+            469,
+            556,
+            333,
+            556,
+            556,
+            500,
+            556,
+            556,
+            278,
+            556,
+            556,
+            222,
+            222,
+            500,
+            222,
+            833,
+            556,
+            556,
+            556,
+            556,
+            333,
+            500,
+            278,
+            556,
+            500,
+            722,
+            500,
+            500,
+            500,
+            334,
+            260,
+            334,
+            584,
+        )
+
+    /**
+     * The header: the version, then a comment of high bytes, which tells tools the file is binary.
+     */
+    private val HEADER =
+        "%PDF-1.7\n".toByteArray(Charsets.ISO_8859_1) +
+            byteArrayOf(0x25, 0xe2.toByte(), 0xe3.toByte(), 0xcf.toByte(), 0xd3.toByte(), 0x0a)
+
+    /**
+     * The objects of the file, written in the order of their numbers with the cross-reference
+     * table.
+     */
+    private class Objects {
+        private val bodies = sortedMapOf<Int, ByteArray>()
+
+        fun add(id: Int, dictionary: String) {
+            bodies[id] = dictionary.toByteArray(Charsets.ISO_8859_1)
+        }
+
+        fun addStream(id: Int, entries: String, data: ByteArray) {
+            val out = ByteArrayOutputStream()
+            out.write(
+                "<< $entries /Length ${data.size} >>\nstream\n".toByteArray(Charsets.ISO_8859_1)
+            )
+            out.write(data)
+            out.write("\nendstream".toByteArray(Charsets.ISO_8859_1))
+            bodies[id] = out.toByteArray()
+        }
+
+        fun write(target: OutputStream, root: Int, info: Int) {
+            val out = CountingStream(target)
+            out.write(HEADER)
+            val offsets = IntArray(bodies.lastKey() + 1)
+            for ((id, body) in bodies) {
+                offsets[id] = out.count
+                out.write("$id 0 obj\n".toByteArray(Charsets.ISO_8859_1))
+                out.write(body)
+                out.write("\nendobj\n".toByteArray(Charsets.ISO_8859_1))
+            }
+            val xref = out.count
+            val table = StringBuilder("xref\n0 ${offsets.size}\n0000000000 65535 f \n")
+            for (id in 1 until offsets.size) table.append("%010d 00000 n \n".format(offsets[id]))
+            table.append(
+                "trailer\n<< /Size ${offsets.size} /Root $root 0 R /Info $info 0 R >>\n" +
+                    "startxref\n$xref\n%EOF\n"
+            )
+            out.write(table.toString().toByteArray(Charsets.ISO_8859_1))
+            out.flush()
+        }
+    }
+
+    private class CountingStream(private val target: OutputStream) : OutputStream() {
+        var count = 0
+            private set
+
+        override fun write(b: Int) {
+            target.write(b)
+            count++
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            target.write(b, off, len)
+            count += len
+        }
+
+        override fun flush() = target.flush()
+    }
+}

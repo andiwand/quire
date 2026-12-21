@@ -1,0 +1,140 @@
+package at.stefl.quire.store
+
+import at.stefl.quire.places.Place
+import at.stefl.quire.places.PlaceKind
+import at.stefl.quire.scan.Look
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Where a document was saved, in the list "Recently saved" (spec/places.md). */
+data class Recent(
+    val id: String,
+    /** The file name with `.pdf`. */
+    val name: String,
+    val pages: Int,
+    /** [PHONE] or the id of a WebDAV place. */
+    val placeId: String,
+    val placeName: String,
+    val state: State,
+    /** Epoch milliseconds. */
+    val savedAt: Long,
+    /** The document on the phone (a content URI); null for WebDAV. */
+    val uri: String? = null,
+) {
+    enum class State {
+        DONE,
+        WAITING,
+        /** The server did not accept the password: not retried by itself. */
+        FAILED,
+    }
+}
+
+/** The settings and the small lists of the app, kept in DataStore as one JSON document. */
+data class Settings(
+    val welcomed: Boolean = false,
+    val look: Look = Look.COLOUR,
+    val autoShot: Boolean = true,
+    val languages: Set<String> = setOf("eng", "deu"),
+    val nameFromText: Boolean = true,
+    val places: List<Place> = emptyList(),
+    /** The folder on the phone (a tree URI of the Storage Access Framework) and its name. */
+    val phoneFolder: String? = null,
+    val phoneFolderName: String? = null,
+    /** [PHONE] or the id of a WebDAV place. */
+    val lastPlace: String? = null,
+    val recent: List<Recent> = emptyList(),
+) {
+    fun place(id: String): Place? = places.firstOrNull { it.id == id }
+
+    fun toJson(): String =
+        JSONObject()
+            .put("welcomed", welcomed)
+            .put("look", look.name)
+            .put("autoShot", autoShot)
+            .put("languages", JSONArray(languages.toList()))
+            .put("nameFromText", nameFromText)
+            .put("places", JSONArray(places.map(::placeJson)))
+            .put("phoneFolder", phoneFolder)
+            .put("phoneFolderName", phoneFolderName)
+            .put("lastPlace", lastPlace)
+            .put("recent", JSONArray(recent.map(::recentJson)))
+            .toString()
+
+    companion object {
+        /** The id of the place "This phone". */
+        const val PHONE = "phone"
+
+        /** At most 20 entries in "Recently saved". */
+        const val MAX_RECENT = 20
+
+        fun fromJson(json: String): Settings {
+            val o = JSONObject(json)
+            val defaults = Settings()
+            return Settings(
+                welcomed = o.optBoolean("welcomed"),
+                look = Look.entries.firstOrNull { it.name == o.optString("look") } ?: defaults.look,
+                autoShot = o.optBoolean("autoShot", defaults.autoShot),
+                languages =
+                    o.optJSONArray("languages")?.let { a ->
+                        List(a.length()) { a.getString(it) }.toSet()
+                    } ?: defaults.languages,
+                nameFromText = o.optBoolean("nameFromText", defaults.nameFromText),
+                places = o.optJSONArray("places").objects().map(::place),
+                phoneFolder = o.optStringOrNull("phoneFolder"),
+                phoneFolderName = o.optStringOrNull("phoneFolderName"),
+                lastPlace = o.optStringOrNull("lastPlace"),
+                recent = o.optJSONArray("recent").objects().map(::recent),
+            )
+        }
+
+        private fun placeJson(p: Place) =
+            JSONObject()
+                .put("id", p.id)
+                .put("kind", p.kind.name)
+                .put("name", p.name)
+                .put("address", p.address)
+                .put("user", p.user)
+                .put("folder", p.folder)
+                .put("secret", p.secret)
+
+        private fun place(o: JSONObject) =
+            Place(
+                id = o.getString("id"),
+                kind = PlaceKind.valueOf(o.getString("kind")),
+                name = o.getString("name"),
+                address = o.getString("address"),
+                user = o.getString("user"),
+                folder = o.getString("folder"),
+                secret = o.getString("secret"),
+            )
+
+        private fun recentJson(r: Recent) =
+            JSONObject()
+                .put("id", r.id)
+                .put("name", r.name)
+                .put("pages", r.pages)
+                .put("placeId", r.placeId)
+                .put("placeName", r.placeName)
+                .put("state", r.state.name)
+                .put("savedAt", r.savedAt)
+                .put("uri", r.uri)
+
+        private fun recent(o: JSONObject) =
+            Recent(
+                id = o.getString("id"),
+                name = o.getString("name"),
+                pages = o.getInt("pages"),
+                placeId = o.getString("placeId"),
+                placeName = o.getString("placeName"),
+                state = Recent.State.valueOf(o.getString("state")),
+                savedAt = o.getLong("savedAt"),
+                uri = o.optStringOrNull("uri"),
+            )
+
+        private fun JSONArray?.objects(): List<JSONObject> =
+            if (this == null) emptyList() else List(length()) { getJSONObject(it) }
+
+        private fun JSONObject.optStringOrNull(name: String): String? =
+            if (isNull(name)) null else optString(name)
+    }
+}

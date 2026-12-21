@@ -1,0 +1,64 @@
+package at.stefl.quire.scan
+
+import java.io.File
+
+/** The look of a page (spec/flow.md): the clean-up applied to it. */
+enum class Look(val label: String) {
+    COLOUR("Colour"),
+    GREY("Grey"),
+    BW("B&W"),
+}
+
+/** A point in fractions of an image (0..1), from its top left corner. */
+data class Point(val x: Float, val y: Float)
+
+/** The four corners of a page in a photo: top left, top right, bottom right, bottom left. */
+data class Quad(val tl: Point, val tr: Point, val br: Point, val bl: Point) {
+    val points: List<Point>
+        get() = listOf(tl, tr, br, bl)
+
+    fun with(index: Int, point: Point): Quad =
+        when (index) {
+            0 -> copy(tl = point)
+            1 -> copy(tr = point)
+            2 -> copy(br = point)
+            else -> copy(bl = point)
+        }
+
+    companion object {
+        /** The whole photo. */
+        val WHOLE = Quad(Point(0f, 0f), Point(1f, 0f), Point(1f, 1f), Point(0f, 1f))
+
+        /** The corners of four points in any order. */
+        fun of(points: List<Point>): Quad {
+            require(points.size == 4)
+            val tl = points.minBy { it.x + it.y }
+            val br = points.maxBy { it.x + it.y }
+            val tr = points.minBy { it.y - it.x }
+            val bl = points.maxBy { it.y - it.x }
+            return Quad(tl, tr, br, bl)
+        }
+    }
+}
+
+/**
+ * A page of the document being made. [source] is the photo, upright, in the app's own storage;
+ * [quad] is where the page is in it (null: the whole photo, kept as is).
+ */
+data class Page(
+    val id: String,
+    val source: File,
+    val quad: Quad?,
+    /** True if the page finder found the page (false: "Kept as is"). */
+    val found: Boolean,
+    /** Quarter turns clockwise, 0..3. */
+    val rotation: Int = 0,
+    /** Its own look; null for the look of the document. */
+    val look: Look? = null,
+) {
+    /** What the text of the page depends on: OCR is done again when it changes. */
+    val textKey: String
+        get() = "$id|$quad|$rotation"
+
+    fun lookIn(documentLook: Look): Look = look ?: documentLook
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The glyph of assets/glyph.svg, for the app mark on the teal tile in the app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group
+        android:pivotX="54"
+        android:pivotY="48"
+        android:rotation="8">
+        <path
+            android:fillAlpha="0.45"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M43,22 H65 A9,9 0 0 1 74,31 V65 A9,9 0 0 1 65,74 H43 A9,9 0 0 1 34,65 V31 A9,9 0 0 1 43,22 Z" />
+    </group>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M30,30a8,8 0,0 1,8 -8h18l14,14v34a8,8 0,0 1,-8 8H38a8,8 0,0 1,-8 -8z" />
+    <path
+        android:fillColor="#FFBFE6DF"
+        android:pathData="M56,22v8a6,6 0,0 0,6 6h8z" />
+    <path
+        android:pathData="M38,52l6,6 12,-12"
+        android:strokeColor="#FF0F8C7E"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5" />
+</vector>

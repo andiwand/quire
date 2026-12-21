@@ -1,0 +1,655 @@
+package at.stefl.quire
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.core.net.toUri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import at.stefl.quire.pdf.PdfInfo
+import at.stefl.quire.places.Address
+import at.stefl.quire.places.CheckResult
+import at.stefl.quire.places.PhoneFolder
+import at.stefl.quire.places.Place
+import at.stefl.quire.places.PlaceKind
+import at.stefl.quire.places.Share
+import at.stefl.quire.places.WebDav
+import at.stefl.quire.places.WebDavUrls
+import at.stefl.quire.scan.Page
+import at.stefl.quire.scan.Scanner
+import at.stefl.quire.store.Recent
+import at.stefl.quire.store.Secrets
+import at.stefl.quire.store.Settings
+import at.stefl.quire.store.Store
+import at.stefl.quire.upload.Uploads
+import java.io.File
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Where the Name & save sheet saves to. */
+sealed interface Target {
+    data object Phone : Target
+
+    data class WebDavPlace(val place: Place) : Target
+
+    data object Share : Target
+}
+
+/** What the Saved screen shows. */
+data class SavedResult(
+    val name: String,
+    val pages: Int,
+    val bytes: Long,
+    /** "Nextcloud › Scans", "This phone › Documents", or null after sharing. */
+    val where: String?,
+    val waiting: Boolean,
+    val placeName: String,
+    val uri: String?,
+    /** The entry in "Recently saved" (null after sharing), to follow its upload. */
+    val entryId: String? = null,
+)
+
+/** A photo of an import: [page] is null while its page is being found. */
+data class ImportItem(val id: String, val page: Page?)
+
+/** A short message for the snackbar: a string resource with an optional argument. */
+data class Message(val text: Int, val arg: String? = null, val undo: Boolean = false)
+
+/** What a check of a new place says (spec/places.md). */
+enum class PlaceCheck {
+    OK,
+    AUTH,
+    NO_ANSWER,
+    FOLDER,
+    ADDRESS,
+    HTTP_REFUSED,
+    /** An HTTP address in a private network: the app asks first. */
+    ASK_HTTP,
+}
+
+/**
+ * The state of the app and what the screens do: the stack of screens, the document being made (its
+ * pages, their look and text), importing, saving, the places and the settings.
+ */
+class QuireModel(application: Application, private val scene: ScreenshotScene?) :
+    AndroidViewModel(application) {
+    private val context
+        get() = getApplication<Application>()
+
+    val store: Store = scene?.let { Store.memory(it.settings) } ?: (application as QuireApp).store
+
+    val settings: StateFlow<Settings> = store.settings
+
+    val clock: Clock = scene?.clock ?: Clock.systemDefaultZone()
+
+    /** True in the demo mode of the store screenshots. */
+    val demo: Boolean = scene != null
+
+    /**
+     * The pages being worked on live here until they are saved (AGENTS.md, "Files are the truth").
+     */
+    private val workDir =
+        File(if (demo) context.cacheDir else context.filesDir, if (demo) "demo" else "work").apply {
+            mkdirs()
+        }
+
+    val scanner = Scanner(context, workDir)
+
+    val screens = mutableStateListOf<Screen>()
+
+    val pages = mutableStateListOf<Page>()
+    var documentLook by mutableStateOf(settings.value.look)
+
+    /** The text of each page by [Page.textKey]. */
+    val texts = mutableStateMapOf<String, List<TextLine>>()
+
+    val textRead by derivedStateOf { pages.isNotEmpty() && pages.all { it.textKey in texts } }
+
+    val imports = mutableStateListOf<ImportItem>()
+
+    var saveSheet by mutableStateOf(false)
+    var saving by mutableStateOf(false)
+        private set
+
+    var saved by mutableStateOf<SavedResult?>(null)
+        private set
+
+    /** The last page deleted, for Undo. */
+    private var deleted: Pair<Int, Page>? = null
+
+    /** Short messages for a snackbar. */
+    private val messageChannel = Channel<Message>(Channel.BUFFERED)
+    val messages = messageChannel.receiveAsFlow()
+
+    /** Intents the activity starts: the share sheet, opening a file. */
+    private val intentChannel = Channel<Intent>(Channel.BUFFERED)
+    val intents = intentChannel.receiveAsFlow()
+
+    init {
+        if (scene != null) {
+            val document = scene.document(context)
+            pages += document.pages
+            imports += document.imports.map { ImportItem(it.id, it) }
+            texts += document.texts
+            screens += scene.screens
+            saveSheet = scene.saveSheet
+            saved = scene.saved
+        } else {
+            Draft.load(workDir)?.let { (draftPages, look) ->
+                pages += draftPages
+                documentLook = look
+            }
+            screens += if (settings.value.welcomed) Screen.Home else Screen.Welcome
+            if (pages.isNotEmpty()) screens += Screen.Pages
+            viewModelScope.launch {
+                snapshotFlow { pages.toList() to documentLook }
+                    .collect { (list, look) ->
+                        withContext(Dispatchers.IO) { Draft.save(workDir, list, look) }
+                    }
+            }
+            viewModelScope.launch { readTexts() }
+        }
+    }
+
+    val screen: Screen
+        get() = screens.last()
+
+    fun push(screen: Screen) {
+        screens += screen
+    }
+
+    fun back() {
+        if (screens.size > 1) screens.removeAt(screens.lastIndex)
+    }
+
+    /** Back to [screen] if it is on the stack; else [screen] in place of the top. */
+    private fun backTo(screen: Screen) {
+        val index = screens.lastIndexOf(screen)
+        if (index >= 0) {
+            while (screens.size > index + 1) screens.removeAt(screens.lastIndex)
+        } else {
+            screens[screens.lastIndex] = screen
+        }
+    }
+
+    fun finishWelcome() {
+        viewModelScope.launch { store.update { it.copy(welcomed = true) } }
+        screens.clear()
+        screens += Screen.Home
+        screens += Screen.Camera()
+    }
+
+    // The document.
+
+    /** Home's Scan: the camera, for a new document or the one being made. */
+    fun scan() {
+        if (pages.isEmpty()) documentLook = settings.value.look
+        push(Screen.Camera())
+    }
+
+    /** A photo of the camera: a new page, or the page it retakes. */
+    fun captured(photo: File, retakeId: String?) {
+        viewModelScope.launch {
+            val page = scanner.addPhoto(photo)
+            if (retakeId == null) {
+                pages += page
+                return@launch
+            }
+            val index = pages.indexOfFirst { it.id == retakeId }
+            if (index >= 0) {
+                scanner.delete(pages[index])
+                pages[index] = page
+            } else {
+                pages += page
+            }
+        }
+    }
+
+    /** The camera is done: Pages, if there are pages. */
+    fun cameraDone() {
+        if (pages.isEmpty()) back() else showPages()
+    }
+
+    /**
+     * Pages, after the camera or an import: back to it if it is on the stack, else in place of the
+     * camera and the import.
+     */
+    private fun showPages() {
+        if (Screen.Pages in screens) {
+            backTo(Screen.Pages)
+        } else {
+            screens.removeAll { it == Screen.Import || it is Screen.Camera }
+            screens += Screen.Pages
+        }
+    }
+
+    /** Pictures shared to the app: imported like photos (the welcome screen is skipped). */
+    fun shared(uris: List<Uri>) {
+        if (screens.lastOrNull() == Screen.Welcome) {
+            viewModelScope.launch { store.update { it.copy(welcomed = true) } }
+            screens.clear()
+            screens += Screen.Home
+        }
+        importPhotos(uris)
+    }
+
+    /** Photos from the photo picker or a share: their pages are found on the Import screen. */
+    fun importPhotos(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        if (pages.isEmpty()) documentLook = settings.value.look
+        val items = uris.map { ImportItem(UUID.randomUUID().toString(), null) }
+        imports += items
+        if (screen != Screen.Import) push(Screen.Import)
+        viewModelScope.launch {
+            for ((item, uri) in items.zip(uris)) {
+                val page =
+                    try {
+                        scanner.addPhoto(uri, context)
+                    } catch (e: Exception) {
+                        // A file that is not a picture (or is gone) is left out.
+                        imports.removeAll { it.id == item.id }
+                        messageChannel.send(Message(R.string.photo_unreadable))
+                        continue
+                    }
+                val index = imports.indexOfFirst { it.id == item.id }
+                if (index >= 0) imports[index] = item.copy(page = page) else scanner.delete(page)
+            }
+        }
+    }
+
+    /** Add the pages of the import to the document. */
+    fun addImports() {
+        pages += imports.mapNotNull { it.page }
+        imports.clear()
+        showPages()
+    }
+
+    /** Leaves the import without its pages. */
+    fun cancelImport() {
+        imports.forEach { item -> item.page?.let(scanner::delete) }
+        imports.clear()
+        back()
+    }
+
+    /** The page [id] in the document or the import. */
+    fun page(id: String): Page? =
+        pages.firstOrNull { it.id == id }
+            ?: imports.firstNotNullOfOrNull { it.page?.takeIf { p -> p.id == id } }
+
+    fun updatePage(id: String, change: (Page) -> Page) {
+        val index = pages.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            pages[index] = change(pages[index])
+            return
+        }
+        val importIndex = imports.indexOfFirst { it.page?.id == id }
+        if (importIndex >= 0) {
+            imports[importIndex] =
+                imports[importIndex].copy(page = change(imports[importIndex].page!!))
+        }
+    }
+
+    fun movePage(from: Int, to: Int) {
+        if (from == to || from !in pages.indices || to !in pages.indices) return
+        pages.add(to, pages.removeAt(from))
+    }
+
+    fun deletePage(id: String) {
+        val index = pages.indexOfFirst { it.id == id }
+        if (index < 0) return
+        deleted?.second?.let(scanner::delete)
+        deleted = index to pages.removeAt(index)
+        if (pages.isEmpty() && screen is Screen.OnePage) back()
+        viewModelScope.launch { messageChannel.send(Message(R.string.page_deleted, undo = true)) }
+    }
+
+    fun undoDelete() {
+        val (index, page) = deleted ?: return
+        pages.add(index.coerceAtMost(pages.size), page)
+        deleted = null
+    }
+
+    /** Drops the document being made and its files. */
+    fun discard() {
+        clearDocument()
+        screens.clear()
+        screens += Screen.Home
+    }
+
+    private fun clearDocument() {
+        pages.toList().forEach(scanner::delete)
+        deleted?.second?.let(scanner::delete)
+        deleted = null
+        pages.clear()
+        texts.clear()
+        saveSheet = false
+    }
+
+    // The text and the name.
+
+    /** Reads the text of each page that has none, one at a time, as pages come and change. */
+    private suspend fun readTexts() {
+        snapshotFlow { pages.toList() to settings.value.languages }
+            .collect { (list, languages) ->
+                for (page in list) {
+                    if (page.textKey in texts) continue
+                    val lines =
+                        try {
+                            scanner.readText(page, languages)
+                        } catch (e: Exception) {
+                            // No text is better than no PDF: the page is saved without a text
+                            // layer.
+                            emptyList()
+                        }
+                    texts[page.textKey] = lines
+                }
+            }
+    }
+
+    /** The day of the scan in the phone's time zone. */
+    val today: LocalDate
+        get() = LocalDate.now(clock)
+
+    /** The suggested name (spec/names.md); null while the text of the first page is being read. */
+    val suggestedName: String?
+        get() {
+            val first = pages.firstOrNull() ?: return DocumentName.suggest(today, null)
+            if (!settings.value.nameFromText) return DocumentName.suggest(today, null)
+            val lines = texts[first.textKey] ?: return null
+            return DocumentName.suggest(today, lines)
+        }
+
+    // Saving.
+
+    /** The places of the sheet: the phone, each WebDAV place, Share. */
+    fun targets(settings: Settings): List<Target> =
+        listOf(Target.Phone) + settings.places.map { Target.WebDavPlace(it) } + Target.Share
+
+    fun lastTarget(settings: Settings): Target =
+        when (val last = settings.lastPlace) {
+            null,
+            Settings.PHONE -> Target.Phone
+            else -> settings.place(last)?.let { Target.WebDavPlace(it) } ?: Target.Phone
+        }
+
+    /** True if saving to the phone needs a folder to be picked first. */
+    fun needsPhoneFolder(): Boolean {
+        val folder = settings.value.phoneFolder ?: return true
+        return !demo && !PhoneFolder.usable(context, folder)
+    }
+
+    fun setPhoneFolder(tree: Uri) {
+        val name = PhoneFolder.keep(context, tree)
+        viewModelScope.launch {
+            store.update { it.copy(phoneFolder = tree.toString(), phoneFolderName = name) }
+        }
+    }
+
+    fun save(typedName: String, target: Target) {
+        if (saving || pages.isEmpty() || demo) return
+        val name = DocumentName.clean(typedName).ifEmpty { DocumentName.suggest(today, null) }
+        saving = true
+        viewModelScope.launch {
+            try {
+                val pdf = File(context.cacheDir, "pdf/${UUID.randomUUID()}.pdf")
+                pdf.parentFile!!.mkdirs()
+                pdf.outputStream().use { out ->
+                    scanner.writePdf(
+                        pages.toList(),
+                        documentLook,
+                        texts.toMap(),
+                        PdfInfo(name, BuildConfig.VERSION_NAME, ZonedDateTime.now(clock)),
+                        out,
+                    )
+                }
+                val result = withContext(Dispatchers.IO) { deliver(pdf, name, target) }
+                if (target != Target.Share) {
+                    val placeId = (target as? Target.WebDavPlace)?.place?.id ?: Settings.PHONE
+                    store.update { it.copy(lastPlace = placeId) }
+                }
+                clearDocument()
+                saved = result
+                screens.clear()
+                screens += Screen.Home
+                screens += Screen.Saved
+            } catch (e: Exception) {
+                messageChannel.send(Message(R.string.save_failed))
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    private suspend fun deliver(pdf: File, name: String, target: Target): SavedResult {
+        val bytes = pdf.length()
+        val now = clock.millis()
+        val id = UUID.randomUUID().toString()
+        return when (target) {
+            Target.Phone -> {
+                val folder = settings.value.phoneFolder!!
+                val document = PhoneFolder.save(context, folder, name, pdf)
+                pdf.delete()
+                val placeName = context.getString(R.string.place_phone)
+                remember(
+                    Recent(
+                        id,
+                        document.name ?: "$name.pdf",
+                        pages.size,
+                        Settings.PHONE,
+                        placeName,
+                        Recent.State.DONE,
+                        now,
+                        document.uri.toString(),
+                    )
+                )
+                SavedResult(
+                    document.name ?: "$name.pdf",
+                    pages.size,
+                    bytes,
+                    "$placeName › ${settings.value.phoneFolderName}",
+                    waiting = false,
+                    placeName = placeName,
+                    uri = document.uri.toString(),
+                )
+            }
+            is Target.WebDavPlace -> {
+                val queued = Uploads.file(context, id)
+                queued.parentFile!!.mkdirs()
+                if (!pdf.renameTo(queued)) {
+                    pdf.copyTo(queued, overwrite = true)
+                    pdf.delete()
+                }
+                remember(
+                    Recent(
+                        id,
+                        "$name.pdf",
+                        pages.size,
+                        target.place.id,
+                        target.place.name,
+                        Recent.State.WAITING,
+                        now,
+                    )
+                )
+                Uploads.enqueue(context, id)
+                SavedResult(
+                    "$name.pdf",
+                    pages.size,
+                    bytes,
+                    target.place.where,
+                    waiting = true,
+                    placeName = target.place.name,
+                    uri = null,
+                    entryId = id,
+                )
+            }
+            Target.Share -> {
+                val folder = Share.folder(context)
+                folder.deleteRecursively()
+                folder.mkdirs()
+                val shared = File(folder, "$name.pdf")
+                pdf.renameTo(shared)
+                intentChannel.send(Share.intent(context, listOf(shared)))
+                SavedResult(
+                    "$name.pdf",
+                    pages.size,
+                    bytes,
+                    null,
+                    waiting = false,
+                    placeName = "",
+                    uri = null,
+                )
+            }
+        }
+    }
+
+    private suspend fun remember(entry: Recent) {
+        store.update { it.copy(recent = (listOf(entry) + it.recent).take(Settings.MAX_RECENT)) }
+    }
+
+    // Home.
+
+    /** A tap on a document of "Recently saved". */
+    fun openRecent(entry: Recent) {
+        val uri = entry.uri
+        if (uri != null) {
+            val view =
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri.toUri(), "application/pdf")
+                    .addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK
+                    )
+            viewModelScope.launch { intentChannel.send(view) }
+            return
+        }
+        val place = settings.value.place(entry.placeId)
+        val message =
+            when (entry.state) {
+                Recent.State.DONE ->
+                    Message(R.string.saved_to_place, place?.where ?: entry.placeName)
+                Recent.State.WAITING -> Message(R.string.waiting_for_place, entry.placeName)
+                Recent.State.FAILED -> Message(R.string.place_refused, entry.placeName)
+            }
+        viewModelScope.launch { messageChannel.send(message) }
+    }
+
+    fun say(text: Int) {
+        viewModelScope.launch { messageChannel.send(Message(text)) }
+    }
+
+    fun retryUploads() {
+        if (demo) return
+        viewModelScope.launch { Uploads.retryAll(context, store) }
+    }
+
+    // Settings and places.
+
+    fun updateSettings(change: (Settings) -> Settings) {
+        viewModelScope.launch { store.update(change) }
+    }
+
+    /**
+     * Checks a place and keeps it (spec/places.md, "Check and add"). An empty [password] for a
+     * place that exists keeps its password.
+     */
+    suspend fun checkAndKeep(
+        id: String?,
+        kind: PlaceKind,
+        name: String,
+        typedAddress: String,
+        user: String,
+        password: String,
+        folder: String,
+        allowHttp: Boolean,
+    ): PlaceCheck {
+        val address =
+            when (val a = WebDavUrls.address(typedAddress, allowHttp)) {
+                is Address.Ok -> a.url
+                is Address.AskForHttp -> return PlaceCheck.ASK_HTTP
+                Address.HttpRefused -> return PlaceCheck.HTTP_REFUSED
+                Address.Invalid -> return PlaceCheck.ADDRESS
+            }
+        val old = id?.let { settings.value.place(it) }
+        val secret =
+            if (password.isEmpty() && old != null) Secrets.decrypt(old.secret) else password
+        val result =
+            withContext(Dispatchers.IO) {
+                WebDav()
+                    .check(WebDavUrls.root(kind, address, user.trim()), folder, user.trim(), secret)
+            }
+        if (result != CheckResult.OK) {
+            return when (result) {
+                CheckResult.AUTH -> PlaceCheck.AUTH
+                CheckResult.NO_ANSWER -> PlaceCheck.NO_ANSWER
+                else -> PlaceCheck.FOLDER
+            }
+        }
+        val place =
+            Place(
+                id = id ?: UUID.randomUUID().toString(),
+                kind = kind,
+                name = name.trim().ifEmpty { address.host },
+                address = address.toString().trimEnd('/'),
+                user = user.trim(),
+                folder = WebDavUrls.folderSegments(folder).joinToString("/"),
+                secret = Secrets.encrypt(secret),
+            )
+        store.update { s ->
+            val places =
+                if (old == null) s.places + place
+                else s.places.map { if (it.id == place.id) place else it }
+            // A new password may be the fix for uploads the server did not accept.
+            s.copy(places = places)
+        }
+        if (old != null) Uploads.retryAll(context, store)
+        return PlaceCheck.OK
+    }
+
+    /** The scans that wait for [placeId]. */
+    fun waitingFor(placeId: String): List<Recent> =
+        settings.value.recent.filter { it.placeId == placeId && it.state != Recent.State.DONE }
+
+    /** Deletes a place; [shareWaiting] shares its waiting scans first. */
+    fun deletePlace(placeId: String, shareWaiting: Boolean) {
+        val waiting = waitingFor(placeId)
+        viewModelScope.launch {
+            if (shareWaiting && waiting.isNotEmpty()) {
+                val folder = Share.folder(context)
+                folder.deleteRecursively()
+                folder.mkdirs()
+                val files = waiting.mapNotNull { entry ->
+                    Uploads.file(context, entry.id)
+                        .takeIf { it.exists() }
+                        ?.let { it.copyTo(File(folder, entry.name), overwrite = true) }
+                }
+                if (files.isNotEmpty()) intentChannel.send(Share.intent(context, files))
+            }
+            Uploads.cancel(context, waiting.map { it.id })
+            store.update { s ->
+                s.copy(
+                    places = s.places.filterNot { it.id == placeId },
+                    recent =
+                        s.recent.filterNot {
+                            it.placeId == placeId && it.state != Recent.State.DONE
+                        },
+                    lastPlace = s.lastPlace.takeIf { it != placeId },
+                )
+            }
+            back()
+        }
+    }
+}

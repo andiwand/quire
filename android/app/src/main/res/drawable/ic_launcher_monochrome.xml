@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The glyph of assets/glyph-mono.svg for themed icons, placed as ic_launcher_foreground. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:translateX="18"
+        android:translateY="18">
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M30,30a8,8 0,0 1,8 -8h18l14,14v34a8,8 0,0 1,-8 8H38a8,8 0,0 1,-8 -8zM56,22v8a6,6 0,0 0,6 6h8zM35,52l9,9 15,-15 -3.5,-3.5L44,54l-5.5,-5.5z" />
+    </group>
+</vector>
