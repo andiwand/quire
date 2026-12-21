@@ -64,5 +64,18 @@ everything else is a WebDAV address.
 
 ## Releasing
 
-Not set up yet (see PLAN.md). Each platform will get its own version and tag
-(`ios-vX.Y.Z`, `android-vX.Y.Z`).
+Each platform has its own version and tag: `ios-vX.Y.Z`, `android-vX.Y.Z`. The version comes from
+the tag (Android: `QUIRE_VERSION`, the version code is `major·10000 + minor·100 + patch`; iOS:
+`MARKETING_VERSION`, the build number is the number of the workflow run).
+
+1. Move the lines of the platform under `## Unreleased` of `CHANGELOG.md` into a section
+   `## <platform> X.Y.Z (date)`. Write the store notes: Android
+   `android/fastlane/metadata/android/en-US/changelogs/<version code>.txt` (Google Play and
+   F-Droid), iOS `ios/fastlane/metadata/en-US/release_notes.txt`.
+2. Create and publish the GitHub release with the tag. `android-release.yml` attaches the APKs
+   and uploads the bundle to the track internal of Google Play; `ios-release.yml` uploads the
+   build to TestFlight. Both describe their secrets at the top; without them they build and
+   upload nothing signed.
+3. The texts and the pictures of the stores: `bundle exec fastlane listing` and
+   `upload_listing` in each platform (screenshots/README.md). Promote and submit for review
+   in the Play Console and App Store Connect by hand.

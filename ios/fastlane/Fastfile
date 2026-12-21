@@ -5,6 +5,7 @@
 #   QUIRE_SCREENSHOT_DEVICE=ipad bundle exec fastlane screenshots   one device only
 #   ASC_KEY_ID=... ASC_ISSUER_ID=... ASC_KEY_CONTENT=... bundle exec fastlane upload_listing
 #   ASC_KEY_ID=... ... bundle exec fastlane listing version:0.1.0   the texts of metadata/
+#   ASC_KEY_ID=... ... bundle exec fastlane build version:0.1.0 build_number:1, then upload_build
 require "base64"
 require "fileutils"
 require "shellwords"
@@ -69,6 +70,7 @@ STORE_SCREENSHOTS = File.join(REPO_DIR, "scripts", "screenshots", "store.py").fr
 SCREENSHOT_DIR = File.join(IOS_DIR, "fastlane", "screenshots").freeze
 FRAMED_DIR = File.join(IOS_DIR, "fastlane", "framed").freeze
 METADATA_DIR = File.join(IOS_DIR, "fastlane", "metadata").freeze
+IPA_DIR = File.join(IOS_DIR, "build", "ipa").freeze
 # One build for all devices.
 SCREENSHOT_BUILD_DIR = File.join(IOS_DIR, "build", "screenshots").freeze
 
@@ -131,6 +133,54 @@ platform :ios do
       key_filepath: options[:path],
       in_house: false
     )
+  end
+
+  desc "Build the signed .ipa for the App Store (version:, build_number:)"
+  lane :build do |options|
+    version = options[:version].to_s
+    build_number = options[:build_number].to_s
+    UI.user_error!("version and build_number are necessary") if version.empty? || build_number.empty?
+    sh("cd #{IOS_DIR.shellescape} && xcodegen generate")
+
+    key_path = api_key_file
+    profile_dir = Dir.mktmpdir("provisioning-profile")
+    begin
+      get_provisioning_profile(api_key: asc_key(path: key_path), app_identifier: BUNDLE_ID, output_path: profile_dir)
+      profile_name = lane_context[SharedValues::SIGH_NAME]
+      profile = FastlaneCore::ProvisioningProfile.parse(lane_context[SharedValues::SIGH_PROFILE_PATH])
+      team = profile.fetch("TeamIdentifier").first
+      # The project is not in Git, so the signing settings stay out of the repository.
+      update_code_signing_settings(
+        path: PROJECT, targets: ["Quire"], use_automatic_signing: false, team_id: team,
+        code_sign_identity: "Apple Distribution", profile_name: profile_name
+      )
+      build_app(
+        project: PROJECT,
+        scheme: "Quire",
+        export_method: "app-store",
+        export_options: { signingStyle: "manual", teamID: team, provisioningProfiles: { BUNDLE_ID => profile_name } },
+        xcargs: "MARKETING_VERSION=#{version.shellescape} CURRENT_PROJECT_VERSION=#{build_number.shellescape}",
+        output_directory: IPA_DIR,
+        output_name: "Quire.ipa"
+      )
+    ensure
+      FileUtils.remove_entry(File.dirname(key_path), true)
+      FileUtils.remove_entry(profile_dir, true)
+    end
+  end
+
+  desc "Upload the .ipa of the lane build to TestFlight"
+  lane :upload_build do
+    ipa = File.join(IPA_DIR, "Quire.ipa")
+    UI.user_error!("no #{ipa}: run the lane build first") unless File.file?(ipa)
+
+    key_path = api_key_file
+    begin
+      upload_to_testflight(api_key: asc_key(path: key_path), app_identifier: BUNDLE_ID, ipa: ipa,
+                           skip_waiting_for_build_processing: true)
+    ensure
+      FileUtils.remove_entry(File.dirname(key_path), true)
+    end
   end
 
   desc "Take the App Store screenshots of the iPhone and the iPad, and frame them"

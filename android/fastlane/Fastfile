@@ -15,6 +15,7 @@ require "tmpdir"
 default_platform(:android)
 
 PACKAGE = "at.stefl.quire".freeze
+TRACKS = %w[internal alpha beta production].freeze
 RELEASE_STATUSES = %w[draft completed].freeze
 
 # Absolute paths, because a lane and an action can have different working directories.
@@ -134,6 +135,37 @@ platform :android do
       skip_upload_screenshots: true,
       sync_image_upload: true,
       changes_not_sent_for_review: not_sent_for_review(options)
+    )
+  end
+
+  desc "Upload an app bundle to a track of Google Play (aab:, mapping:, track:, release_status:, version:)"
+  lane :deploy do |options|
+    UI.user_error!("SUPPLY_JSON_KEY_DATA is not set") if ENV["SUPPLY_JSON_KEY_DATA"].to_s.empty?
+
+    aab = File.expand_path(options[:aab].to_s, ANDROID)
+    UI.user_error!("aab is not a file: #{aab}") unless File.file?(aab)
+    track = (options[:track] || "internal").to_s
+    UI.user_error!("track must be one of #{TRACKS.join(', ')}") unless TRACKS.include?(track)
+    mapping = options[:mapping] && File.expand_path(options[:mapping].to_s, ANDROID)
+    version = options[:version].to_s
+    status = (options[:release_status] || "draft").to_s
+    UI.user_error!("release_status must be one of #{RELEASE_STATUSES.join(', ')}") unless RELEASE_STATUSES.include?(status)
+
+    upload_to_play_store(
+      package_name: PACKAGE,
+      json_key_data: ENV["SUPPLY_JSON_KEY_DATA"],
+      aab: aab,
+      mapping: mapping && File.file?(mapping) ? mapping : nil,
+      track: track,
+      release_status: status,
+      version_name: version.empty? ? nil : version,
+      metadata_path: METADATA_DIR,
+      # The release notes of the version code come from metadata/android/<locale>/changelogs/.
+      skip_upload_changelogs: false,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
     )
   end
 end

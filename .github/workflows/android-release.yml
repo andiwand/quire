@@ -1,0 +1,144 @@
+# Builds the Android app when a release android-vX.Y.Z is published, attaches the APKs to the
+# release, and uploads the app bundle to the track internal of Google Play.
+#
+# With the signing secrets, the APKs and the bundle are signed for release. The keystore is the
+# upload key of Google Play (Play App Signing keeps the app signing key):
+#   QUIRE_KEYSTORE (base64 of the keystore), QUIRE_KEYSTORE_PASSWORD, QUIRE_KEY_ALIAS,
+#   QUIRE_KEY_PASSWORD.
+# Without them, the workflow attaches a debug build, named so, and uploads nothing.
+#
+# The upload needs the secret GOOGLE_PLAY_JSON_KEY: the JSON key of a service account with the
+# permission "Release apps to testing tracks". The app must exist in the Play Console. Without the
+# key, the workflow skips the upload with a notice. The repository variable PLAY_RELEASE_STATUS is
+# draft (the default; a draft app accepts only draft releases) or completed.
+name: android-release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to build (nothing is attached)
+        type: string
+        default: 0.0.1
+      track:
+        description: The track of Google Play for the upload (none uploads nothing)
+        type: choice
+        options: [none, internal, alpha, beta, production]
+        default: none
+
+jobs:
+  apk:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'android-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: android
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      INPUT_VERSION: ${{ inputs.version }}
+      INPUT_TRACK: ${{ inputs.track }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version and track
+        id: app
+        run: |
+          if [ -n "${TAG}" ]; then
+            echo "version=${TAG#android-v}" >> "${GITHUB_OUTPUT}"
+            echo "track=internal" >> "${GITHUB_OUTPUT}"
+          else
+            echo "version=${INPUT_VERSION}" >> "${GITHUB_OUTPUT}"
+            echo "track=${INPUT_TRACK}" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # app/build.gradle.kts reads QUIRE_VERSION and the signing variables QUIRE_*.
+      - name: Build
+        env:
+          QUIRE_VERSION: ${{ steps.app.outputs.version }}
+          KEYSTORE_BASE64: ${{ secrets.QUIRE_KEYSTORE }}
+          QUIRE_KEYSTORE_PASSWORD: ${{ secrets.QUIRE_KEYSTORE_PASSWORD }}
+          QUIRE_KEY_ALIAS: ${{ secrets.QUIRE_KEY_ALIAS }}
+          QUIRE_KEY_PASSWORD: ${{ secrets.QUIRE_KEY_PASSWORD }}
+        run: |
+          mkdir -p out
+          if [ -n "${KEYSTORE_BASE64}" ]; then
+            echo "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
+            export QUIRE_KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+            ./gradlew :app:assembleRelease :app:bundleRelease
+            for apk in app/build/outputs/apk/release/*.apk; do
+              abi="$(basename "${apk}" .apk)"; abi="${abi#app-}"; abi="${abi%-release}"
+              cp "${apk}" "out/open-scanner-${QUIRE_VERSION}-${abi}.apk"
+            done
+            cp app/build/outputs/bundle/release/app-release.aab "out/open-scanner-${QUIRE_VERSION}.aab"
+            cp app/build/outputs/mapping/release/mapping.txt "out/open-scanner-${QUIRE_VERSION}-mapping.txt"
+          else
+            echo "::notice::No signing secrets; the release gets a debug build"
+            ./gradlew :app:assembleDebug
+            for apk in app/build/outputs/apk/debug/*.apk; do
+              abi="$(basename "${apk}" .apk)"; abi="${abi#app-}"; abi="${abi%-debug}"
+              cp "${apk}" "out/open-scanner-${QUIRE_VERSION}-${abi}-debug.apk"
+            done
+          fi
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${TAG}" out/*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            android/out/*.apk
+            android/out/*.aab
+            android/out/*-mapping.txt
+
+      - name: Check the upload to Google Play
+        id: play
+        env:
+          TRACK: ${{ steps.app.outputs.track }}
+          AAB: out/open-scanner-${{ steps.app.outputs.version }}.aab
+          HAS_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY != '' }}
+        run: |
+          if [ "${TRACK}" = "none" ] || [ -z "${TRACK}" ]; then
+            echo "upload=false" >> "${GITHUB_OUTPUT}"
+          elif [ "${HAS_KEY}" != "true" ]; then
+            echo "::notice::No GOOGLE_PLAY_JSON_KEY; the workflow does not upload to Google Play"
+            echo "upload=false" >> "${GITHUB_OUTPUT}"
+          elif [ ! -f "${AAB}" ]; then
+            echo "::notice::No signed app bundle; the workflow does not upload to Google Play"
+            echo "upload=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "upload=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - uses: ruby/setup-ruby@v1
+        if: steps.play.outputs.upload == 'true'
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Upload to Google Play
+        if: steps.play.outputs.upload == 'true'
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          VERSION: ${{ steps.app.outputs.version }}
+          TRACK: ${{ steps.app.outputs.track }}
+          RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+        run: >-
+          bundle exec fastlane deploy
+          "aab:${PWD}/out/open-scanner-${VERSION}.aab"
+          "mapping:${PWD}/out/open-scanner-${VERSION}-mapping.txt"
+          "track:${TRACK}" "release_status:${RELEASE_STATUS}" "version:${VERSION}"
