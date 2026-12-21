@@ -1,0 +1,122 @@
+import Foundation
+import Observation
+
+/// The choices of the Settings screen, kept in the app's settings.
+@MainActor @Observable
+final class Settings {
+    @ObservationIgnored private let defaults: UserDefaults
+
+    var welcomeSeen: Bool { didSet { defaults.set(welcomeSeen, forKey: "welcomeSeen") } }
+    var look: Look { didSet { defaults.set(look.rawValue, forKey: "look") } }
+    /// The languages to read, as Vision's codes, in order of preference.
+    var languages: [String] { didSet { defaults.set(languages, forKey: "languages") } }
+    var nameFromText: Bool { didSet { defaults.set(nameFromText, forKey: "nameFromText") } }
+    /// `Destination.key` of the place used last.
+    var lastDestination: String { didSet { defaults.set(lastDestination, forKey: "lastDestination") } }
+
+    /// The languages offered, with their names.
+    static let readableLanguages: [(code: String, name: String)] = [
+        ("en-US", String(localized: "English")), ("de-DE", String(localized: "German")),
+    ]
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        welcomeSeen = defaults.bool(forKey: "welcomeSeen")
+        look = defaults.string(forKey: "look").flatMap(Look.init(rawValue:)) ?? .colour
+        languages = defaults.stringArray(forKey: "languages") ?? Self.defaultLanguages()
+        nameFromText = defaults.object(forKey: "nameFromText") as? Bool ?? true
+        lastDestination = defaults.string(forKey: "lastDestination") ?? Destination.phone.key
+    }
+
+    /// German and English, the phone's language first.
+    private static func defaultLanguages() -> [String] {
+        Locale.preferredLanguages.first?.hasPrefix("de") == true ? ["de-DE", "en-US"] : ["en-US", "de-DE"]
+    }
+}
+
+/// The WebDAV places. Their passwords are in the Keychain.
+@MainActor @Observable
+final class PlaceStore {
+    @ObservationIgnored private let defaults: UserDefaults
+
+    private(set) var places: [Place] {
+        didSet { defaults.set(try? JSONEncoder().encode(places), forKey: "places") }
+    }
+
+    init(defaults: UserDefaults, places: [Place]? = nil) {
+        self.defaults = defaults
+        self.places =
+            places ?? defaults.data(forKey: "places").flatMap { try? JSONDecoder().decode([Place].self, from: $0) } ?? []
+    }
+
+    func place(_ id: UUID) -> Place? { places.first { $0.id == id } }
+
+    func add(_ place: Place, password: String) {
+        Keychain.setPassword(password, for: place.id)
+        places.append(place)
+    }
+
+    func remove(_ id: UUID) {
+        Keychain.delete(id)
+        places.removeAll { $0.id == id }
+    }
+}
+
+/// A document in "Recently saved" (spec/places.md). No copy of the document is kept for it.
+struct Recent: Codable, Identifiable, Hashable, Sendable {
+    enum State: String, Codable, Sendable { case done, waiting, failed }
+
+    var id = UUID()
+    /// The name without `.pdf`.
+    var name: String
+    var pages: Int
+    /// `Destination.key` of the place.
+    var destination: String
+    var placeName: String
+    var state: State
+    var date: Date
+    /// On the phone: the file name in the app's folder, to open it.
+    var fileName: String?
+}
+
+/// The last 20 saved documents.
+@MainActor @Observable
+final class RecentStore {
+    static let limit = 20
+    @ObservationIgnored private let defaults: UserDefaults
+
+    private(set) var entries: [Recent] {
+        didSet { defaults.set(try? JSONEncoder().encode(entries), forKey: "recents") }
+    }
+
+    init(defaults: UserDefaults, entries: [Recent]? = nil) {
+        self.defaults = defaults
+        self.entries =
+            entries ?? defaults.data(forKey: "recents").flatMap { try? JSONDecoder().decode([Recent].self, from: $0) } ?? []
+    }
+
+    func add(_ entry: Recent) {
+        entries.insert(entry, at: 0)
+        if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
+    }
+
+    func update(_ id: UUID, change: (inout Recent) -> Void) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        change(&entries[index])
+    }
+}
+
+/// The app's folder in Files ("On My iPhone › Open Scanner").
+enum PhoneFolder {
+    static var url: URL { URL.documentsDirectory }
+
+    /// Writes the PDF under the first free name and returns that name.
+    static func save(_ pdf: Data, name: String) throws -> String {
+        let manager = FileManager.default
+        var n = 1
+        while manager.fileExists(atPath: url.appending(path: DocumentName.numbered(name, n)).path) { n += 1 }
+        let fileName = DocumentName.numbered(name, n)
+        try pdf.write(to: url.appending(path: fileName), options: .atomic)
+        return fileName
+    }
+}

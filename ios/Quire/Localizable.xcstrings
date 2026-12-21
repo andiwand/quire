@@ -1,0 +1,469 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ · %@ · searchable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · searchable"
+          }
+        }
+      }
+    },
+    "%@ · last used" : {
+
+    },
+    "%@ did not accept the password." : {
+
+    },
+    "%lld pages" : {
+
+    },
+    "%lld pages found" : {
+
+    },
+    "%lld scans wait" : {
+
+    },
+    "%lld scans wait for %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld scans wait for %2$@"
+          }
+        }
+      }
+    },
+    "%lld scans wait for %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld scans wait for %2$@."
+          }
+        }
+      }
+    },
+    "%lld scans wait for this place." : {
+
+    },
+    "1 page" : {
+
+    },
+    "1 page found" : {
+
+    },
+    "1 scan waits for %@" : {
+
+    },
+    "1 scan waits for this place." : {
+
+    },
+    "About" : {
+
+    },
+    "Add %lld pages" : {
+
+    },
+    "Add 1 page" : {
+
+    },
+    "Add a place" : {
+
+    },
+    "Address" : {
+
+    },
+    "Adjust" : {
+
+    },
+    "Another app" : {
+
+    },
+    "App password" : {
+
+    },
+    "As the document" : {
+
+    },
+    "B&W" : {
+
+    },
+    "Back" : {
+
+    },
+    "Bottom left corner" : {
+
+    },
+    "Bottom right corner" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Check and add" : {
+
+    },
+    "Choose an app to send the PDF to." : {
+
+    },
+    "Colour" : {
+
+    },
+    "Corners" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Discard" : {
+
+    },
+    "Discard this scan?" : {
+
+    },
+    "Done" : {
+
+    },
+    "English" : {
+
+    },
+    "Files › Open Scanner" : {
+
+    },
+    "Finds the page" : {
+
+    },
+    "Folder" : {
+
+    },
+    "From photos" : {
+
+    },
+    "German" : {
+
+    },
+    "Good afternoon" : {
+
+    },
+    "Good evening" : {
+
+    },
+    "Good morning" : {
+
+    },
+    "Grey" : {
+
+    },
+    "Help" : {
+
+    },
+    "Import" : {
+
+    },
+    "Import photos" : {
+
+    },
+    "Import photos you already took instead." : {
+
+    },
+    "in %lld photos" : {
+
+    },
+    "in 1 photo" : {
+
+    },
+    "Kept as is" : {
+
+    },
+    "Kind" : {
+
+    },
+    "Like “2026-12-21 Wien Energie Rechnung”. Without it, the name is the date and “Scan”." : {
+
+    },
+    "Look" : {
+
+    },
+    "Look for new scans" : {
+
+    },
+    "Make an app password in Nextcloud under Settings › Security. It is kept in the keychain." : {
+
+    },
+    "Make an app password in ownCloud under Settings › Security. It is kept in the keychain." : {
+
+    },
+    "MIT licence" : {
+
+    },
+    "More" : {
+
+    },
+    "Name" : {
+
+    },
+    "Name from the text" : {
+
+    },
+    "Names" : {
+
+    },
+    "New place" : {
+
+    },
+    "No account, no tracking · Open source" : {
+
+    },
+    "No server answers at this address." : {
+
+    },
+    "Not uploaded" : {
+
+    },
+    "Nothing scanned yet." : {
+
+    },
+    "OK" : {
+
+    },
+    "On this phone, so the PDF can be searched." : {
+
+    },
+    "Open Scanner" : {
+
+    },
+    "Optional" : {
+
+    },
+    "Page %lld" : {
+
+    },
+    "Page %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Page %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Page found" : {
+
+    },
+    "Page removed" : {
+
+    },
+    "Paper in.\nPDF out." : {
+
+    },
+    "Places to save" : {
+
+    },
+    "Plain http:// works only in a home network. Use https:// for this address." : {
+
+    },
+    "Privacy" : {
+
+    },
+    "Reading the text…" : {
+
+    },
+    "Reads the text" : {
+
+    },
+    "Ready to share" : {
+
+    },
+    "Recently saved" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove %@?" : {
+
+    },
+    "Remove them and the place" : {
+
+    },
+    "Remove this place" : {
+
+    },
+    "Required" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Retake" : {
+
+    },
+    "Rotate" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save · %@" : {
+
+    },
+    "Save PDF" : {
+
+    },
+    "Save to" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Saved to %@." : {
+
+    },
+    "Saves where you choose" : {
+
+    },
+    "Scan" : {
+
+    },
+    "Scan another" : {
+
+    },
+    "Scan more" : {
+
+    },
+    "Scanned, read and named on this phone." : {
+
+    },
+    "Scanning" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Share them first" : {
+
+    },
+    "Share…" : {
+
+    },
+    "Source code" : {
+
+    },
+    "Start scanning" : {
+
+    },
+    "Straightens it and cleans it up by itself." : {
+
+    },
+    "Tap Scan to make your first PDF, or Import photos you already took." : {
+
+    },
+    "Tap to look at the place in Settings." : {
+
+    },
+    "Text" : {
+
+    },
+    "Text read" : {
+
+    },
+    "The address of the WebDAV folder, as your NAS or server shows it. The password is kept in the keychain." : {
+
+    },
+    "The camera is not available here." : {
+
+    },
+    "The camera takes the photo by itself when the page is still. Its Auto button turns that off." : {
+
+    },
+    "The languages to read. The text is read on this phone." : {
+
+    },
+    "The pages are not saved anywhere." : {
+
+    },
+    "The password and the scans travel unencrypted through your network. Use it only in a network you trust." : {
+
+    },
+    "The PDF could not be kept for the upload." : {
+
+    },
+    "The PDF could not be written on this phone." : {
+
+    },
+    "The server did not accept the user or the password." : {
+
+    },
+    "They are not uploaded yet. Removing the place removes them too." : {
+
+    },
+    "This address is not encrypted." : {
+
+    },
+    "This file is no longer on this phone." : {
+
+    },
+    "This folder does not exist and could not be made." : {
+
+    },
+    "This is not a web address." : {
+
+    },
+    "This phone" : {
+
+    },
+    "This phone › Open Scanner" : {
+
+    },
+    "This phone, Nextcloud, ownCloud or any WebDAV folder." : {
+
+    },
+    "This place no longer exists." : {
+
+    },
+    "to %@" : {
+
+    },
+    "Top left corner" : {
+
+    },
+    "Top right corner" : {
+
+    },
+    "Tries again now" : {
+
+    },
+    "Try the uploads again" : {
+
+    },
+    "Undo" : {
+
+    },
+    "Uploads by itself when you're online." : {
+
+    },
+    "Use it" : {
+
+    },
+    "User" : {
+
+    },
+    "Version" : {
+
+    },
+    "Waiting" : {
+
+    },
+    "Waiting for %@" : {
+
+    },
+    "Whole photo" : {
+
+    }
+  },
+  "version" : "1.0"
+}

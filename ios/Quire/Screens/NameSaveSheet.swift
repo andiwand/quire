@@ -1,0 +1,164 @@
+import SwiftUI
+
+/// Name & save: the suggested name, the places, and Save.
+struct NameSaveSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var flow: Flow
+    @State private var name = ""
+    /// The user changed the name, so the text does not replace it any more.
+    @State private var edited = false
+    @State private var destination: Destination = .phone
+    @State private var saving = false
+    @State private var failure: String?
+    @FocusState private var focused: Bool
+
+    private var draft: Draft { flow.draft }
+    private var reading: Bool { model.settings.nameFromText && !draft.textRead }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Save PDF")
+                    .font(.titleSoft)
+                    .foregroundStyle(Color.ink)
+                    .padding(.top, 24)
+                nameField.padding(.top, 14)
+                Text("Save to")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.secondaryInk)
+                    .padding(.leading, 6)
+                    .padding(.top, 20)
+                    .padding(.bottom, 8)
+                Card {
+                    ForEach(Array(model.destinations.enumerated()), id: \.element) { index, place in
+                        if index > 0 { RowDivider(inset: 62) }
+                        row(place)
+                    }
+                }
+                if let failure {
+                    Text(failure).font(.footnote).foregroundStyle(Color.danger).padding(.top, 12)
+                }
+                Button {
+                    save()
+                } label: {
+                    if saving {
+                        ProgressView().tint(Color.onTeal)
+                    } else {
+                        Text("Save · \(pagesText(draft.pages.count))")
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(saving)
+                .padding(.top, 20)
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 16)
+            .centredColumn()
+        }
+        .scrollIndicators(.hidden)
+        .background(Color.ground)
+        .presentationDetents([.fraction(0.75), .large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+        .interactiveDismissDisabled(saving)
+        .onAppear {
+            destination = model.preferredDestination
+            suggest()
+        }
+        .onChange(of: draft.textRead) { suggest() }
+        #if DEBUG
+            .screenshotReady(for: .save)
+        #endif
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Name").font(.caption.weight(.medium)).foregroundStyle(Color.secondaryInk)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                TextField("Name", text: $name, axis: .vertical)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.ink)
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onChange(of: name) { _, new in if focused { edited = true } }
+                    .accessibilityIdentifier("name")
+                Text(verbatim: ".pdf").foregroundStyle(Color.secondaryInk)
+            }
+            if reading {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini)
+                    Text("Reading the text…")
+                }
+                .font(.caption)
+                .foregroundStyle(Color.secondaryInk)
+                .padding(.top, 2)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.teal, lineWidth: focused ? 2 : 1.5))
+    }
+
+    private func row(_ place: Destination) -> some View {
+        Button {
+            destination = place
+        } label: {
+            HStack(spacing: 14) {
+                IconWell(symbol: symbol(of: place))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.title(of: place)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                    let subtitle = model.subtitle(of: place)
+                    if !subtitle.isEmpty {
+                        Text(subtitle).font(.caption).foregroundStyle(Color.secondaryInk)
+                    }
+                }
+                Spacer(minLength: 0)
+                if destination == place {
+                    Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color.teal)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(destination == place ? .isSelected : [])
+        .accessibilityIdentifier("place-\(place.key)")
+    }
+
+    private func symbol(of place: Destination) -> String {
+        switch place {
+        case .phone: "iphone"
+        case .share: "square.and.arrow.up"
+        case .place(let id): model.places.place(id)?.kind == .webdav ? "externaldrive" : "cloud"
+        }
+    }
+
+    /// The date alone while the text is read, then the words from it, unless the user typed a name.
+    private func suggest() {
+        guard !edited else { return }
+        let lines = model.settings.nameFromText ? draft.firstPageLines : nil
+        name = lines == nil && reading
+            ? DocumentName.day(of: draft.created, calendar: model.calendar)
+            : DocumentName.suggest(date: draft.created, lines: lines, calendar: model.calendar)
+    }
+
+    private func save() {
+        saving = true
+        failure = nil
+        Task {
+            let outcome = await model.save(draft, name: name, to: destination)
+            saving = false
+            if case .failed(let message) = outcome {
+                failure = message
+                return
+            }
+            flow.saved = outcome
+            dismiss()
+        }
+    }
+}

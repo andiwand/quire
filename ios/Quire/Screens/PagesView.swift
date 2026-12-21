@@ -1,0 +1,136 @@
+import SwiftUI
+
+/// Pages: the document being made. A grid of pages to reorder and open, the look for all pages,
+/// more pages from the camera or from photos, and Save.
+struct PagesView: View {
+    @Environment(AppModel.self) private var model
+    @Bindable var flow: Flow
+    @State private var discarding = false
+
+    private var draft: Draft { flow.draft }
+    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14)]
+
+    var body: some View {
+        @Bindable var draft = flow.draft
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    FlowTopBar(back: close) { textChip }
+                    Text(pagesText(draft.pages.count))
+                        .font(.largeTitleSoft)
+                        .foregroundStyle(Color.ink)
+                        .padding(.top, 14)
+                    Picker("Look", selection: $draft.look) {
+                        ForEach(Look.allCases) { look in Text(look.title).tag(look) }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.top, 14)
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(Array(draft.pages.enumerated()), id: \.element.id) { index, page in
+                            tile(page, number: index + 1)
+                        }
+                        VStack(spacing: 12) {
+                            addTile("Scan more", symbol: "camera") { model.scanMore(in: flow) }
+                            addTile("From photos", symbol: "photo.on.rectangle") { flow.picking = true }
+                        }
+                        .aspectRatio(0.72, contentMode: .fit)
+                    }
+                    .padding(.top, 18)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 20)
+                .centredColumn()
+            }
+            .scrollIndicators(.hidden)
+            Button("Save") { flow.naming = true }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(draft.pages.isEmpty)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 8)
+                .frame(maxWidth: 480)
+        }
+        .background(Color.ground)
+        .toolbar(.hidden, for: .navigationBar)
+        .confirmationDialog("Discard this scan?", isPresented: $discarding, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { model.closeFlow() }
+        } message: {
+            Text("The pages are not saved anywhere.")
+        }
+        #if DEBUG
+            .screenshotReady(for: .pages)
+        #endif
+    }
+
+    private func close() {
+        if draft.pages.isEmpty { model.closeFlow() } else { discarding = true }
+    }
+
+    @ViewBuilder private var textChip: some View {
+        if draft.textRead {
+            Label("Text read", systemImage: "text.viewfinder")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.teal)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Color.tealLight, in: Capsule())
+        } else if !draft.pages.isEmpty {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text("Reading the text…")
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(Color.secondaryInk)
+        }
+    }
+
+    private func tile(_ page: DraftPage, number: Int) -> some View {
+        Button {
+            flow.path.append(page.id)
+        } label: {
+            // Each cell has the shape of a page; the page fits in it, whatever its own shape.
+            Color.clear
+                .aspectRatio(0.72, contentMode: .fit)
+                .overlay {
+                    PageImage(request: draft.render(page, maxSide: 600))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    Text(verbatim: "\(number)")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(Color.ink.opacity(0.75), in: Circle())
+                        .padding(6)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Page \(number)"))
+        .draggable(page.id.uuidString)
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first.flatMap(UUID.init(uuidString:)) else { return false }
+            withAnimation(.snappy) { draft.move(id, onto: page.id) }
+            return true
+        }
+    }
+
+    private func addTile(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 20, weight: .medium))
+                Text(title).font(.footnote.weight(.semibold))
+            }
+            .foregroundStyle(Color.teal)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+extension AppModel {
+    /// More pages from the camera, or the photos if there is no camera.
+    func scanMore(in flow: Flow) {
+        if VisionKitCamera.isAvailable { flow.camera = .add } else { flow.picking = true }
+    }
+}
