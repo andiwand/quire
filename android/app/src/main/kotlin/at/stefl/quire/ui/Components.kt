@@ -314,7 +314,8 @@ fun PagePicture(
 ) {
     val bitmap by
         produceState<Bitmap?>(null, page.id, page.quad, page.rotation, look, side) {
-            value = scanner.picture(page, look, side)
+            // A page deleted while it is drawn has no photo any more: it stays empty.
+            value = runCatching { scanner.picture(page, look, side) }.getOrNull()
         }
     val current = bitmap
     if (current == null) {
@@ -337,7 +338,10 @@ fun SourcePicture(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
-    val bitmap by produceState<Bitmap?>(null, page.id) { value = scanner.source(page) }
+    val bitmap by
+        produceState<Bitmap?>(null, page.id) {
+            value = runCatching { scanner.source(page) }.getOrNull()
+        }
     bitmap?.let { Image(it.asImageBitmap(), null, modifier, contentScale = contentScale) }
         ?: Box(modifier.background(Color(0xFF3A3A3C)))
 }

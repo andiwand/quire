@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -20,6 +21,7 @@ import at.stefl.quire.store.Store
 import java.io.File
 import java.time.Duration
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -54,9 +56,19 @@ object Uploads {
         WorkManager.getInstance(context).enqueueUniqueWork(name(entryId), policy, request)
     }
 
-    /** Tries every waiting upload now (the tap on the banner of Home). */
+    /**
+     * Tries every waiting upload now (the tap on the banner of Home). An upload that runs goes on:
+     * starting it again could put the same scan on the server twice.
+     */
     suspend fun retryAll(context: Context, store: Store) {
-        val waiting = store.settings.value.recent.filter { it.state != Recent.State.DONE }
+        val work = WorkManager.getInstance(context)
+        val waiting =
+            store.settings.value.recent.filter { entry ->
+                entry.state != Recent.State.DONE &&
+                    work.getWorkInfosForUniqueWorkFlow(name(entry.id)).first().none {
+                        it.state == WorkInfo.State.RUNNING
+                    }
+            }
         store.update { settings ->
             settings.copy(
                 recent =
@@ -100,8 +112,10 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
         // The place was checked when it was added, so its address is valid (and HTTP allowed).
         val address = (WebDavUrls.address(place.address, allowHttp = true) as? Address.Ok)?.url
+        // A password the Keystore cannot open any more must be typed again, as a refused one.
+        val password = runCatching { Secrets.decrypt(place.secret) }.getOrNull()
         val result =
-            if (address == null) {
+            if (address == null || password == null) {
                 UploadResult.Auth
             } else {
                 withContext(Dispatchers.IO) {
@@ -110,16 +124,17 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                             WebDavUrls.root(place.kind, address, place.user),
                             place.folder,
                             place.user,
-                            Secrets.decrypt(place.secret),
+                            password,
                             entry.name.removeSuffix(".pdf"),
                             file,
                         )
                 }
             }
         when (result) {
+            // Done first: if the app ends between, the PDF stays, but it is never sent twice.
             is UploadResult.Done -> {
-                file.delete()
                 setState(store, entryId, Recent.State.DONE, result.name)
+                file.delete()
             }
             UploadResult.Auth -> setState(store, entryId, Recent.State.FAILED)
             UploadResult.Retry ->

@@ -36,8 +36,14 @@ object PhoneFolder {
             requireNotNull(folder.createFile("application/pdf", fileName)) {
                 "the folder did not make $fileName"
             }
-        context.contentResolver.openOutputStream(document.uri)!!.use { out ->
-            pdf.inputStream().use { it.copyTo(out) }
+        try {
+            requireNotNull(context.contentResolver.openOutputStream(document.uri)).use { out ->
+                pdf.inputStream().use { it.copyTo(out) }
+            }
+        } catch (e: Exception) {
+            // No empty or cut file is left in the folder.
+            document.delete()
+            throw e
         }
         return document
     }

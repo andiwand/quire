@@ -57,7 +57,7 @@ class Scanner(context: Context, private val workDir: File) {
     }
 
     /** The page in [photo], or null. */
-    fun find(photo: Bitmap): Quad? {
+    private fun find(photo: Bitmap): Quad? {
         val rgba = Mat()
         Utils.bitmapToMat(photo, rgba)
         Imgproc.cvtColor(rgba, rgba, Imgproc.COLOR_RGBA2GRAY)
@@ -65,11 +65,14 @@ class Scanner(context: Context, private val workDir: File) {
     }
 
     /** The photo of [page], upright. */
-    suspend fun source(page: Page): Bitmap =
-        withContext(Dispatchers.IO) {
-            sources.get(page.source.path)
-                ?: Photos.decode(page.source).also { sources.put(page.source.path, it) }
-        }
+    suspend fun source(page: Page): Bitmap = withContext(Dispatchers.IO) { load(page) }
+
+    private fun load(page: Page): Bitmap =
+        sources.get(page.source.path)
+            ?: Photos.decode(page.source).also { sources.put(page.source.path, it) }
+
+    /** Finds the page in the photo of [page] again (Adjust corners, Detect again). */
+    suspend fun detect(page: Page): Quad? = withContext(Dispatchers.Default) { find(load(page)) }
 
     /** The page as it will be in the PDF, at most [side] pixels long. */
     suspend fun picture(page: Page, look: Look, side: Int): Bitmap {
@@ -92,30 +95,37 @@ class Scanner(context: Context, private val workDir: File) {
         }
     }
 
-    /** Writes the PDF of [pages]; [texts] has the text of each page by [Page.textKey]. */
-    suspend fun writePdf(
+    /**
+     * Writes the PDF of [pages]; [texts] has the text of each page by [Page.textKey]. One page is
+     * made at a time, so a long document does not hold all its pictures.
+     */
+    fun writePdf(
         pages: List<Page>,
         documentLook: Look,
         texts: Map<String, List<TextLine>>,
         info: PdfInfo,
         out: OutputStream,
     ) =
-        withContext(Dispatchers.Default) {
-            val pdfPages = pages.map { page ->
-                val jpeg = PageRenderer.jpeg(source(page), page, page.lookIn(documentLook))
-                val (width, height) = PdfWriter.pageSize(jpeg.width, jpeg.height)
-                PdfPage(
-                    jpeg.bytes,
-                    jpeg.width,
-                    jpeg.height,
-                    jpeg.grey,
-                    width,
-                    height,
-                    texts[page.textKey].orEmpty(),
-                )
-            }
-            PdfWriter.write(pdfPages, info, out)
+        PdfWriter.write(pages.size, info, out) { i ->
+            val page = pages[i]
+            val jpeg = PageRenderer.jpeg(load(page), page, page.lookIn(documentLook))
+            val (width, height) = PdfWriter.pageSize(jpeg.width, jpeg.height)
+            PdfPage(
+                jpeg.bytes,
+                jpeg.width,
+                jpeg.height,
+                jpeg.grey,
+                width,
+                height,
+                texts[page.textKey].orEmpty(),
+            )
         }
+
+    /** Ends the text reader; the scanner is not used after this. */
+    fun close() {
+        textThread.executor.execute(reader::close)
+        textThread.close()
+    }
 
     /** Removes the photo of a page that is gone from the document. */
     fun delete(page: Page) {

@@ -18,7 +18,7 @@ spotless {
     }
 }
 
-// The version comes from the release tag (android-vX.Y.Z) once releases exist.
+// The version comes from the release tag (android-vX.Y.Z, through QUIRE_VERSION).
 val appVersion =
     providers
         .gradleProperty("quire.version")
@@ -50,18 +50,34 @@ android {
     }
 
     // OpenCV and Tesseract are native: one APK per ABI keeps each small. Phones are arm64 or (old)
-    // armv7; x86_64 is for the emulator.
+    // armv7; x86_64 is for the emulator. Google Play gets the app bundle; the GitHub release also
+    // gets the universal APK, because the APKs of the ABIs share one version code.
     splits {
         abi {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = false
+            isUniversalApk = true
+        }
+    }
+
+    // The upload key of Google Play, from the environment (android-release.yml). Without it, a
+    // release build is unsigned.
+    val keystoreFile = providers.environmentVariable("QUIRE_KEYSTORE_FILE").orNull
+    signingConfigs {
+        if (keystoreFile != null) {
+            create("release") {
+                storeFile = file(keystoreFile)
+                storePassword = providers.environmentVariable("QUIRE_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("QUIRE_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("QUIRE_KEY_PASSWORD").get()
+            }
         }
     }
 
     buildTypes {
         release {
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

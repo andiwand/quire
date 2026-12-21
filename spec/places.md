@@ -43,6 +43,6 @@ Fields: name (shown in the app; default the host), address, user, app password, 
 
 ## Recently saved
 
-A list of at most 20 entries in the app's settings: name, pages, place id, place name, state
+A list of the last 20 finished entries, and every waiting or failed one, in the app's settings: name, pages, place id, place name, state
 (done, waiting, failed), date, and for the phone a reference to open the file. No copy of the
 document is kept for this list.

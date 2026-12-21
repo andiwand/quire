@@ -23,7 +23,6 @@ data class QuireColors(
     val secondary: Color,
     val line: Color,
     val teal: Color,
-    val tealPressed: Color,
     val tealLight: Color,
     /** Teal for text on cards: darker than the button teal in light mode for contrast. */
     val tealText: Color,
@@ -41,7 +40,6 @@ private val Light =
         secondary = Color(0xFF8A8A90),
         line = Color(0xFFE5E5EA),
         teal = Color(0xFF0F8C7E),
-        tealPressed = Color(0xFF0B6F64),
         tealLight = Color(0xFFD8EFEA),
         tealText = Color(0xFF0B6F64),
         amber = Color(0xFFFFF4DD),
@@ -58,7 +56,6 @@ private val Dark =
         secondary = Color(0xFF8E8E93),
         line = Color(0xFF38383A),
         teal = Color(0xFF2DBFAD),
-        tealPressed = Color(0xFF24A091),
         tealLight = Color(0xFF12332F),
         tealText = Color(0xFF2DBFAD),
         amber = Color(0xFF2A2210),

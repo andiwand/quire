@@ -13,7 +13,9 @@ import org.json.JSONObject
  * The text is read again.
  */
 object Draft {
-    private fun file(workDir: File) = File(workDir, "draft.json")
+    const val FILE = "draft.json"
+
+    private fun file(workDir: File) = File(workDir, FILE)
 
     fun save(workDir: File, pages: List<Page>, look: Look) {
         val target = file(workDir)

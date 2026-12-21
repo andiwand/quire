@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -75,7 +76,8 @@ fun EditPlaceScreen(
     var user by rememberSaveable { mutableStateOf(place?.user ?: "") }
     var password by rememberSaveable { mutableStateOf("") }
     var folder by rememberSaveable { mutableStateOf(place?.folder ?: "Scans") }
-    var checking by rememberSaveable { mutableStateOf(false) }
+    // Not saved: a check does not outlive the screen.
+    var checking by remember { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<PlaceCheck?>(null) }
     var askHttp by rememberSaveable { mutableStateOf(false) }
     var askDelete by rememberSaveable { mutableStateOf(false) }

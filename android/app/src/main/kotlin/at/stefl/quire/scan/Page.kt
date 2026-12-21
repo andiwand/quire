@@ -3,10 +3,10 @@ package at.stefl.quire.scan
 import java.io.File
 
 /** The look of a page (spec/flow.md): the clean-up applied to it. */
-enum class Look(val label: String) {
-    COLOUR("Colour"),
-    GREY("Grey"),
-    BW("B&W"),
+enum class Look {
+    COLOUR,
+    GREY,
+    BW,
 }
 
 /** A point in fractions of an image (0..1), from its top left corner. */

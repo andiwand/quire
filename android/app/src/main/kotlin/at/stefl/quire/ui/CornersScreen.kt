@@ -137,7 +137,7 @@ fun CornersScreen(
             }
             Pill(Icons.Rounded.AutoFixHigh, stringResource(R.string.detect_again)) {
                 scope.launch {
-                    val found = scanner.find(scanner.source(page))
+                    val found = runCatching { scanner.detect(page) }.getOrNull()
                     if (found == null) {
                         onNoPage()
                     } else {

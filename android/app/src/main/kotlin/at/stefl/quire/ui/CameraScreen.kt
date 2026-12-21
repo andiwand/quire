@@ -1,9 +1,13 @@
 package at.stefl.quire.ui
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Matrix
+import android.net.Uri
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageAnalysis
@@ -74,6 +78,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import at.stefl.quire.R
 import at.stefl.quire.scan.Look
@@ -108,17 +114,29 @@ fun CameraScreen(
     onPhotos: () -> Unit,
 ) {
     val context = LocalContext.current
-    var granted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
+    fun allowed() =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+    var granted by remember { mutableStateOf(allowed()) }
+    // The camera may have been allowed in the system settings meanwhile.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = allowed() }
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             granted = it
         }
     LaunchedEffect(Unit) { if (!granted) permission.launch(Manifest.permission.CAMERA) }
+    // After "Don't allow" twice the system asks no more: then the button opens the app's settings.
+    fun allow() {
+        val activity = context as Activity
+        if (activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+            permission.launch(Manifest.permission.CAMERA)
+        } else {
+            activity.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", context.packageName, null))
+            )
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (granted) {
@@ -134,7 +152,7 @@ fun CameraScreen(
                 onPhotos,
             )
         } else {
-            NoCamera(onAllow = { permission.launch(Manifest.permission.CAMERA) }, onClose, onPhotos)
+            NoCamera(onAllow = ::allow, onClose, onPhotos)
         }
     }
 }
@@ -486,32 +504,32 @@ private class LiveFinder(private val onResult: (Outline?) -> Unit) : ImageAnalys
 
     override fun analyze(image: ImageProxy) {
         val matrix = transform
-        val result =
-            if (matrix == null) {
-                null
-            } else {
-                val plane = image.planes[0]
-                val grey =
-                    Mat(
-                        image.height,
-                        image.width,
-                        CvType.CV_8UC1,
-                        plane.buffer,
-                        plane.rowStride.toLong(),
-                    )
-                val quad = PageFinder.find(grey)
-                grey.release()
-                quad?.let {
-                    val points =
-                        it.points
-                            .flatMap { p -> listOf(p.x * image.width, p.y * image.height) }
-                            .toFloatArray()
-                    matrix.mapPoints(points)
-                    val mapped = List(4) { i -> Offset(points[i * 2], points[i * 2 + 1]) }
-                    order(mapped)
+        val result = image.use {
+            if (matrix == null) return@use null
+            val plane = image.planes[0]
+            val grey =
+                Mat(
+                    image.height,
+                    image.width,
+                    CvType.CV_8UC1,
+                    plane.buffer,
+                    plane.rowStride.toLong(),
+                )
+            val quad =
+                try {
+                    PageFinder.find(grey)
+                } finally {
+                    grey.release()
                 }
+            quad?.let {
+                val points =
+                    it.points
+                        .flatMap { p -> listOf(p.x * image.width, p.y * image.height) }
+                        .toFloatArray()
+                matrix.mapPoints(points)
+                order(List(4) { i -> Offset(points[i * 2], points[i * 2 + 1]) })
             }
-        image.close()
+        }
         main.post { onResult(result) }
     }
 

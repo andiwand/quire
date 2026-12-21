@@ -41,16 +41,20 @@ object PdfWriter {
         return width * scale to height * scale
     }
 
-    fun write(pages: List<PdfPage>, info: PdfInfo, out: OutputStream) {
-        val pdf = Objects()
+    /**
+     * Writes a PDF of [count] pages to [out]. [page] makes each page when it is written, so only
+     * one page is in memory at a time.
+     */
+    fun write(count: Int, info: PdfInfo, out: OutputStream, page: (Int) -> PdfPage) {
+        val pdf = Objects(out)
         // The numbers of the objects are fixed up front: 1 catalog, 2 pages, 3 font, 4 info, then
         // three per page (the page, its content, its image).
-        val pageIds = pages.indices.map { 5 + it * 3 }
+        val pageIds = List(count) { 5 + it * 3 }
         pdf.add(1, "<< /Type /Catalog /Pages 2 0 R >>")
         pdf.add(
             2,
             "<< /Type /Pages /Kids [${pageIds.joinToString(" ") { "$it 0 R" }}] " +
-                "/Count ${pages.size} >>",
+                "/Count $count >>",
         )
         pdf.add(
             3,
@@ -63,8 +67,8 @@ object PdfWriter {
                 "/Producer ${text("Open Scanner ${info.version}")} /CreationDate ($date) " +
                 "/ModDate ($date) >>",
         )
-        pages.forEachIndexed { i, page ->
-            val id = pageIds[i]
+        for ((i, id) in pageIds.withIndex()) {
+            val page = page(i)
             pdf.add(
                 id,
                 "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] " +
@@ -81,7 +85,7 @@ object PdfWriter {
                 page.jpeg,
             )
         }
-        pdf.write(out, root = 1, info = 4)
+        pdf.finish(root = 1, info = 4)
     }
 
     /** The content stream of a page: the image over the page, then the invisible text. */
@@ -311,41 +315,44 @@ object PdfWriter {
             byteArrayOf(0x25, 0xe2.toByte(), 0xe3.toByte(), 0xcf.toByte(), 0xd3.toByte(), 0x0a)
 
     /**
-     * The objects of the file, written in the order of their numbers with the cross-reference
-     * table.
+     * The objects of the file, written as they are added (in the order of their numbers), then the
+     * cross-reference table.
      */
-    private class Objects {
-        private val bodies = sortedMapOf<Int, ByteArray>()
+    private class Objects(target: OutputStream) {
+        private val out = CountingStream(target).apply { write(HEADER) }
+        private val offsets = mutableListOf<Int>()
 
         fun add(id: Int, dictionary: String) {
-            bodies[id] = dictionary.toByteArray(Charsets.ISO_8859_1)
+            begin(id)
+            out.write(dictionary.toByteArray(Charsets.ISO_8859_1))
+            end()
         }
 
         fun addStream(id: Int, entries: String, data: ByteArray) {
-            val out = ByteArrayOutputStream()
+            begin(id)
             out.write(
                 "<< $entries /Length ${data.size} >>\nstream\n".toByteArray(Charsets.ISO_8859_1)
             )
             out.write(data)
             out.write("\nendstream".toByteArray(Charsets.ISO_8859_1))
-            bodies[id] = out.toByteArray()
+            end()
         }
 
-        fun write(target: OutputStream, root: Int, info: Int) {
-            val out = CountingStream(target)
-            out.write(HEADER)
-            val offsets = IntArray(bodies.lastKey() + 1)
-            for ((id, body) in bodies) {
-                offsets[id] = out.count
-                out.write("$id 0 obj\n".toByteArray(Charsets.ISO_8859_1))
-                out.write(body)
-                out.write("\nendobj\n".toByteArray(Charsets.ISO_8859_1))
-            }
+        private fun begin(id: Int) {
+            check(id == offsets.size + 1) { "object $id out of order" }
+            offsets += out.count
+            out.write("$id 0 obj\n".toByteArray(Charsets.ISO_8859_1))
+        }
+
+        private fun end() = out.write("\nendobj\n".toByteArray(Charsets.ISO_8859_1))
+
+        fun finish(root: Int, info: Int) {
+            val size = offsets.size + 1
             val xref = out.count
-            val table = StringBuilder("xref\n0 ${offsets.size}\n0000000000 65535 f \n")
-            for (id in 1 until offsets.size) table.append("%010d 00000 n \n".format(offsets[id]))
+            val table = StringBuilder("xref\n0 $size\n0000000000 65535 f \n")
+            for (offset in offsets) table.append("%010d 00000 n \n".format(offset))
             table.append(
-                "trailer\n<< /Size ${offsets.size} /Root $root 0 R /Info $info 0 R >>\n" +
+                "trailer\n<< /Size $size /Root $root 0 R /Info $info 0 R >>\n" +
                     "startxref\n$xref\n%EOF\n"
             )
             out.write(table.toString().toByteArray(Charsets.ISO_8859_1))

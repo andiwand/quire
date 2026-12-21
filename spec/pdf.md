@@ -8,7 +8,7 @@
 - The text: every recognised line is drawn in its box with an invisible text render mode
   (render mode 3), scaled horizontally to fill the box, so selection and search match the image.
 - Metadata: Title = the name without `.pdf`, Creator = "Open Scanner", Producer = "Open Scanner
-  <version>", creation date = the scan time.
+  <version>", creation date = the time of saving.
 - PDF 1.7. PDF/A is an open question (PLAN.md).
 
 iOS writes it with Core Graphics (`UIGraphicsPDFRenderer`, `setTextDrawingMode(.invisible)`).

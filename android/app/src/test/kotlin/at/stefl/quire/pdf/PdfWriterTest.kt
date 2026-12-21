@@ -46,10 +46,12 @@ class PdfWriterTest {
         val bytes =
             ByteArrayOutputStream()
                 .also {
+                    val pages = listOf(first, second)
                     PdfWriter.write(
-                        listOf(first, second),
+                        pages.size,
                         PdfInfo("2026-12-21 Wien Energie", "1.0.0", created),
                         it,
+                        pages::get,
                     )
                 }
                 .toByteArray()

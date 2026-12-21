@@ -37,6 +37,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -154,6 +155,10 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                 pages += draftPages
                 documentLook = look
             }
+            // Photos of no page of the draft (an import or an undo cut short by the end of the
+            // app) are dropped.
+            val kept = pages.map { it.source.name }.toSet() + Draft.FILE
+            workDir.listFiles()?.filter { it.name !in kept }?.forEach { it.delete() }
             screens += if (settings.value.welcomed) Screen.Home else Screen.Welcome
             if (pages.isNotEmpty()) screens += Screen.Pages
             viewModelScope.launch {
@@ -164,6 +169,10 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
             }
             viewModelScope.launch { readTexts() }
         }
+    }
+
+    override fun onCleared() {
+        scanner.close()
     }
 
     val screen: Screen
@@ -205,7 +214,14 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
     /** A photo of the camera: a new page, or the page it retakes. */
     fun captured(photo: File, retakeId: String?) {
         viewModelScope.launch {
-            val page = scanner.addPhoto(photo)
+            val page =
+                try {
+                    scanner.addPhoto(photo)
+                } catch (e: Exception) {
+                    photo.delete()
+                    messageChannel.send(Message(R.string.photo_unreadable))
+                    return@launch
+                }
             if (retakeId == null) {
                 pages += page
                 return@launch
@@ -263,6 +279,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                     } catch (e: Exception) {
                         // A file that is not a picture (or is gone) is left out.
                         imports.removeAll { it.id == item.id }
+                        if (imports.isEmpty() && screen == Screen.Import) back()
                         messageChannel.send(Message(R.string.photo_unreadable))
                         continue
                     }
@@ -326,17 +343,18 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
 
     /** Drops the document being made and its files. */
     fun discard() {
-        clearDocument()
+        clearDocument(pages.toList())
         screens.clear()
         screens += Screen.Home
     }
 
-    private fun clearDocument() {
-        pages.toList().forEach(scanner::delete)
+    /** Drops [done] (the pages saved or discarded); pages added meanwhile stay. */
+    private fun clearDocument(done: List<Page>) {
+        done.forEach(scanner::delete)
         deleted?.second?.let(scanner::delete)
         deleted = null
-        pages.clear()
-        texts.clear()
+        pages.removeAll(done.toSet())
+        done.forEach { texts.remove(it.textKey) }
         saveSheet = false
     }
 
@@ -404,30 +422,37 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
         if (saving || pages.isEmpty() || demo) return
         val name = DocumentName.clean(typedName).ifEmpty { DocumentName.suggest(today, null) }
         saving = true
+        val document = pages.toList()
+        val pdf = File(context.cacheDir, "pdf/${UUID.randomUUID()}.pdf")
         viewModelScope.launch {
             try {
-                val pdf = File(context.cacheDir, "pdf/${UUID.randomUUID()}.pdf")
-                pdf.parentFile!!.mkdirs()
-                pdf.outputStream().use { out ->
-                    scanner.writePdf(
-                        pages.toList(),
-                        documentLook,
-                        texts.toMap(),
-                        PdfInfo(name, BuildConfig.VERSION_NAME, ZonedDateTime.now(clock)),
-                        out,
-                    )
+                // The PDF has the text of every page, so it waits for the text still being read.
+                snapshotFlow { document.all { it.textKey in texts } }.first { it }
+                withContext(Dispatchers.IO) {
+                    pdf.parentFile!!.mkdirs()
+                    pdf.outputStream().use { out ->
+                        scanner.writePdf(
+                            document,
+                            documentLook,
+                            texts.toMap(),
+                            PdfInfo(name, BuildConfig.VERSION_NAME, ZonedDateTime.now(clock)),
+                            out,
+                        )
+                    }
                 }
-                val result = withContext(Dispatchers.IO) { deliver(pdf, name, target) }
+                val result =
+                    withContext(Dispatchers.IO) { deliver(pdf, name, document.size, target) }
                 if (target != Target.Share) {
                     val placeId = (target as? Target.WebDavPlace)?.place?.id ?: Settings.PHONE
                     store.update { it.copy(lastPlace = placeId) }
                 }
-                clearDocument()
+                clearDocument(document)
                 saved = result
                 screens.clear()
                 screens += Screen.Home
                 screens += Screen.Saved
             } catch (e: Exception) {
+                pdf.delete()
                 messageChannel.send(Message(R.string.save_failed))
             } finally {
                 saving = false
@@ -435,7 +460,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
         }
     }
 
-    private suspend fun deliver(pdf: File, name: String, target: Target): SavedResult {
+    private suspend fun deliver(pdf: File, name: String, pages: Int, target: Target): SavedResult {
         val bytes = pdf.length()
         val now = clock.millis()
         val id = UUID.randomUUID().toString()
@@ -449,7 +474,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                     Recent(
                         id,
                         document.name ?: "$name.pdf",
-                        pages.size,
+                        pages,
                         Settings.PHONE,
                         placeName,
                         Recent.State.DONE,
@@ -459,7 +484,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                 )
                 SavedResult(
                     document.name ?: "$name.pdf",
-                    pages.size,
+                    pages,
                     bytes,
                     "$placeName › ${settings.value.phoneFolderName}",
                     waiting = false,
@@ -478,7 +503,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                     Recent(
                         id,
                         "$name.pdf",
-                        pages.size,
+                        pages,
                         target.place.id,
                         target.place.name,
                         Recent.State.WAITING,
@@ -488,7 +513,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                 Uploads.enqueue(context, id)
                 SavedResult(
                     "$name.pdf",
-                    pages.size,
+                    pages,
                     bytes,
                     target.place.where,
                     waiting = true,
@@ -506,7 +531,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                 intentChannel.send(Share.intent(context, listOf(shared)))
                 SavedResult(
                     "$name.pdf",
-                    pages.size,
+                    pages,
                     bytes,
                     null,
                     waiting = false,
@@ -517,8 +542,20 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
         }
     }
 
+    /**
+     * Adds [entry] to "Recently saved": the newest 20, and older scans that still wait, because the
+     * upload queue follows them there.
+     */
     private suspend fun remember(entry: Recent) {
-        store.update { it.copy(recent = (listOf(entry) + it.recent).take(Settings.MAX_RECENT)) }
+        store.update { s ->
+            val recent = listOf(entry) + s.recent
+            s.copy(
+                recent =
+                    recent.filterIndexed { i, it ->
+                        i < Settings.MAX_RECENT || it.state != Recent.State.DONE
+                    }
+            )
+        }
     }
 
     // Home.
@@ -585,7 +622,12 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
             }
         val old = id?.let { settings.value.place(it) }
         val secret =
-            if (password.isEmpty() && old != null) Secrets.decrypt(old.secret) else password
+            if (password.isEmpty() && old != null) {
+                withContext(Dispatchers.IO) { runCatching { Secrets.decrypt(old.secret) } }
+                    .getOrNull() ?: return PlaceCheck.AUTH
+            } else {
+                password
+            }
         val result =
             withContext(Dispatchers.IO) {
                 WebDav()
@@ -598,6 +640,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                 else -> PlaceCheck.FOLDER
             }
         }
+        val sealed = withContext(Dispatchers.IO) { Secrets.encrypt(secret) }
         val place =
             Place(
                 id = id ?: UUID.randomUUID().toString(),
@@ -606,7 +649,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                 address = address.toString().trimEnd('/'),
                 user = user.trim(),
                 folder = WebDavUrls.folderSegments(folder).joinToString("/"),
-                secret = Secrets.encrypt(secret),
+                secret = sealed,
             )
         store.update { s ->
             val places =
@@ -628,14 +671,17 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
         val waiting = waitingFor(placeId)
         viewModelScope.launch {
             if (shareWaiting && waiting.isNotEmpty()) {
-                val folder = Share.folder(context)
-                folder.deleteRecursively()
-                folder.mkdirs()
-                val files = waiting.mapNotNull { entry ->
-                    Uploads.file(context, entry.id)
-                        .takeIf { it.exists() }
-                        ?.let { it.copyTo(File(folder, entry.name), overwrite = true) }
-                }
+                val files =
+                    withContext(Dispatchers.IO) {
+                        val folder = Share.folder(context)
+                        folder.deleteRecursively()
+                        folder.mkdirs()
+                        waiting.mapNotNull { entry ->
+                            Uploads.file(context, entry.id)
+                                .takeIf { it.exists() }
+                                ?.copyTo(File(folder, entry.name), overwrite = true)
+                        }
+                    }
                 if (files.isNotEmpty()) intentChannel.send(Share.intent(context, files))
             }
             Uploads.cancel(context, waiting.map { it.id })

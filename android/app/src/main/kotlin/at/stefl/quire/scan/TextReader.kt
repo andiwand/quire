@@ -43,6 +43,12 @@ class TextReader(private val context: Context) {
         return lines
     }
 
+    /** Frees Tesseract; on the thread of [read]. */
+    fun close() {
+        api?.recycle()
+        api = null
+    }
+
     private fun api(languages: String): TessBaseAPI {
         api?.let { if (this.languages == languages) return it else it.recycle() }
         val dataPath = installModels()

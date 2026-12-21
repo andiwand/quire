@@ -36,7 +36,10 @@ fun PhotoQuad(
     modifier: Modifier = Modifier,
     content: @Composable (image: ImageBitmap, fit: Rect) -> Unit,
 ) {
-    val bitmap by produceState<Bitmap?>(null, page.id) { value = scanner.source(page) }
+    val bitmap by
+        produceState<Bitmap?>(null, page.id) {
+            value = runCatching { scanner.source(page) }.getOrNull()
+        }
     BoxWithConstraints(modifier) {
         val current = bitmap ?: return@BoxWithConstraints
         val image = current.asImageBitmap()
