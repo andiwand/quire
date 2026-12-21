@@ -7,6 +7,7 @@ both apps, in the same pull request where possible. The look (screens, colours, 
 | File | What |
 |---|---|
 | [`flow.md`](flow.md) | The screens, the way between them, and the words. |
+| [`looks.md`](looks.md) | How a page is cleaned up: the light divided out, the paper made white. |
 | [`names.md`](names.md) | The file name of a document. |
 | [`pdf.md`](pdf.md) | The PDF that is written. |
 | [`places.md`](places.md) | The places to save: the phone, the share sheet, WebDAV; the upload queue. |

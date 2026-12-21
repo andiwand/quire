@@ -123,10 +123,9 @@ object PageRenderer {
     }
 
     /**
-     * The looks. Colour: the paper made white (each channel divided by its background, which takes
-     * shadows and the colour of the light away) and the contrast stretched. Grey: the same in grey.
-     * B&W: an adaptive threshold of the grey. Without [cleanUp] (a photo kept as is), Colour is the
-     * photo and Grey its grey.
+     * The looks. Colour: the paper made white and the light evened ([whiten]). Grey: the same in
+     * grey. B&W: an adaptive threshold of the grey. Without [cleanUp] (a photo kept as is), Colour
+     * is the photo and Grey its grey.
      */
     private fun applyLook(rgba: Mat, look: Look, cleanUp: Boolean): Mat {
         val colour = if (cleanUp) whiten(rgba) else rgba
@@ -150,56 +149,53 @@ object PageRenderer {
         return bw
     }
 
+    /**
+     * The paper made the same white everywhere (spec/looks.md): each channel divided by the light
+     * on the paper ([PaperLight]), then the levels: the darkest ink black, the paper white.
+     */
     private fun whiten(rgba: Mat): Mat {
+        val light = light(rgba)
+        val grid = Mat(light.rows, light.columns, CvType.CV_32FC3)
+        grid.put(0, 0, light.paper)
+        val paper = Mat()
+        Imgproc.resize(grid, paper, rgba.size(), 0.0, 0.0, Imgproc.INTER_LINEAR)
+        grid.release()
+        val papers = mutableListOf<Mat>()
+        Core.split(paper, papers)
+        paper.release()
         val channels = mutableListOf<Mat>()
         Core.split(rgba, channels)
-        val small = Size(rgba.cols() / 8.0, rgba.rows() / 8.0)
-        val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(7.0, 7.0))
+        val scale = 1.0 / (PaperLight.WHITE - light.black)
+        val value = Mat()
         for (i in 0 until 3) {
-            val channel = channels[i]
-            // The background: the text dilated away at a small size, smoothed, back to full size.
-            val bg = Mat()
-            Imgproc.resize(channel, bg, small, 0.0, 0.0, Imgproc.INTER_AREA)
-            Imgproc.dilate(bg, bg, kernel)
-            Imgproc.medianBlur(bg, bg, 9)
-            Imgproc.resize(bg, bg, channel.size(), 0.0, 0.0, Imgproc.INTER_LINEAR)
-            Core.divide(channel, bg, channel, 255.0)
-            bg.release()
+            channels[i].convertTo(value, CvType.CV_32F, 1 / 255.0)
+            Core.divide(value, papers[i], value)
+            value.convertTo(channels[i], CvType.CV_8U, 255 * scale, -255 * light.black * scale)
         }
-        stretch(channels.subList(0, 3))
+        value.release()
+        papers.forEach { it.release() }
         val out = Mat()
         Core.merge(channels, out)
         channels.forEach { it.release() }
         return out
     }
 
-    /** Stretches the darkest 1 % of the grey to black, together for all channels. */
-    private fun stretch(channels: List<Mat>) {
-        val grey = Mat()
-        Core.addWeighted(channels[0], 0.3, channels[1], 0.59, 0.0, grey)
-        Core.addWeighted(grey, 1.0, channels[2], 0.11, 0.0, grey)
-        val hist = Mat()
-        Imgproc.calcHist(
-            listOf(grey),
-            MatOfInt(0),
-            Mat(),
-            hist,
-            MatOfInt(256),
-            org.opencv.core.MatOfFloat(0f, 256f),
+    /** The light on the paper, from a small copy of the page. */
+    private fun light(rgba: Mat): PaperLight {
+        val scale = minOf(1.0, PaperLight.SIDE.toDouble() / max(rgba.cols(), rgba.rows()))
+        val small = Mat()
+        Imgproc.resize(
+            rgba,
+            small,
+            Size(rgba.cols() * scale, rgba.rows() * scale),
+            0.0,
+            0.0,
+            Imgproc.INTER_AREA,
         )
-        val limit = grey.total() * 0.01
-        var sum = 0.0
-        var low = 0
-        while (low < 200) {
-            sum += hist.get(low, 0)[0]
-            if (sum >= limit) break
-            low++
-        }
-        hist.release()
-        grey.release()
-        val alpha = 255.0 / (255 - low)
-        for (channel in channels) {
-            channel.convertTo(channel, CvType.CV_8U, alpha, -low * alpha)
-        }
+        Imgproc.cvtColor(small, small, Imgproc.COLOR_RGBA2RGB)
+        small.convertTo(small, CvType.CV_32FC3, 1 / 255.0)
+        val rgb = FloatArray(small.cols() * small.rows() * 3)
+        small.get(0, 0, rgb)
+        return PaperLight.of(rgb, small.cols(), small.rows()).also { small.release() }
     }
 }

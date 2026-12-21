@@ -86,35 +86,72 @@ enum PageImaging {
         }
     }
 
-    /// The looks: Colour evens the light and makes the paper white, Grey does the same without
-    /// colour, B&W divides out the shadows and keeps only the ink.
+    /// The looks (spec/looks.md): Colour makes the paper the same white everywhere and keeps the
+    /// colours, Grey does the same without colour, B&W divides out the shadows and keeps only the ink.
     static func apply(_ look: Look, to image: CIImage, keptWhole: Bool) -> CIImage {
         // A photo without a page is a picture, not paper: Colour leaves it as it is.
-        let enhanced: CIImage
-        if keptWhole {
-            enhanced = image
-        } else {
-            let enhancer = CIFilter.documentEnhancer()
-            enhancer.inputImage = image
-            enhancer.amount = 1
-            enhanced = enhancer.outputImage ?? image
-        }
-        if look == .colour { return enhanced }
+        let evened = keptWhole ? image : even(image)
+        if look == .colour { return evened }
         let controls = CIFilter.colorControls()
-        controls.inputImage = enhanced
+        controls.inputImage = evened
         controls.saturation = 0
-        controls.contrast = 1.05
-        let grey = controls.outputImage ?? enhanced
+        let grey = controls.outputImage ?? evened
         if look == .grey { return grey }
         // The paper around each point is its blurred surroundings; ink is much darker than that.
         let radius = max(grey.extent.width, grey.extent.height) / 60
         let paper = grey.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: grey.extent)
         // The divide blend divides the background by the input: the page by its paper.
-        let evened = paper.applyingFilter("CIDivideBlendMode", parameters: [kCIInputBackgroundImageKey: grey])
+        let divided = paper.applyingFilter("CIDivideBlendMode", parameters: [kCIInputBackgroundImageKey: grey])
         let threshold = CIFilter.colorThreshold()
-        threshold.inputImage = evened
+        threshold.inputImage = divided
         threshold.threshold = 0.8
         return (threshold.outputImage ?? grey).cropped(to: grey.extent)
+    }
+
+    /// The page divided by the light on its paper (PaperLight), then the levels: the darkest ink
+    /// black, the paper white. Pages under any light come out with the same white paper.
+    static func even(_ image: CIImage) -> CIImage {
+        let extent = image.extent
+        guard extent.width >= 8, extent.height >= 8 else { return image }
+        let scale = min(1, CGFloat(PaperLight.side) / max(extent.width, extent.height))
+        let width = max(1, Int(extent.width * scale)), height = max(1, Int(extent.height * scale))
+        let small = image.transformed(by: CGAffineTransform(scaleX: CGFloat(width) / extent.width, y: CGFloat(height) / extent.height))
+        let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        context.render(
+            small, toBitmap: &bytes, rowBytes: width * 4,
+            bounds: CGRect(x: small.extent.minX, y: small.extent.minY, width: CGFloat(width), height: CGFloat(height)),
+            format: .RGBA8, colorSpace: sRGB)
+        var rgb = [Float](repeating: 0, count: width * height * 3)
+        for i in 0..<width * height {
+            for k in 0..<3 { rgb[i * 3 + k] = Float(bytes[i * 4 + k]) / 255 }
+        }
+        let light = PaperLight(rgb: rgb, width: width, height: height)
+        // The paper as an image of one pixel per cell, stretched over the page.
+        var grid = [Float](repeating: 1, count: light.columns * light.rows * 4)
+        for i in 0..<light.columns * light.rows {
+            for k in 0..<3 { grid[i * 4 + k] = light.paper[i * 3 + k] }
+        }
+        let gridImage = CIImage(
+            bitmapData: grid.withUnsafeBytes { Data($0) }, bytesPerRow: light.columns * 16,
+            size: CGSize(width: light.columns, height: light.rows), format: .RGBAf, colorSpace: sRGB)
+        let paper = gridImage.samplingLinear().clampedToExtent()
+            .transformed(by: CGAffineTransform(scaleX: extent.width / CGFloat(light.columns), y: extent.height / CGFloat(light.rows)))
+            .transformed(by: CGAffineTransform(translationX: extent.minX, y: extent.minY))
+            .cropped(to: extent)
+        // The divide blend divides the background by the input: the page by its paper.
+        let divided = paper.applyingFilter("CIDivideBlendMode", parameters: [kCIInputBackgroundImageKey: image])
+        // The levels, in sRGB values as PaperLight counts them.
+        let gain = CGFloat(1 / (PaperLight.white - light.black))
+        let offset = -CGFloat(light.black) * gain
+        let levels = CIFilter.colorMatrix()
+        levels.inputImage = divided.applyingFilter("CILinearToSRGBToneCurve")
+        levels.rVector = CIVector(x: gain, y: 0, z: 0, w: 0)
+        levels.gVector = CIVector(x: 0, y: gain, z: 0, w: 0)
+        levels.bVector = CIVector(x: 0, y: 0, z: gain, w: 0)
+        levels.biasVector = CIVector(x: offset, y: offset, z: offset, w: 0)
+        let clamped = (levels.outputImage ?? divided).applyingFilter("CIColorClamp")
+        return clamped.applyingFilter("CISRGBToneCurveToLinear").cropped(to: extent)
     }
 
     // MARK: - Finding the page

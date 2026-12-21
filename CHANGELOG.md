@@ -5,6 +5,8 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- The paper is the same white on every page, whatever the light: warm lamps, shadows and the colour the camera saw are divided out, the colours on the page are kept (iOS and Android).
+
 ## iOS 0.1.0 (2026-12-21)
 
 - Scan pages with the document camera, or import photos; the page is found, straightened and cleaned up (Colour, Grey, B&W).
