@@ -17,10 +17,32 @@
     "%@ did not accept the password." : {
 
     },
+    "%@ did not accept the password. The scan waits on this phone until you change it." : {
+
+    },
+    "%@ did not take the scan." : {
+
+    },
+    "%@ has no room for the scan." : {
+
+    },
+    "%lld %% from the left, %lld %% from the top" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld %% from the left, %2$lld %% from the top"
+          }
+        }
+      }
+    },
     "%lld pages" : {
 
     },
     "%lld pages found" : {
+
+    },
+    "%lld scans still wait." : {
 
     },
     "%lld scans wait" : {
@@ -55,6 +77,9 @@
     "1 page found" : {
 
     },
+    "1 scan still waits." : {
+
+    },
     "1 scan waits for %@" : {
 
     },
@@ -76,7 +101,10 @@
     "Address" : {
 
     },
-    "Adjust" : {
+    "Adjust corners" : {
+
+    },
+    "Adjusts the corners." : {
 
     },
     "Another app" : {
@@ -103,13 +131,40 @@
     "Cancel" : {
 
     },
+    "Change the password" : {
+
+    },
+    "Change the password or the user" : {
+
+    },
+    "Change the password; the scans that wait go up after the check." : {
+
+    },
     "Check and add" : {
+
+    },
+    "Check and save" : {
+
+    },
+    "Choose a photo" : {
+
+    },
+    "Choose a photo you already took for this page instead." : {
 
     },
     "Choose an app to send the PDF to." : {
 
     },
+    "Close" : {
+
+    },
     "Colour" : {
+
+    },
+    "Connected" : {
+
+    },
+    "Connected. %@" : {
 
     },
     "Corners" : {
@@ -121,6 +176,9 @@
     "Discard" : {
 
     },
+    "Discard these photos?" : {
+
+    },
     "Discard this scan?" : {
 
     },
@@ -130,6 +188,9 @@
     "English" : {
 
     },
+    "Everything is uploaded." : {
+
+    },
     "Files › Open Scanner" : {
 
     },
@@ -137,6 +198,12 @@
 
     },
     "Folder" : {
+
+    },
+    "Folder “%@” found." : {
+
+    },
+    "Folder “%@” made." : {
 
     },
     "From photos" : {
@@ -202,6 +269,27 @@
     "More" : {
 
     },
+    "More photos" : {
+
+    },
+    "Move down" : {
+
+    },
+    "Move earlier" : {
+
+    },
+    "Move later" : {
+
+    },
+    "Move left" : {
+
+    },
+    "Move right" : {
+
+    },
+    "Move up" : {
+
+    },
     "Name" : {
 
     },
@@ -218,6 +306,48 @@
 
     },
     "No server answers at this address." : {
+
+    },
+    "Not uploaded yet" : {
+
+    },
+    "Opens the page. Move it with the actions." : {
+
+    },
+    "Opens the PDF" : {
+
+    },
+    "Page removed. Undo is at the bottom." : {
+
+    },
+    "Photo %lld, kept as is" : {
+
+    },
+    "Photo %lld, page found" : {
+
+    },
+    "Tap a photo to adjust its corners." : {
+
+    },
+    "Tap to change the password." : {
+
+    },
+    "Tap to check the place." : {
+
+    },
+    "Tap to try again." : {
+
+    },
+    "The folder on %@ is gone and could not be made again." : {
+
+    },
+    "The folder was found." : {
+
+    },
+    "The server answered with error %lld. Check the address and the kind." : {
+
+    },
+    "The server has a problem right now (error %lld). Try again later." : {
 
     },
     "The server sends this address elsewhere. Check it; it may need https://." : {
@@ -365,9 +495,6 @@
     "Tap Scan to make your first PDF, or Import photos you already took." : {
 
     },
-    "Tap to look at the place in Settings." : {
-
-    },
     "Text" : {
 
     },
@@ -401,6 +528,12 @@
     "The server did not accept the user or the password." : {
 
     },
+    "The text is read." : {
+
+    },
+    "They are not added to the scan." : {
+
+    },
     "They are not uploaded yet. Removing the place removes them too." : {
 
     },
@@ -414,6 +547,9 @@
 
     },
     "This is not a web address." : {
+
+    },
+    "This is the only page. Without it, nothing is left to save." : {
 
     },
     "This phone" : {
@@ -437,13 +573,25 @@
     "Top right corner" : {
 
     },
+    "Tried again just now. %@" : {
+
+    },
+    "Tried again just now. It uploads by itself when you're online." : {
+
+    },
     "Tries again now" : {
 
     },
     "Try the uploads again" : {
 
     },
+    "Trying again…" : {
+
+    },
     "Undo" : {
+
+    },
+    "Uploading" : {
 
     },
     "Uploads by itself when you're online." : {

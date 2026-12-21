@@ -61,6 +61,14 @@ auto-capture on an Android phone, self-signed certificates for a NAS.
 
 ## Later
 
+Next, one after the other (from the audit of December 2026): small files (B&W as 1-bit CCITT G4,
+a quality setting, the size in the save sheet); a blur check (and the sharpest frame on Android);
+an automatic look per page; ID cards (both sides on one page); books (a spread split at the
+spine); PDFs already on the phone; a "Scanned" look (the page made to look as if it came out of a
+scanner: a slight tilt, paper grain and toner, also for imported PDFs); a fast path (save to the
+last place without asking, a widget, Shortcuts, a Quick Settings tile); PDF/A and a password;
+more languages for the text.
+
 - PDFs already on the phone, cleaned up and read the same way.
 - Receipts, ID cards (both sides on one page), books (two pages at once).
 - A PDF/A option for archives.

@@ -38,9 +38,9 @@ struct WebDAVClient: Sendable {
 
     private static let noRedirects = NoRedirects()
 
-    init(place: Place, password: String) throws(Failure) {
+    init(place: Place, password: String, session: URLSession = Self.session) throws(Failure) {
         guard let root = place.root else { throw .noAnswer }
-        self.init(root: root, user: place.user, password: password)
+        self.init(root: root, user: place.user, password: password, session: session)
     }
 
     init(root: URL, user: String, password: String, session: URLSession = Self.session) {
@@ -52,16 +52,19 @@ struct WebDAVClient: Sendable {
 
     // MARK: - Check and add
 
-    /// Looks at the folder, and makes each missing part of it from the root.
-    func prepare(folder: [String]) async throws(Failure) {
+    /// Looks at the folder, and makes each missing part of it from the root. Returns whether it
+    /// made the folder.
+    @discardableResult
+    func prepare(folder: [String]) async throws(Failure) -> Bool {
         switch try await propfind(WebDAVAddress.url(root: root, folder: folder)) {
-        case 200, 207: return
+        case 200, 207: return false
         case 401, 403: throw .auth
         case 404, 409: break
-        default: throw .folder
+        // Another answer, such as 405 (no WebDAV here) or 500: the server says what is wrong.
+        case let status: throw .status(status)
         }
-        // The root itself is missing: nothing to make.
-        guard !folder.isEmpty else { throw .noAnswer }
+        // The root itself is missing: there is no WebDAV folder at this address.
+        guard !folder.isEmpty else { throw .status(404) }
         for depth in 1...folder.count {
             let url = WebDAVAddress.url(root: root, folder: Array(folder.prefix(depth)))
             let found = try await propfind(url)
@@ -71,6 +74,7 @@ struct WebDAVClient: Sendable {
             // 405: it exists after all.
             guard made == 201 || made == 405 else { throw made == 401 || made == 403 ? .auth : .folder }
         }
+        return true
     }
 
     // MARK: - Upload

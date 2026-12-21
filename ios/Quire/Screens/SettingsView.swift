@@ -13,9 +13,7 @@ struct SettingsView: View {
         List {
             Section("Places to save") {
                 ForEach(model.places.places) { place in
-                    NavigationLink {
-                        PlaceView(place: place)
-                    } label: {
+                    NavigationLink(value: HomeRoute.place(place.id)) {
                         HStack(spacing: 14) {
                             IconWell(symbol: place.kind == .webdav ? "externaldrive" : "cloud")
                             VStack(alignment: .leading, spacing: 2) {
@@ -107,30 +105,70 @@ struct SettingsView: View {
     }
 }
 
-/// A place: what it is, and Remove. Removing a place with waiting scans asks first and offers to
-/// share them instead (spec/places.md).
+/// A place: what it is, changing its password, and Remove. Removing a place with waiting scans
+/// asks first and offers to share them instead (spec/places.md).
 struct PlaceView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    var place: Place
+    var id: UUID
     @State private var asking = false
+    @State private var editing = false
     @State private var sharing: [URL]?
+    /// The user asked to try the uploads again, so the screen says how it went.
+    @State private var tried = false
 
     var body: some View {
+        if let place = model.places.place(id) {
+            content(place)
+        } else {
+            // Removed: nothing to show while the screen goes away.
+            Color.ground.ignoresSafeArea()
+        }
+    }
+
+    private func content(_ place: Place) -> some View {
         let waiting = model.queue.waiting(for: place.id)
-        List {
+        let refused = waiting.contains(where: \.authFailed)
+        return List {
+            if refused {
+                Section {
+                    AmberBanner(
+                        title: String(localized: "\(place.name) did not accept the password."),
+                        detail: String(localized: "Change the password; the scans that wait go up after the check."),
+                        symbol: "key")
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 LabeledContent("Kind", value: place.kind.title)
                 LabeledContent("Address", value: place.address)
                 LabeledContent("User", value: place.user)
                 LabeledContent("Folder", value: place.folder.isEmpty ? "/" : place.folder)
+                Button("Change the password or the user") { editing = true }
+                    .accessibilityIdentifier("edit-place")
             }
             .listRowBackground(Color.card)
             if !waiting.isEmpty {
                 Section {
-                    Button("Try the uploads again") { Task { await model.queue.retryNow() } }
+                    Button {
+                        retry()
+                    } label: {
+                        HStack {
+                            Text("Try the uploads again")
+                            Spacer()
+                            if model.queue.trying { ProgressView() }
+                        }
+                    }
+                    .disabled(model.queue.trying)
                 } footer: {
-                    Text(waiting.count == 1 ? "1 scan waits for this place." : "\(waiting.count) scans wait for this place.")
+                    Text(waitingText(waiting.count))
+                }
+                .listRowBackground(Color.card)
+            } else if tried {
+                Section {
+                    Label("Everything is uploaded.", systemImage: "checkmark")
+                        .foregroundStyle(Color.teal)
                 }
                 .listRowBackground(Color.card)
             }
@@ -158,11 +196,30 @@ struct PlaceView: View {
                 if done { remove() }
             }
         }
+        .sheet(isPresented: $editing) { AddPlaceView(editing: place) }
+    }
+
+    /// "2 scans wait for this place.", and after a try that it was tried.
+    private func waitingText(_ count: Int) -> String {
+        let waits = count == 1
+            ? String(localized: "1 scan waits for this place.") : String(localized: "\(count) scans wait for this place.")
+        return tried ? String(localized: "Tried again just now. \(waits)") : waits
+    }
+
+    private func retry() {
+        Task {
+            await model.queue.retryNow(placeID: id)
+            tried = true
+            let left = model.queue.waiting(for: id).count
+            AccessibilityNotification.Announcement(
+                left == 0 ? String(localized: "Everything is uploaded.") : waitingText(left)
+            ).post()
+        }
     }
 
     private func remove() {
-        model.queue.remove(placeID: place.id)
-        model.places.remove(place.id)
+        model.queue.remove(placeID: id)
+        model.places.remove(id)
         dismiss()
     }
 }

@@ -39,6 +39,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Told by the share sheet when an app was picked for a PDF. -->
+        <receiver
+            android:name=".places.ShareReceiver"
+            android:exported="false" />
+
         <!-- The PDFs given to the share sheet. -->
         <provider
             android:name="androidx.core.content.FileProvider"

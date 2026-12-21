@@ -48,10 +48,16 @@
     </plurals>
     <string name="uploads_by_itself">Uploads by itself when you\'re online. Tap to try now.</string>
     <string name="place_refused">%s did not accept the password.</string>
-    <string name="place_refused_fix">Tap to change it in Settings.</string>
+    <string name="place_refused_fix">Tap to change it.</string>
     <string name="state_done">Saved</string>
     <string name="state_waiting">Waiting</string>
     <string name="state_failed">Not uploaded</string>
+    <string name="continue_scan">Continue scan</string>
+    <string name="place_no_folder">The folder on %s is gone and could not be made again.</string>
+    <string name="place_folder_fix">Tap to check the place.</string>
+    <string name="place_full">%s has no room for the scan.</string>
+    <string name="place_refused_scan">%s did not take the scan.</string>
+    <string name="tap_to_try_again">Tap to try again.</string>
 
     <!-- Camera -->
     <string name="photos">Photos</string>
@@ -59,8 +65,16 @@
     <string name="shutter">Take the photo</string>
     <string name="hold_still">Hold still…</string>
     <string name="looking_for_page">Looking for a page…</string>
+    <string name="tap_shutter">Page found. Tap the shutter.</string>
+    <string name="taken">Taken.</string>
+    <plurals name="pages_taken">
+        <item quantity="one">%d page taken. Done</item>
+        <item quantity="other">%d pages taken. Done</item>
+    </plurals>
     <string name="camera_needed">The camera is needed to scan. Photos already on the phone can be imported instead.</string>
+    <string name="camera_unavailable">The camera is not available here.</string>
     <string name="allow_camera">Allow the camera</string>
+    <string name="import_photos_button">Import photos</string>
 
     <!-- Import -->
     <plurals name="pages_found">
@@ -85,6 +99,7 @@
     <string name="whole_photo">Whole photo</string>
     <string name="detect_again">Detect again</string>
     <string name="no_page_found">No page was found. Move the corners by hand.</string>
+    <string name="corners_description">The photo with the corners of the page. Drag a round handle to move a corner, or use Whole photo or Detect again.</string>
 
     <!-- Pages -->
     <string name="text_read">Text read</string>
@@ -96,6 +111,10 @@
     <string name="discard_text">The pages are not saved anywhere.</string>
     <string name="discard">Discard</string>
     <string name="keep">Keep</string>
+    <string name="page_number">Page %d</string>
+    <string name="move_earlier">Move earlier</string>
+    <string name="move_later">Move later</string>
+    <string name="open">Open</string>
 
     <!-- One page -->
     <string name="page_of">Page %1$d of %2$d</string>
@@ -106,6 +125,7 @@
     <string name="delete">Delete</string>
     <string name="page_deleted">Page deleted</string>
     <string name="look_of_document">As the document</string>
+    <string name="discard_last_text">This is the only page. Deleting it discards the scan.</string>
 
     <!-- Name & save -->
     <string name="name">Name</string>
@@ -114,6 +134,10 @@
     <string name="share">Share…</string>
     <string name="share_more">Send it to another app.</string>
     <string name="pick_folder">A folder is picked when you first save.</string>
+    <string name="pick_folder_title">Choose a folder</string>
+    <string name="pick_folder_text">Choose where on this phone the scans go, for example Documents › Open Scanner. The app asks only once; Settings can change it.</string>
+    <string name="pick_folder_go">Choose</string>
+    <string name="no_folder_picked">No folder was chosen. The scan is not saved yet.</string>
     <plurals name="save_pages">
         <item quantity="one">Save · %d page</item>
         <item quantity="other">Save · %d pages</item>
@@ -125,7 +149,7 @@
     <string name="saved_to">to %s</string>
     <string name="waiting_for">Waiting for %s</string>
     <string name="waiting_more">It uploads by itself when you\'re online.</string>
-    <string name="shared_more">Sent to the share sheet. It is not kept here.</string>
+    <string name="shared_more">Sent to the app you picked. It is not kept here.</string>
     <string name="searchable">searchable</string>
     <string name="scan_another">Scan another</string>
 
@@ -134,6 +158,7 @@
     <string name="add_place">Add a place</string>
     <string name="last_used">%s · last used</string>
     <string name="phone_folder_none">No folder picked yet</string>
+    <string name="one_language">The text is read in at least one language.</string>
     <string name="scanning">Scanning</string>
     <string name="look_new_scans">Look for new scans</string>
     <string name="auto_shot">Take the photo by itself</string>
@@ -186,11 +211,18 @@
     <string name="delete_place_text">Its scans that were uploaded stay on the server.</string>
     <string name="share_and_delete">Share, then delete</string>
     <string name="delete_anyway">Delete</string>
+    <string name="name_from_host">The name of the server</string>
+    <string name="checking_cancel">Checking… Cancel stops it.</string>
+    <string name="discard_place_title">Discard this place?</string>
+    <string name="discard_changes_title">Discard the changes?</string>
+    <string name="discard_place_text">What you typed is not kept.</string>
+    <string name="keep_editing">Keep editing</string>
 
     <!-- Messages -->
     <string name="no_app">No app on this phone can open this.</string>
     <string name="photo_unreadable">A photo could not be read.</string>
     <string name="save_failed">The PDF could not be saved. The pages are still here.</string>
     <string name="saved_to_place">Saved to %s.</string>
-    <string name="waiting_for_place">Waiting for %s. It uploads by itself.</string>
+    <string name="trying_now">Trying to upload to %s now.</string>
+    <string name="place_connected">Connected · %s</string>
 </resources>

@@ -35,7 +35,13 @@ sealed interface UploadResult {
     /** 401 or 403: not retried by itself. */
     data object Auth : UploadResult
 
-    /** No network, a timeout, a 5xx or another answer: retried later. */
+    /**
+     * The server answered but did not take the file: the folder is gone and could not be made again
+     * ([folder]), it is full (507), or another answer. Tried again a few times, then given up.
+     */
+    data class Refused(val folder: Boolean = false, val full: Boolean = false) : UploadResult
+
+    /** No network, a timeout or a 5xx: retried later. */
     data object Retry : UploadResult
 }
 
@@ -89,29 +95,54 @@ class WebDav(private val client: OkHttpClient = DEFAULT_CLIENT) {
                     403 -> return UploadResult.Auth
                     207,
                     200 -> continue
-                    else -> return UploadResult.Retry
+                    in 500..599 -> return UploadResult.Retry
+                    else -> return UploadResult.Refused()
                 }
             }
-            val target = free ?: return UploadResult.Retry
-            val request =
-                Request.Builder()
-                    .url(WebDavUrls.file(folderUrl, target))
-                    .header("Authorization", auth)
-                    .put(file.asRequestBody(PDF))
-                    .build()
-            client.newCall(request).execute().use { response ->
-                when (response.code) {
-                    200,
-                    201,
-                    204 -> UploadResult.Done(target)
-                    401,
-                    403 -> UploadResult.Auth
-                    else -> UploadResult.Retry
-                }
+            val target = free ?: return UploadResult.Refused()
+            val url = WebDavUrls.file(folderUrl, target)
+            when (val status = put(url, auth, file)) {
+                // The folder is gone (deleted or renamed on the server): it is made again, as the
+                // check of the place does, and the file sent once more.
+                404,
+                409 ->
+                    when (makeFolder(root, folder, auth)) {
+                        CheckResult.OK -> uploadResult(put(url, auth, file), target)
+                        // The network went while the folder was made: tried again, not refused.
+                        CheckResult.NO_ANSWER -> UploadResult.Retry
+                        CheckResult.AUTH -> UploadResult.Auth
+                        else -> UploadResult.Refused(folder = true)
+                    }
+                else -> uploadResult(status, target)
             }
         } catch (_: IOException) {
             UploadResult.Retry
         }
+    }
+
+    private fun uploadResult(status: Int, target: String): UploadResult =
+        when (status) {
+            200,
+            201,
+            204 -> UploadResult.Done(target)
+            401,
+            403 -> UploadResult.Auth
+            404,
+            409 -> UploadResult.Refused(folder = true)
+            507 -> UploadResult.Refused(full = true)
+            in 500..599 -> UploadResult.Retry
+            else -> UploadResult.Refused()
+        }
+
+    /** The status of a PUT of [file] to [url]. */
+    private fun put(url: HttpUrl, auth: String, file: File): Int {
+        val request =
+            Request.Builder()
+                .url(url)
+                .header("Authorization", auth)
+                .put(file.asRequestBody(PDF))
+                .build()
+        return client.newCall(request).execute().use { it.code }
     }
 
     /** Makes each missing level of [folder] below [root], from the top. */
@@ -132,7 +163,7 @@ class WebDav(private val client: OkHttpClient = DEFAULT_CLIENT) {
                 val made = client.newCall(request).execute().use { it.code }
                 if (made != 201) return CheckResult.FOLDER
             } catch (_: IOException) {
-                return CheckResult.FOLDER
+                return CheckResult.NO_ANSWER
             }
         }
         return CheckResult.OK

@@ -5,16 +5,19 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CropFree
@@ -27,12 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import at.stefl.quire.R
 import at.stefl.quire.SavedResult
@@ -49,11 +52,44 @@ fun SavedScreen(
     onScanAnother: () -> Unit,
     onDone: () -> Unit,
 ) {
-    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    LaunchedEffect(Unit) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    val waiting = result.waiting && !uploaded
+    Ground {
+        // It scrolls when the screen is low (landscape, a large font); else the check sits in the
+        // middle and the buttons at the bottom.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .padding(horizontal = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Spacer(Modifier.height(12.dp))
+                SavedContent(result, waiting, onOpen)
+                Column {
+                    Spacer(Modifier.height(28.dp))
+                    PrimaryButton(
+                        stringResource(R.string.scan_another),
+                        onScanAnother,
+                        icon = Icons.Rounded.CropFree,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(stringResource(R.string.done), onDone)
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The check, where the file went, and the file. */
+@Composable
+private fun SavedContent(result: SavedResult, waiting: Boolean, onOpen: () -> Unit) {
+    val context = LocalContext.current
     val pop = remember { Animatable(0.4f) }
     LaunchedEffect(Unit) {
-        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         pop.animateTo(
             1f,
             spring(
@@ -62,16 +98,7 @@ fun SavedScreen(
             ),
         )
     }
-    val waiting = result.waiting && !uploaded
-    Column(
-        Modifier.fillMaxSize()
-            .background(colors.ground)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.weight(1f))
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.scale(pop.value)
                 .size(104.dp)
@@ -82,7 +109,7 @@ fun SavedScreen(
             Icon(
                 Icons.Rounded.Check,
                 null,
-                tint = if (waiting) colors.onAmber else Color.White,
+                tint = if (waiting) colors.onAmber else colors.onTeal,
                 modifier = Modifier.size(56.dp),
             )
         }
@@ -102,6 +129,7 @@ fun SavedScreen(
             line,
             style = Type.body,
             color = if (waiting) colors.onAmber else colors.secondary,
+            textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp),
         )
         if (waiting)
@@ -109,30 +137,23 @@ fun SavedScreen(
                 stringResource(R.string.waiting_more),
                 style = Type.caption,
                 color = colors.secondary,
+                textAlign = TextAlign.Center,
             )
         Spacer(Modifier.height(28.dp))
         QuireCard {
             CardRow(
                 title = result.name,
                 subtitle =
-                    listOf(
+                    listOfNotNull(
                             pluralStringResource(R.plurals.pages, result.pages, result.pages),
                             Formatter.formatShortFileSize(context, result.bytes),
-                            stringResource(R.string.searchable),
+                            // Only when some text was read.
+                            if (result.searchable) stringResource(R.string.searchable) else null,
                         )
                         .joinToString(" · "),
                 icon = { PaperIcon() },
                 onClick = if (result.uri != null) onOpen else null,
             )
         }
-        Spacer(Modifier.weight(1.2f))
-        PrimaryButton(
-            stringResource(R.string.scan_another),
-            onScanAnother,
-            icon = Icons.Rounded.CropFree,
-        )
-        Spacer(Modifier.height(10.dp))
-        SecondaryButton(stringResource(R.string.done), onDone)
-        Spacer(Modifier.height(12.dp))
     }
 }

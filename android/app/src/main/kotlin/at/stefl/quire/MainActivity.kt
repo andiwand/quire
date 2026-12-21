@@ -22,14 +22,22 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,16 +45,20 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import at.stefl.quire.store.Recent
@@ -55,20 +67,25 @@ import at.stefl.quire.ui.CornersScreen
 import at.stefl.quire.ui.EditPlaceScreen
 import at.stefl.quire.ui.HomeScreen
 import at.stefl.quire.ui.ImportScreen
+import at.stefl.quire.ui.MAX_WIDTH
 import at.stefl.quire.ui.OnePageScreen
 import at.stefl.quire.ui.PagesScreen
 import at.stefl.quire.ui.QuireTheme
 import at.stefl.quire.ui.SaveSheet
 import at.stefl.quire.ui.SavedScreen
 import at.stefl.quire.ui.SettingsScreen
+import at.stefl.quire.ui.TEAL_DARK
 import at.stefl.quire.ui.WelcomeScreen
+import at.stefl.quire.ui.colors
 import java.time.LocalTime
 
 class MainActivity : ComponentActivity() {
     private val scene: ScreenshotScene? by lazy { ScreenshotMode.scene(intent) }
 
     private val model: QuireModel by viewModels {
-        viewModelFactory { initializer { QuireModel(application, scene) } }
+        viewModelFactory {
+            initializer { QuireModel(application, scene, createSavedStateHandle()) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,9 +136,13 @@ private fun QuireRoot(model: QuireModel) {
     val resources = LocalResources.current
     val settings by model.settings.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var askDiscard by remember { mutableStateOf(false) }
-    // A save to the phone waits for the folder to be picked.
-    var pendingSave by remember { mutableStateOf<Pair<String, Target>?>(null) }
+    var askDiscard by rememberSaveable { mutableStateOf(false) }
+    // A save to the phone waits for the folder to be picked: first a word on what comes, then the
+    // picker. The name to save is kept until then.
+    var askFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSave by rememberSaveable { mutableStateOf<String?>(null) }
+    // The page that a photo picked in the camera replaces.
+    var retakeFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     val pickPhotos =
         rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris
@@ -130,10 +151,19 @@ private fun QuireRoot(model: QuireModel) {
         }
     fun pickPhotos() =
         pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    val pickOne =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            val id = retakeFor
+            if (uri != null && id != null) model.retakeFromPhoto(uri, id)
+            retakeFor = null
+        }
     val pickFolder =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
             if (tree != null) model.setPhoneFolder(tree)
-            pendingSave?.let { (name, target) -> if (tree != null) model.save(name, target) }
+            pendingSave?.let { name ->
+                if (tree != null) model.save(name, Target.Phone)
+                else model.say(R.string.no_folder_picked)
+            }
             pendingSave = null
         }
 
@@ -155,7 +185,8 @@ private fun QuireRoot(model: QuireModel) {
                 snackbar.showSnackbar(
                     text,
                     actionLabel = if (message.undo) resources.getString(R.string.undo) else null,
-                    duration = SnackbarDuration.Short,
+                    // Long enough to find Undo.
+                    duration = if (message.undo) SnackbarDuration.Long else SnackbarDuration.Short,
                 )
             if (result == SnackbarResult.ActionPerformed) model.undoDelete()
         }
@@ -181,6 +212,8 @@ private fun QuireRoot(model: QuireModel) {
             when (screen) {
                 Screen.Pages -> askDiscard = true
                 Screen.Import -> model.cancelImport()
+                // As the X of the camera: the pages taken are not left behind.
+                is Screen.Camera -> model.closeCamera(screen.retakeId)
                 else -> model.back()
             }
         }
@@ -189,6 +222,8 @@ private fun QuireRoot(model: QuireModel) {
                 screen,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "screen",
+                // A swipe to another page of One page is the same screen, not a fade to a new one.
+                contentKey = { if (it is Screen.OnePage) Screen.OnePage::class else it },
             ) { shown ->
                 Screen(
                     model,
@@ -197,6 +232,14 @@ private fun QuireRoot(model: QuireModel) {
                     askDiscard,
                     { askDiscard = it },
                     ::pickPhotos,
+                    { id ->
+                        retakeFor = id
+                        pickOne.launch(
+                            PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
+                    },
                     { pickFolder.launch(DOCUMENTS) },
                     ::start,
                 )
@@ -204,9 +247,19 @@ private fun QuireRoot(model: QuireModel) {
             SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 96.dp),
-            )
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(bottom = 96.dp)
+                    .widthIn(max = MAX_WIDTH),
+            ) { data ->
+                // The design's snackbar: dark, white text, a teal Undo.
+                Snackbar(
+                    data,
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = colors.snackbar,
+                    contentColor = Color.White,
+                    actionColor = TEAL_DARK,
+                )
+            }
         }
         if (model.saveSheet && screen == Screen.Pages) {
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -214,6 +267,8 @@ private fun QuireRoot(model: QuireModel) {
                 sheetState = sheetState,
                 settings = settings,
                 suggestedName = model.suggestedName,
+                typedName = model.typedName,
+                onName = { model.typedName = it },
                 dateOnlyName = at.stefl.quire.DocumentName.suggest(model.today, null),
                 targets = model.targets(settings),
                 initialTarget = model.lastTarget(settings),
@@ -222,12 +277,35 @@ private fun QuireRoot(model: QuireModel) {
                 onDismiss = { model.saveSheet = false },
                 onSave = { name, target ->
                     if (target == Target.Phone && model.needsPhoneFolder()) {
-                        pendingSave = name to target
-                        pickFolder.launch(DOCUMENTS)
+                        askFolder = name
                     } else {
                         model.save(name, target)
                     }
                 },
+            )
+        }
+        askFolder?.let { name ->
+            AlertDialog(
+                onDismissRequest = { askFolder = null },
+                title = { Text(stringResource(R.string.pick_folder_title)) },
+                text = { Text(stringResource(R.string.pick_folder_text)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            askFolder = null
+                            pendingSave = name
+                            pickFolder.launch(DOCUMENTS)
+                        }
+                    ) {
+                        Text(stringResource(R.string.pick_folder_go), color = colors.tealText)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { askFolder = null }) {
+                        Text(stringResource(R.string.cancel), color = colors.tealText)
+                    }
+                },
+                containerColor = colors.card,
             )
         }
     }
@@ -241,6 +319,7 @@ private fun Screen(
     askDiscard: Boolean,
     onAskDiscard: (Boolean) -> Unit,
     pickPhotos: () -> Unit,
+    pickPhotoFor: (String) -> Unit,
     pickFolder: () -> Unit,
     start: (Intent) -> Unit,
 ) {
@@ -251,10 +330,14 @@ private fun Screen(
             HomeScreen(
                 settings = settings,
                 time = LocalTime.now(model.clock),
+                now = model.clock.millis(),
+                draftPages = model.pages.size,
+                onContinue = model::continueScan,
                 onScan = model::scan,
                 onImport = pickPhotos,
                 onSettings = { model.push(Screen.Settings) },
-                onRetry = model::retryUploads,
+                onRetry = { model.retryUploads() },
+                onFix = model::fixUpload,
                 onOpen = model::openRecent,
             )
         is Screen.Camera ->
@@ -266,11 +349,9 @@ private fun Screen(
                 retake = screen.retakeId != null,
                 onPhoto = { model.captured(it, screen.retakeId) },
                 onDone = { if (screen.retakeId != null) model.back() else model.cameraDone() },
-                onClose = {
-                    if (screen.retakeId != null || model.pages.isEmpty()) model.back()
-                    else model.cameraDone()
-                },
-                onPhotos = pickPhotos,
+                onClose = { model.closeCamera(screen.retakeId) },
+                // A photo picked while retaking replaces the page, as a shot would.
+                onPhotos = { screen.retakeId?.let(pickPhotoFor) ?: pickPhotos() },
             )
         Screen.Import ->
             ImportScreen(
@@ -332,6 +413,7 @@ private fun Screen(
                 onLook = { page, look -> model.updatePage(page.id) { it.copy(look = look) } },
                 onRetake = { model.push(Screen.Camera(retakeId = it.id)) },
                 onDelete = { model.deletePage(it.id) },
+                onDiscard = model::discard,
             )
         Screen.Saved -> {
             val result = model.saved
@@ -362,6 +444,7 @@ private fun Screen(
                 onPhoneFolder = pickFolder,
                 onPlace = { model.push(Screen.EditPlace(it)) },
                 onChange = model::updateSettings,
+                onMessage = { model.say(it) },
                 onLink = { start(Intent(Intent.ACTION_VIEW, resources.getString(it).toUri())) },
             )
         is Screen.EditPlace -> {

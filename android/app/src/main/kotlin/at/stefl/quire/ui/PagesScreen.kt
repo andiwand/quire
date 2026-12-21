@@ -13,16 +13,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -53,7 +51,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import at.stefl.quire.R
@@ -62,8 +67,8 @@ import at.stefl.quire.scan.Page
 import at.stefl.quire.scan.Scanner
 
 /**
- * Pages (spec/flow.md, 6): the document being made. A grid of pages in 2 columns (a long press
- * drags one to a new place), the look for all, Scan more, From photos, Save.
+ * Pages (spec/flow.md, 6): the document being made. A grid of pages in 2 columns, 3 on a tablet (a
+ * long press drags one to a new place), the look for all, Scan more, From photos, Save.
  */
 @Composable
 fun PagesScreen(
@@ -86,9 +91,7 @@ fun PagesScreen(
     var offset by remember { mutableStateOf(Offset.Zero) }
     val currentPages by rememberUpdatedState(pages)
 
-    Column(
-        Modifier.fillMaxSize().background(colors.ground).statusBarsPadding().navigationBarsPadding()
-    ) {
+    Ground(maxWidth = GRID_WIDTH) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -106,17 +109,9 @@ fun PagesScreen(
             Spacer(Modifier.weight(1f))
             TextChip(textRead)
         }
-        Column(Modifier.padding(horizontal = 18.dp)) {
-            Text(
-                pluralStringResource(R.plurals.pages, pages.size, pages.size),
-                style = Type.largeTitle.copy(fontSize = Type.title.fontSize * 1.25f),
-                color = colors.ink,
-                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-            )
-            Segmented(Look.entries, look, { lookName(it) }, onLook)
-        }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            // 2 columns on a phone, 3 on a tablet or in landscape (spec/flow.md).
+            columns = GridCells.Adaptive(minSize = 150.dp),
             state = grid,
             modifier =
                 Modifier.weight(1f).pointerInput(Unit) {
@@ -130,7 +125,8 @@ fun PagesScreen(
                                             start.y.toInt() in
                                                 item.offset.y..(item.offset.y + item.size.height)
                                     }
-                                    ?.key as? String
+                                    ?.key
+                                    ?.takeIf { key -> currentPages.any { it.id == key } } as? String
                             offset = Offset.Zero
                         },
                         onDragEnd = { dragged = null },
@@ -139,6 +135,7 @@ fun PagesScreen(
                         val id = dragged ?: return@detectDragGesturesAfterLongPress
                         change.consume()
                         offset += amount
+                        val ids = currentPages.map { it.id }
                         val items = grid.layoutInfo.visibleItemsInfo
                         val current =
                             items.firstOrNull { it.key == id }
@@ -151,7 +148,7 @@ fun PagesScreen(
                         val target =
                             items.firstOrNull { item ->
                                 item.key != id &&
-                                    item.key is String &&
+                                    item.key in ids &&
                                     center.x.toInt() in
                                         item.offset.x..(item.offset.x + item.size.width) &&
                                     center.y.toInt() in
@@ -170,12 +167,29 @@ fun PagesScreen(
                         }
                     }
                 },
-            contentPadding = PaddingValues(18.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // The title and the looks scroll with the pages: a low screen shows more of them.
+            item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.padding(bottom = 4.dp)) {
+                    Text(
+                        pluralStringResource(R.plurals.pages, pages.size, pages.size),
+                        style = Type.largeTitle.copy(fontSize = Type.title.fontSize * 1.25f),
+                        color = colors.ink,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    )
+                    Segmented(Look.entries, look, { lookName(it) }, onLook)
+                }
+            }
             itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
                 val isDragged = dragged == page.id
+                val description = stringResource(R.string.page_number, index + 1)
+                val keptAsIs = stringResource(R.string.kept_as_is)
+                val earlier = stringResource(R.string.move_earlier)
+                val later = stringResource(R.string.move_later)
+                val open = stringResource(R.string.open)
                 Box(
                     Modifier.then(if (isDragged) Modifier.zIndex(1f) else Modifier.animateItem())
                         .graphicsLayer {
@@ -188,6 +202,29 @@ fun PagesScreen(
                         }
                         .aspectRatio(0.72f)
                 ) {
+                    val semantics = Modifier.semantics {
+                        contentDescription =
+                            if (page.found) description else "$description, $keptAsIs"
+                        // Moving without dragging, for TalkBack and switches.
+                        customActions = buildList {
+                            if (index > 0) {
+                                add(
+                                    CustomAccessibilityAction(earlier) {
+                                        onMove(index, index - 1)
+                                        true
+                                    }
+                                )
+                            }
+                            if (index < pages.lastIndex) {
+                                add(
+                                    CustomAccessibilityAction(later) {
+                                        onMove(index, index + 1)
+                                        true
+                                    }
+                                )
+                            }
+                        }
+                    }
                     PagePicture(
                         scanner,
                         page,
@@ -198,17 +235,29 @@ fun PagesScreen(
                                 .shadow(if (isDragged) 10.dp else 1.dp, RoundedCornerShape(8.dp))
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color.White)
-                                .clickable { onOpen(page) },
+                                .clickable(onClickLabel = open) { onOpen(page) }
+                                .then(semantics),
                     )
-                    Box(
-                        Modifier.align(Alignment.BottomStart)
-                            .padding(8.dp)
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xCC3A3A3C)),
-                        contentAlignment = Alignment.Center,
+                    Row(
+                        Modifier.align(Alignment.BottomStart).padding(8.dp).clearAndSetSemantics {},
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("${index + 1}", style = Type.label, color = Color.White)
+                        NumberBadge("${index + 1}", Color(0xCC3A3A3C), Color.White)
+                        // A photo with no page found is kept whole, as on Import.
+                        if (!page.found) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                keptAsIs,
+                                style = Type.label.copy(fontSize = Type.label.fontSize * 0.92f),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier =
+                                    Modifier.clip(RoundedCornerShape(50))
+                                        .background(Color(0xCC3A3A3C))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -283,6 +332,9 @@ private fun TextChip(read: Boolean) {
     }
 }
 
+/** How wide Pages and Import get: 3 columns on a tablet. */
+val GRID_WIDTH = 640.dp
+
 @Composable
 private fun AddTile(icon: ImageVector, text: String, onClick: () -> Unit) {
     Column(
@@ -299,7 +351,8 @@ private fun AddTile(icon: ImageVector, text: String, onClick: () -> Unit) {
             text,
             style = Type.label.copy(fontSize = Type.caption.fontSize),
             color = colors.tealText,
-            modifier = Modifier.padding(top = 8.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp, start = 6.dp, end = 6.dp),
         )
     }
 }

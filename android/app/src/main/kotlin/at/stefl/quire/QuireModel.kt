@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import at.stefl.quire.pdf.PdfInfo
 import at.stefl.quire.places.Address
@@ -20,6 +21,7 @@ import at.stefl.quire.places.PhoneFolder
 import at.stefl.quire.places.Place
 import at.stefl.quire.places.PlaceKind
 import at.stefl.quire.places.Share
+import at.stefl.quire.places.ShareReceiver
 import at.stefl.quire.places.WebDav
 import at.stefl.quire.places.WebDavUrls
 import at.stefl.quire.scan.Page
@@ -63,6 +65,8 @@ data class SavedResult(
     val uri: String?,
     /** The entry in "Recently saved" (null after sharing), to follow its upload. */
     val entryId: String? = null,
+    /** True if some page has text: the PDF can be searched. */
+    val searchable: Boolean = true,
 )
 
 /** A photo of an import: [page] is null while its page is being found. */
@@ -88,8 +92,12 @@ enum class PlaceCheck {
  * The state of the app and what the screens do: the stack of screens, the document being made (its
  * pages, their look and text), importing, saving, the places and the settings.
  */
-class QuireModel(application: Application, private val scene: ScreenshotScene?) :
-    AndroidViewModel(application) {
+class QuireModel(
+    application: Application,
+    private val scene: ScreenshotScene?,
+    /** What outlives the end of the app in the background: the screens, the sheet, the name. */
+    private val state: SavedStateHandle,
+) : AndroidViewModel(application) {
     private val context
         get() = getApplication<Application>()
 
@@ -124,9 +132,16 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
 
     val imports = mutableStateListOf<ImportItem>()
 
-    var saveSheet by mutableStateOf(false)
+    var saveSheet by mutableStateOf(state[SHEET] ?: false)
+
+    /** The name typed in the sheet (null: the suggestion), kept while the sheet is closed. */
+    var typedName by mutableStateOf<String?>(state[NAME])
+
     var saving by mutableStateOf(false)
         private set
+
+    /** A document given to the share sheet: done when an app is picked, else it stays. */
+    private var sharing: Pair<List<Page>, SavedResult>? = null
 
     var saved by mutableStateOf<SavedResult?>(null)
         private set
@@ -160,8 +175,29 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
             // app) are dropped.
             val kept = pages.map { it.source.name }.toSet() + Draft.FILE
             workDir.listFiles()?.filter { it.name !in kept }?.forEach { it.delete() }
-            screens += if (settings.value.welcomed) Screen.Home else Screen.Welcome
-            if (pages.isNotEmpty()) screens += Screen.Pages
+            val restored = state.get<List<String>>(SCREENS)?.mapNotNull(Screen::of)?.filter(::shown)
+            if (
+                !restored.isNullOrEmpty() &&
+                    restored.first().let { it == Screen.Home || it == Screen.Welcome }
+            ) {
+                screens += restored
+            } else {
+                screens += if (settings.value.welcomed) Screen.Home else Screen.Welcome
+                if (pages.isNotEmpty()) screens += Screen.Pages
+            }
+            viewModelScope.launch {
+                snapshotFlow { Triple(screens.map { it.key }, saveSheet, typedName) }
+                    .collect { (keys, sheet, name) ->
+                        state[SCREENS] = ArrayList(keys)
+                        state[SHEET] = sheet
+                        state[NAME] = name
+                    }
+            }
+            viewModelScope.launch {
+                ShareReceiver.events.collect {
+                    sharing?.let { (document, result) -> finishSave(document, result) }
+                }
+            }
             viewModelScope.launch {
                 snapshotFlow { pages.toList() to documentLook }
                     .collect { (list, look) ->
@@ -171,6 +207,21 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
             viewModelScope.launch { readTexts() }
         }
     }
+
+    /**
+     * True if [screen], kept when the app was ended in the background, can be shown again: its page
+     * is still there. The import and the Saved screen are not kept.
+     */
+    private fun shown(screen: Screen): Boolean =
+        when (screen) {
+            Screen.Import,
+            Screen.Saved -> false
+            Screen.Pages -> pages.isNotEmpty()
+            is Screen.OnePage -> pages.any { it.id == screen.pageId }
+            is Screen.Corners -> pages.any { it.id == screen.pageId }
+            is Screen.Camera -> screen.retakeId == null || pages.any { it.id == screen.retakeId }
+            else -> true
+        }
 
     override fun onCleared() {
         scanner.close()
@@ -223,23 +274,55 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                     messageChannel.send(Message(R.string.photo_unreadable))
                     return@launch
                 }
-            if (retakeId == null) {
-                pages += page
-                return@launch
-            }
-            val index = pages.indexOfFirst { it.id == retakeId }
-            if (index >= 0) {
-                scanner.delete(pages[index])
-                pages[index] = page
-            } else {
-                pages += page
-            }
+            if (retakeId == null) pages += page else replacePage(retakeId, page)
+        }
+    }
+
+    /** [page] in place of the page [id] (a retake), or added if that page is gone. */
+    private fun replacePage(id: String, page: Page) {
+        val index = pages.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            scanner.delete(pages[index])
+            pages[index] = page
+        } else {
+            pages += page
+        }
+    }
+
+    /**
+     * A photo picked in the camera that retakes the page [retakeId]: it replaces the page, and the
+     * camera closes.
+     */
+    fun retakeFromPhoto(uri: Uri, retakeId: String) {
+        viewModelScope.launch {
+            val page =
+                try {
+                    scanner.addPhoto(uri, context)
+                } catch (e: Exception) {
+                    messageChannel.send(Message(R.string.photo_unreadable))
+                    return@launch
+                }
+            replacePage(retakeId, page)
+            if (screen == Screen.Camera(retakeId)) back()
         }
     }
 
     /** The camera is done: Pages, if there are pages. */
     fun cameraDone() {
         if (pages.isEmpty()) back() else showPages()
+    }
+
+    /**
+     * The camera is closed (its X or the back gesture): the page being retaken stays; else Pages,
+     * if there are pages, as Done.
+     */
+    fun closeCamera(retakeId: String?) {
+        if (retakeId != null || pages.isEmpty()) back() else cameraDone()
+    }
+
+    /** Home's "Continue scan": back to the pages of the document being made. */
+    fun continueScan() {
+        if (pages.isNotEmpty()) showPages()
     }
 
     /**
@@ -357,6 +440,8 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
         pages.removeAll(done.toSet())
         done.forEach { texts.remove(it.textKey) }
         saveSheet = false
+        typedName = null
+        sharing = null
     }
 
     // The text and the name.
@@ -441,17 +526,19 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                         )
                     }
                 }
+                val searchable = document.any { texts[it.textKey].orEmpty().isNotEmpty() }
                 val result =
                     withContext(Dispatchers.IO) { deliver(pdf, name, document.size, target) }
-                if (target != Target.Share) {
-                    val placeId = (target as? Target.WebDavPlace)?.place?.id ?: Settings.PHONE
-                    store.update { it.copy(lastPlace = placeId) }
+                        .copy(searchable = searchable)
+                if (target == Target.Share) {
+                    // Done only when an app is picked: a closed share sheet keeps the pages.
+                    sharing = document to result
+                    saveSheet = false
+                    return@launch
                 }
-                clearDocument(document)
-                saved = result
-                screens.clear()
-                screens += Screen.Home
-                screens += Screen.Saved
+                val placeId = (target as? Target.WebDavPlace)?.place?.id ?: Settings.PHONE
+                store.update { it.copy(lastPlace = placeId) }
+                finishSave(document, result)
             } catch (e: Exception) {
                 pdf.delete()
                 messageChannel.send(Message(R.string.save_failed))
@@ -459,6 +546,15 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                 saving = false
             }
         }
+    }
+
+    /** The document is saved (or shared): its pages go, and Saved shows where. */
+    private fun finishSave(document: List<Page>, result: SavedResult) {
+        clearDocument(document)
+        saved = result
+        screens.clear()
+        screens += Screen.Home
+        screens += Screen.Saved
     }
 
     private suspend fun deliver(pdf: File, name: String, pages: Int, target: Target): SavedResult {
@@ -529,7 +625,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
                 folder.mkdirs()
                 val shared = File(folder, "$name.pdf")
                 pdf.renameTo(shared)
-                intentChannel.send(Share.intent(context, listOf(shared)))
+                intentChannel.send(Share.intent(context, listOf(shared), tellChosen = true))
                 SavedResult(
                     "$name.pdf",
                     pages,
@@ -575,23 +671,43 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
             return
         }
         val place = settings.value.place(entry.placeId)
-        val message =
-            when (entry.state) {
-                Recent.State.DONE ->
-                    Message(R.string.saved_to_place, place?.where ?: entry.placeName)
-                Recent.State.WAITING -> Message(R.string.waiting_for_place, entry.placeName)
-                Recent.State.FAILED -> Message(R.string.place_refused, entry.placeName)
+        when (entry.state) {
+            Recent.State.DONE -> say(R.string.saved_to_place, place?.where ?: entry.placeName)
+            // A tap is a try now.
+            Recent.State.WAITING -> {
+                retryUploads(setOf(entry.id))
+                say(R.string.trying_now, entry.placeName)
             }
-        viewModelScope.launch { messageChannel.send(message) }
+            Recent.State.FAILED -> fixUpload(entry)
+        }
     }
 
-    fun say(text: Int) {
-        viewModelScope.launch { messageChannel.send(Message(text)) }
+    /**
+     * A stopped upload: a refused password or a folder that could not be made is fixed in the
+     * place; a full or refusing server is tried again.
+     */
+    fun fixUpload(entry: Recent) {
+        val place = settings.value.place(entry.placeId)
+        when {
+            place != null &&
+                (entry.problem == null ||
+                    entry.problem == Recent.Problem.AUTH ||
+                    entry.problem == Recent.Problem.FOLDER) -> push(Screen.EditPlace(place.id))
+            else -> {
+                retryUploads(setOf(entry.id))
+                say(R.string.trying_now, entry.placeName)
+            }
+        }
     }
 
-    fun retryUploads() {
+    fun say(text: Int, arg: String? = null) {
+        viewModelScope.launch { messageChannel.send(Message(text, arg)) }
+    }
+
+    /** Tries the uploads that wait now: all, or those of [ids]. */
+    fun retryUploads(ids: Set<String>? = null) {
         if (demo) return
-        viewModelScope.launch { Uploads.retryAll(context, store) }
+        viewModelScope.launch { Uploads.retryAll(context, store, ids) }
     }
 
     // Settings and places.
@@ -660,7 +776,9 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
             // A new password may be the fix for uploads the server did not accept.
             s.copy(places = places)
         }
-        if (old != null) Uploads.retryAll(context, store)
+        if (old != null)
+            Uploads.retryAll(context, store, waitingFor(place.id).map { it.id }.toSet())
+        messageChannel.send(Message(R.string.place_connected, place.where))
         return PlaceCheck.OK
     }
 
@@ -699,5 +817,11 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
             }
             back()
         }
+    }
+
+    private companion object {
+        const val SCREENS = "screens"
+        const val SHEET = "sheet"
+        const val NAME = "name"
     }
 }

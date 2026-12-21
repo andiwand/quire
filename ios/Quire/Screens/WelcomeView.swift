@@ -6,6 +6,33 @@ struct WelcomeView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        // The text scrolls at the largest text sizes; the button stays at the bottom.
+        GeometryReader { space in
+            ScrollView {
+                promises.frame(minHeight: space.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Button("Start scanning") {
+                    model.settings.welcomeSeen = true
+                    model.scan()
+                }
+                .buttonStyle(PrimaryButtonStyle())
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 12)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
+            .background(Color.ground)
+        }
+        .background(Color.ground)
+    }
+
+    private var promises: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 24)
             Image("Logo")
@@ -31,22 +58,16 @@ struct WelcomeView: View {
                 promise("externaldrive", "Saves where you choose", "This phone, Nextcloud, ownCloud or any WebDAV folder.")
             }
             .padding(.top, 28)
-            Spacer(minLength: 24)
-            Button("Start scanning") {
-                model.settings.welcomeSeen = true
-                model.scan()
-            }
-            .buttonStyle(PrimaryButtonStyle())
             Text("No account, no tracking · Open source")
                 .font(.caption)
                 .foregroundStyle(Color.secondaryInk)
-                .padding(.top, 14)
+                .multilineTextAlignment(.center)
+                .padding(.top, 16)
+            Spacer(minLength: 24)
         }
         .padding(.horizontal, 20)
-        .padding(.bottom, 12)
         .frame(maxWidth: 480)
         .frame(maxWidth: .infinity)
-        .background(Color.ground)
     }
 
     private func promise(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
@@ -55,6 +76,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
                 Text(detail).font(.footnote).foregroundStyle(Color.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

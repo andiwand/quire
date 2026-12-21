@@ -100,6 +100,53 @@ struct PaperIcon: View {
     }
 }
 
+/// "Page removed" and Undo, for 8 seconds, on One page and on Pages.
+struct UndoToast: View {
+    var flow: Flow
+    /// The page is back: One page shows it.
+    var onUndo: (UUID) -> Void = { _ in }
+
+    var body: some View {
+        if let removed = flow.removed {
+            HStack {
+                Text("Page removed").foregroundStyle(.white)
+                Spacer()
+                Button("Undo") {
+                    flow.draft.restore(removed.page, at: removed.index)
+                    withAnimation { flow.removed = nil }
+                    onUndo(removed.page.id)
+                }
+                .fontWeight(.semibold)
+                .foregroundStyle(Color(red: 0.18, green: 0.75, blue: 0.68))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .font(.subheadline)
+            .padding(.leading, 16)
+            .padding(.trailing, 6)
+            .padding(.vertical, 2)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
+            .frame(maxWidth: 480)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+extension Flow {
+    /// Removes a page and offers Undo for 8 seconds; VoiceOver says so.
+    func removePage(_ id: UUID) {
+        guard let gone = draft.remove(id) else { return }
+        withAnimation { removed = gone }
+        AccessibilityNotification.Announcement(String(localized: "Page removed. Undo is at the bottom.")).post()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            withAnimation { if self?.removed?.page.id == gone.page.id { self?.removed = nil } }
+        }
+    }
+}
+
 /// "3 pages", "1 page".
 func pagesText(_ count: Int) -> String {
     count == 1 ? String(localized: "1 page") : String(localized: "\(count) pages")

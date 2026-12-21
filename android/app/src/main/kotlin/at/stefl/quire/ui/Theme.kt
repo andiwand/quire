@@ -29,7 +29,15 @@ data class QuireColors(
     val amber: Color,
     val onAmber: Color,
     val red: Color,
+    /** Red for text on a light red ground: darker than [red] in light mode for contrast. */
+    val redText: Color,
     val track: Color,
+    /** The selected part of a segmented control on [track]. */
+    val pill: Color,
+    /** Text and icons on [teal]: white in light mode, black on the brighter teal of dark mode. */
+    val onTeal: Color,
+    /** The snackbar: dark in both modes, as in the design. */
+    val snackbar: Color,
 )
 
 private val Light =
@@ -45,7 +53,11 @@ private val Light =
         amber = Color(0xFFFFF4DD),
         onAmber = Color(0xFF7A5200),
         red = Color(0xFFE5483B),
+        redText = Color(0xFFB42318),
         track = Color(0xFFE6E6EA),
+        pill = Color(0xFFFFFFFF),
+        onTeal = Color.White,
+        snackbar = Color(0xFF1C1C1E),
     )
 
 private val Dark =
@@ -61,7 +73,11 @@ private val Dark =
         amber = Color(0xFF2A2210),
         onAmber = Color(0xFFF5C76A),
         red = Color(0xFFFF6B5E),
+        redText = Color(0xFFFF8A80),
         track = Color(0xFF2C2C2E),
+        pill = Color(0xFF636366),
+        onTeal = Color.Black,
+        snackbar = Color(0xFF2C2C2E),
     )
 
 val LocalQuireColors = staticCompositionLocalOf { Light }

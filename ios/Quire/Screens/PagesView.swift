@@ -4,11 +4,15 @@ import SwiftUI
 /// more pages from the camera or from photos, and Save.
 struct PagesView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Bindable var flow: Flow
     @State private var discarding = false
 
     private var draft: Draft { flow.draft }
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14)]
+    /// 2 columns, 3 on a tablet (spec/flow.md).
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 14), count: sizeClass == .regular ? 3 : 2)
+    }
 
     var body: some View {
         @Bindable var draft = flow.draft
@@ -42,6 +46,7 @@ struct PagesView: View {
                 .centredColumn()
             }
             .scrollIndicators(.hidden)
+            UndoToast(flow: flow)
             Button("Save") { flow.naming = true }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(draft.pages.isEmpty)
@@ -51,6 +56,9 @@ struct PagesView: View {
         }
         .background(Color.ground)
         .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: draft.textRead) { _, read in
+            if read { AccessibilityNotification.Announcement(String(localized: "The text is read.")).post() }
+        }
         .confirmationDialog("Discard this scan?", isPresented: $discarding, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { model.closeFlow() }
         } message: {
@@ -96,16 +104,23 @@ struct PagesView: View {
                         .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
                 }
                 .overlay(alignment: .bottomLeading) {
+                    // Always dark, also in dark mode, where the ink turns light.
                     Text(verbatim: "\(number)")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
                         .frame(minWidth: 22, minHeight: 22)
-                        .background(Color.ink.opacity(0.75), in: Circle())
+                        .background(Color(white: 0.11).opacity(0.8), in: Capsule())
                         .padding(6)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Page \(number)"))
+        .accessibilityHint(Text("Opens the page. Move it with the actions."))
+        .accessibilityAction(named: Text("Move earlier")) { withAnimation(.snappy) { draft.move(page.id, by: -1) } }
+        .accessibilityAction(named: Text("Move later")) { withAnimation(.snappy) { draft.move(page.id, by: 1) } }
         .draggable(page.id.uuidString)
         .dropDestination(for: String.self) { items, _ in
             guard let id = items.first.flatMap(UUID.init(uuidString:)) else { return false }
@@ -118,8 +133,12 @@ struct PagesView: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 20, weight: .medium))
-                Text(title).font(.footnote.weight(.semibold))
+                Text(title)
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
             }
+            .padding(8)
             .foregroundStyle(Color.teal)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

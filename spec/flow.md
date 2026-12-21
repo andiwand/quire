@@ -11,36 +11,50 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
 2. **Home**: the title by the time of day ("Good morning" before 12:00, "Good afternoon" before
    18:00, else "Good evening"). An amber banner when uploads wait ("1 scan waits for Nextcloud",
    "3 scans wait"), with a tap to retry now. **Recently saved**: the last 20 saved documents
-   (name, pages, place, a check when done or a cloud when waiting); a tap opens the file
-   (the phone or share) or shows the place. Empty state: "Nothing scanned yet." The dock:
+   (name on up to two lines; pages, place and date; a check when done or a cloud when waiting);
+   a tap: see places.md, Recently saved. A failed scan or a refused password opens the place.
+   When a scan is unfinished, a **Continue scan** card (N pages) leads back to Pages. Empty
+   state: "Nothing scanned yet." The dock:
    **Import** (left), **Scan** (big teal button, middle), **Settings** (right).
 3. **Camera**: iOS uses VisionKit's document camera. Android has its own: live edges (teal
    `#3FD1BF` outline), "Hold still…" and an automatic shot when the page is still for 1 s, or a
    tap on the shutter; the thumbnail of the last page with the count; **Done**; a **Photos**
-   button (import from here too); the flash. Both return the pages found to **Pages**. Without a
-   camera (a simulator, an emulator), Scan says "The camera is not available here." and offers
-   **Import photos**.
+   button (import from here too); the flash; with auto capture off, the hint says to tap the
+   shutter; each photo gives a short buzz and "Taken.". Back closes the camera like Done. Both
+   return the pages found to **Pages**. Without a camera (a simulator, an emulator, or a camera
+   that fails to start), Scan says "The camera is not available here." and offers **Import photos**.
 4. **Import**: the system photo picker (several photos). Each photo: find the page, straighten
    and clean it. A photo with no page found is kept whole (marked "Kept as is"); with the look
-   Colour it keeps its colours. The button counts every photo ("Add 4 pages"). Then **Pages**.
-5. **Adjust corners**: four round handles on the photo, a loupe while dragging; **Reset**, **Done**.
-6. **Pages**: the document being made. A grid of pages (2 columns, 3 on a tablet), drag to reorder; a tap opens
+   Colour it keeps its colours. A tap adjusts the corners; a photo can be removed. The button counts
+   every photo ("Add 4 pages"). Then **Pages**. Leaving with photos asks "Discard these photos?".
+5. **Adjust corners**: four round handles on the photo, a loupe while dragging; **Detect again**
+   (finds the page again, with a spinner while it looks), **Whole photo** (Android), **Done**.
+   VoiceOver and TalkBack can move each corner.
+6. **Pages**: the document being made. A grid of pages (2 columns, 3 on a tablet), drag to reorder
+   (or the actions Move earlier / Move later); pages kept as is are marked; a tap opens
    **One page**. The look for all pages: **Colour**, **Grey**, **B&W** (segmented). The buttons:
-   **Scan more**, **From photos**, and the primary **Save**. Close asks "Discard this scan?".
-7. **One page**: the page large; **Rotate**, **Corners** (Adjust corners), **Retake** (camera, then
-   replaces this page), **Delete**. Its own look overrides the document's.
+   **Scan more**, **From photos**, and the primary **Save**. Close (a cross) asks "Discard this scan?".
+7. **One page**: the page large, pinch or double tap to zoom; **Rotate**, **Corners** (Adjust
+   corners), **Retake** (camera or a photo, then replaces this page; without a camera, a photo),
+   **Delete** (with **Undo** for 8 s, also on Pages; deleting the only page asks "Discard this
+   scan?"). Its own look overrides the document's.
 8. **Name & save** (a sheet): the name (suggested, see names.md, editable, ".pdf" shown after it),
    **Save to**: the places (the phone first, then each WebDAV place, then **Share…**), the last
-   used place selected; the button **Save**. While the text is read, the field shows
-   "Reading the text…" and the date-only name.
+   used place selected; the button **Save**; **Cancel**. Return ends editing the name; an edited
+   name is kept while the scan is. While the text is read, the field shows "Reading the text…"
+   and the date-only name.
 9. **Saved**: the check pops, "Saved" and "to Nextcloud › Scans" (or "Waiting for Nextcloud" in
-   amber when offline), the file row; **Scan another**, **Done**.
+   amber when offline; or "Nextcloud did not accept the password." with **Change the password**),
+   the file row ("searchable" only when text was read; a tap opens the PDF on iOS); **Scan
+   another**, **Done**.
 10. **Settings**: Places (each place, **Add a place**), Scanning (Look for new scans: Colour /
     Grey / B&W; Take the photo by itself: on, Android only, because the camera of iOS has its own
     switch), Text (Languages: English, German), Names (Name from
     the text: on), About (the version, Help → the website, Privacy, Source code, MIT licence).
 11. **Add a place**: the kind (**Nextcloud**, **ownCloud**, **WebDAV**), then the address, the user,
-    the app password, the folder; **Check and add** (see places.md). Errors in plain words:
+    the app password, the folder; **Check and add** (see places.md), then "Connected". The same
+    screen changes a place (its user and password too). Leaving with changes asks first; a
+    running check can be cancelled; an error goes away when a field is edited. Errors in plain words:
     "The server did not accept the user or the password.", "No server answers at this address.",
     "The server sends this address elsewhere. Check it; it may need https://." (a redirect, which is never followed), "This folder does not exist and could not be made."
 

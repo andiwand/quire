@@ -3,16 +3,22 @@ import SwiftUI
 /// Import: the picked photos, each with its page found and outlined, or kept as it is.
 struct ImportView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Bindable var flow: Flow
     var batch: ImportBatch
+    @State private var discarding = false
 
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 14)]
+    /// 2 columns, 3 on a tablet, as on Pages.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 14), count: sizeClass == .regular ? 3 : 2)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    FlowTopBar(back: back) {
+                    // Before the first page, going back closes the scan.
+                    FlowTopBar(closes: flow.draft.pages.isEmpty, back: back) {
                         Button { flow.picking = true } label: {
                             Label("More", systemImage: "plus")
                                 .font(.footnote.weight(.semibold))
@@ -20,7 +26,10 @@ struct ImportView: View {
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(Color.card, in: Capsule())
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
+                        .accessibilityLabel(Text("More photos"))
                     }
                     Text(foundText)
                         .font(.largeTitleSoft)
@@ -29,8 +38,16 @@ struct ImportView: View {
                     Text(photosText)
                         .font(.subheadline)
                         .foregroundStyle(Color.secondaryInk)
+                    if !batch.photos.isEmpty {
+                        Label("Tap a photo to adjust its corners.", systemImage: "crop")
+                            .font(.footnote)
+                            .foregroundStyle(Color.secondaryInk)
+                            .padding(.top, 6)
+                    }
                     LazyVGrid(columns: columns, spacing: 14) {
-                        ForEach(batch.photos) { photo in tile(photo) }
+                        ForEach(Array(batch.photos.enumerated()), id: \.element.id) { index, photo in
+                            tile(photo, number: index + 1)
+                        }
                         ForEach(0..<batch.loading, id: \.self) { _ in
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .fill(Color.card)
@@ -54,6 +71,11 @@ struct ImportView: View {
         }
         .background(Color.ground)
         .toolbar(.hidden, for: .navigationBar)
+        .confirmationDialog("Discard these photos?", isPresented: $discarding, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { leave() }
+        } message: {
+            Text("They are not added to the scan.")
+        }
         #if DEBUG
             .screenshotReady(for: .importing)
         #endif
@@ -72,7 +94,7 @@ struct ImportView: View {
         batch.photos.count == 1 ? String(localized: "Add 1 page") : String(localized: "Add \(batch.photos.count) pages")
     }
 
-    private func tile(_ photo: ImportBatch.Photo) -> some View {
+    private func tile(_ photo: ImportBatch.Photo, number: Int) -> some View {
         Button {
             flow.corners = .photo(photo.id)
         } label: {
@@ -97,7 +119,30 @@ struct ImportView: View {
                 .overlay(alignment: .bottomLeading) { badge(found: photo.found) }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(photo.found ? "Page found" : "Kept as is"))
+        .overlay(alignment: .topTrailing) {
+            Button { withAnimation(.snappy) { batch.remove(photo.id) } } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(Color.black.opacity(0.6), in: Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(photo.found ? Text("Photo \(number), page found") : Text("Photo \(number), kept as is"))
+        .accessibilityHint(Text("Adjusts the corners."))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { flow.corners = .photo(photo.id) }
+        .accessibilityAction(named: Text("Remove")) { withAnimation(.snappy) { batch.remove(photo.id) } }
+        .contextMenu {
+            Button(role: .destructive) { withAnimation(.snappy) { batch.remove(photo.id) } } label: {
+                Label("Remove", systemImage: "trash")
+            }
+        }
     }
 
     private func badge(found: Bool) -> some View {
@@ -106,12 +151,16 @@ struct ImportView: View {
             Text(found ? "Page found" : "Kept as is")
         }
         .font(.caption2.weight(.bold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         .foregroundStyle(found ? Color.teal : Color.white)
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
         .background(found ? Color.white : Color.black.opacity(0.6), in: Capsule())
         .environment(\.colorScheme, .light)
         .padding(8)
+        // On the photo, it stays small; the label of the tile says it for VoiceOver.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func add() {
@@ -120,7 +169,12 @@ struct ImportView: View {
         flow.importing = nil
     }
 
+    /// Photos that would be lost ask first.
     private func back() {
+        if batch.photos.isEmpty && batch.loading == 0 { leave() } else { discarding = true }
+    }
+
+    private func leave() {
         flow.importing = nil
         if flow.draft.pages.isEmpty { model.closeFlow() }
     }

@@ -18,10 +18,15 @@ final class AppModel {
     var flow: Flow?
     /// The simulator and some iPads have no document camera.
     var cameraMissing = false
-    /// The screens pushed on Home: only Settings.
+    /// The screens pushed on Home: Settings, and a place in it.
     var homePath: [HomeRoute] = []
 
     func showSettings() { homePath = [.settings] }
+
+    /// A place in Settings, for example to change its password.
+    func showPlace(_ id: UUID) {
+        homePath = places.place(id) == nil ? [.settings] : [.settings, .place(id)]
+    }
 
     init(
         settings: Settings, places: PlaceStore, recents: RecentStore, queue: UploadQueue,
@@ -116,7 +121,9 @@ final class AppModel {
             do {
                 let fileName = try PhoneFolder.save(pdf, name: name)
                 settings.lastDestination = destination.key
-                let file = SaveOutcome.File(name: String(fileName.dropLast(4)), pages: pages, bytes: pdf.count)
+                let file = SaveOutcome.File(
+                    name: String(fileName.dropLast(4)), pages: pages, bytes: pdf.count,
+                    url: PhoneFolder.url.appending(path: fileName))
                 recents.add(Recent(
                     name: file.name, pages: pages, destination: destination.key, placeName: title(of: .phone),
                     state: .done, date: now(), fileName: fileName))
@@ -132,22 +139,33 @@ final class AppModel {
             recents.add(entry)
             do {
                 let uploaded = try await queue.add(pdf: pdf, id: entry.id, name: name, place: place)
-                let file = SaveOutcome.File(name: uploaded ?? name, pages: pages, bytes: pdf.count)
-                return uploaded != nil ? .saved(file, to: place.label) : .waiting(file, for: place.name)
+                // A copy to open and share from the Saved screen; the queue deletes its own.
+                let file = SaveOutcome.File(
+                    name: uploaded ?? name, pages: pages, bytes: pdf.count, url: Self.copyToShare(pdf, name: uploaded ?? name))
+                if uploaded != nil { return .saved(file, to: place.label) }
+                if queue.refused(entry.id) { return .refused(file, place: place.name, id: place.id) }
+                return .waiting(file, for: place.name)
             } catch {
                 recents.remove(entry.id)
                 return .failed(String(localized: "The PDF could not be kept for the upload."))
             }
         case .share:
-            let url = URL.temporaryDirectory.appending(path: "Share/\(name).pdf")
-            do {
-                try FileManager.default.createDirectory(
-                    at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try pdf.write(to: url, options: .atomic)
-                return .share(SaveOutcome.File(name: name, pages: pages, bytes: pdf.count), url)
-            } catch {
+            guard let url = Self.copyToShare(pdf, name: name) else {
                 return .failed(String(localized: "The PDF could not be written on this phone."))
             }
+            return .share(SaveOutcome.File(name: name, pages: pages, bytes: pdf.count, url: url), url)
+        }
+    }
+
+    /// Writes the PDF under its name into the temporary folder, for the share sheet and Quick Look.
+    private static func copyToShare(_ pdf: Data, name: String) -> URL? {
+        let url = URL.temporaryDirectory.appending(path: "Share/\(name).pdf")
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try pdf.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
         }
     }
 
@@ -162,7 +180,10 @@ final class AppModel {
     }
 }
 
-enum HomeRoute: Hashable { case settings }
+enum HomeRoute: Hashable {
+    case settings
+    case place(UUID)
+}
 
 /// What happened when a document was saved.
 enum SaveOutcome: Equatable {
@@ -170,10 +191,14 @@ enum SaveOutcome: Equatable {
         var name: String
         var pages: Int
         var bytes: Int
+        /// The PDF to open or share: the file on the phone, or a copy.
+        var url: URL?
     }
 
     case saved(File, to: String)
     case waiting(File, for: String)
+    /// The server of the place did not accept the password; the PDF waits in the queue.
+    case refused(File, place: String, id: UUID)
     case share(File, URL)
     case failed(String)
 }
@@ -214,6 +239,8 @@ final class Flow: Identifiable {
     var saved: SaveOutcome?
     /// The pages opened one by one (the One page screen).
     var path: [UUID] = []
+    /// The page removed last and where it was, for Undo on One page and on Pages.
+    var removed: (page: DraftPage, index: Int)?
 
     init(draft: Draft, camera: Camera? = nil, picking: Bool = false, importing: ImportBatch? = nil) {
         self.draft = draft

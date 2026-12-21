@@ -41,6 +41,7 @@ object Uploads {
         entryId: String,
         failures: Int = 0,
         delay: Duration = Duration.ZERO,
+        refusals: Int = 0,
     ) {
         val request =
             OneTimeWorkRequestBuilder<UploadWorker>()
@@ -48,7 +49,9 @@ object Uploads {
                     Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
                 )
                 .setInitialDelay(delay)
-                .setInputData(workDataOf(ENTRY to entryId, FAILURES to failures))
+                .setInputData(
+                    workDataOf(ENTRY to entryId, FAILURES to failures, REFUSALS to refusals)
+                )
                 .build()
         // From a worker that failed, the next try is appended to it, so it starts after it ends.
         val policy =
@@ -57,14 +60,15 @@ object Uploads {
     }
 
     /**
-     * Tries every waiting upload now (the tap on the banner of Home). An upload that runs goes on:
-     * starting it again could put the same scan on the server twice.
+     * Tries every waiting upload now (the tap on the banner of Home), or those of [ids]. An upload
+     * that runs goes on: starting it again could put the same scan on the server twice.
      */
-    suspend fun retryAll(context: Context, store: Store) {
+    suspend fun retryAll(context: Context, store: Store, ids: Set<String>? = null) {
         val work = WorkManager.getInstance(context)
         val waiting =
             store.settings.value.recent.filter { entry ->
                 entry.state != Recent.State.DONE &&
+                    (ids == null || entry.id in ids) &&
                     work.getWorkInfosForUniqueWorkFlow(name(entry.id)).first().none {
                         it.state == WorkInfo.State.RUNNING
                     }
@@ -73,7 +77,8 @@ object Uploads {
             settings.copy(
                 recent =
                     settings.recent.map {
-                        if (it.state == Recent.State.FAILED) it.copy(state = Recent.State.WAITING)
+                        if (it.state == Recent.State.FAILED && (ids == null || it.id in ids))
+                            it.copy(state = Recent.State.WAITING, problem = null)
                         else it
                     }
             )
@@ -94,6 +99,7 @@ object Uploads {
 
     internal const val ENTRY = "entry"
     internal const val FAILURES = "failures"
+    internal const val REFUSALS = "refusals"
 }
 
 /** Uploads one PDF of the queue. */
@@ -102,12 +108,18 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val store = (applicationContext as QuireApp).store
         val entryId = inputData.getString(Uploads.ENTRY) ?: return Result.failure()
         val failures = inputData.getInt(Uploads.FAILURES, 0)
+        val refusals = inputData.getInt(Uploads.REFUSALS, 0)
         val settings = store.settings.value
         val entry = settings.recent.firstOrNull { it.id == entryId }
         val place = entry?.let { settings.place(it.placeId) }
         val file = Uploads.file(applicationContext, entryId)
         if (entry == null || place == null || !file.exists()) {
             file.delete()
+            // Nothing is left to send (the place or the PDF is gone): the entry does not wait
+            // for ever in Recently saved.
+            if (entry != null && entry.state != Recent.State.DONE) {
+                store.update { s -> s.copy(recent = s.recent.filterNot { it.id == entryId }) }
+            }
             return Result.failure()
         }
         // The place was checked when it was added, so its address is valid (and HTTP allowed).
@@ -136,13 +148,33 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 setState(store, entryId, Recent.State.DONE, result.name)
                 file.delete()
             }
-            UploadResult.Auth -> setState(store, entryId, Recent.State.FAILED)
+            UploadResult.Auth ->
+                setState(store, entryId, Recent.State.FAILED, problem = Recent.Problem.AUTH)
+            is UploadResult.Refused ->
+                if (RetrySchedule.givesUp(refusals + 1)) {
+                    val problem =
+                        when {
+                            result.folder -> Recent.Problem.FOLDER
+                            result.full -> Recent.Problem.FULL
+                            else -> Recent.Problem.REFUSED
+                        }
+                    setState(store, entryId, Recent.State.FAILED, problem = problem)
+                } else {
+                    Uploads.enqueue(
+                        applicationContext,
+                        entryId,
+                        failures + 1,
+                        RetrySchedule.delay(failures + 1),
+                        refusals + 1,
+                    )
+                }
             UploadResult.Retry ->
                 Uploads.enqueue(
                     applicationContext,
                     entryId,
                     failures + 1,
                     RetrySchedule.delay(failures + 1),
+                    refusals,
                 )
         }
         return Result.success()
@@ -153,12 +185,15 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         id: String,
         state: Recent.State,
         name: String? = null,
+        problem: Recent.Problem? = null,
     ) {
         store.update { settings ->
             settings.copy(
                 recent =
                     settings.recent.map {
-                        if (it.id == id) it.copy(state = state, name = name ?: it.name) else it
+                        if (it.id == id)
+                            it.copy(state = state, name = name ?: it.name, problem = problem)
+                        else it
                     }
             )
         }

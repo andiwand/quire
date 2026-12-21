@@ -1,19 +1,33 @@
 import SwiftUI
 
 /// Add a place: the kind, four fields, and Check and add (spec/places.md). The check looks at the
-/// folder once and makes it if it is missing.
+/// folder once and makes it if it is missing. The same screen changes a place, for example its
+/// password after the server refused it; it is checked again in the same way.
 struct AddPlaceView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var kind: Place.Kind = .nextcloud
-    @State private var address = ""
-    @State private var user = ""
+    /// The place being changed; nil for a new one.
+    private let editing: Place?
+    @State private var kind: Place.Kind
+    @State private var address: String
+    @State private var user: String
     @State private var password = ""
-    @State private var folder = "Scans"
-    @State private var name = ""
+    @State private var folder: String
+    @State private var name: String
     @State private var checking = false
     @State private var problem: String?
     @State private var askingForHTTP = false
+    /// What the check found, once the place is added or changed.
+    @State private var connected: String?
+
+    init(editing: Place? = nil) {
+        self.editing = editing
+        _kind = State(initialValue: editing?.kind ?? .nextcloud)
+        _address = State(initialValue: editing?.address ?? "")
+        _user = State(initialValue: editing?.user ?? "")
+        _folder = State(initialValue: editing?.folder ?? "Scans")
+        _name = State(initialValue: editing?.name ?? "")
+    }
 
     var body: some View {
         NavigationStack {
@@ -29,9 +43,14 @@ struct AddPlaceView: View {
                 Section {
                     field("Address", text: $address, prompt: kind == .webdav ? "nas.local/webdav" : "cloud.example.com")
                         .keyboardType(.URL)
+                        .textContentType(.URL)
                     field("User", text: $user, prompt: "me")
+                        .textContentType(.username)
                     LabeledContent("App password") {
-                        SecureField("Required", text: $password).multilineTextAlignment(.trailing)
+                        SecureField("Required", text: $password)
+                            .multilineTextAlignment(.trailing)
+                            .textContentType(.password)
+                            .accessibilityIdentifier("password")
                     }
                     field("Folder", text: $folder, prompt: "Scans")
                     field("Name", text: $name, prompt: WebDAVAddress.url(address)?.host ?? String(localized: "Optional"))
@@ -39,7 +58,22 @@ struct AddPlaceView: View {
                     Text(help)
                 }
                 .listRowBackground(Color.card)
-                if let problem {
+                // Once connected, the fields show what was saved.
+                .disabled(connected != nil)
+                if let connected {
+                    Section {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Connected").font(.subheadline.weight(.semibold))
+                                Text(connected).font(.footnote)
+                            }
+                        } icon: {
+                            Image(systemName: "checkmark.circle.fill")
+                        }
+                        .foregroundStyle(Color.teal)
+                    }
+                    .listRowBackground(Color.tealLight)
+                } else if let problem {
                     Section {
                         Label(problem, systemImage: "exclamationmark.circle")
                             .font(.subheadline)
@@ -49,26 +83,30 @@ struct AddPlaceView: View {
                 }
                 Section {
                     Button {
-                        check()
+                        if connected != nil { dismiss() } else { check() }
                     } label: {
                         if checking {
                             ProgressView().tint(Color.onTeal)
+                        } else if connected != nil {
+                            Text("Done")
                         } else {
-                            Text("Check and add")
+                            editing == nil ? Text("Check and add") : Text("Check and save")
                         }
                     }
                     .buttonStyle(PrimaryButtonStyle())
-                    .disabled(checking || address.isEmpty || user.isEmpty || password.isEmpty)
+                    .disabled(checking || (connected == nil && (address.isEmpty || user.isEmpty || password.isEmpty)))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
             }
             .scrollContentBackground(.hidden)
             .background(Color.ground)
-            .navigationTitle("New place")
+            .navigationTitle(editing.map { Text($0.name) } ?? Text("New place"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(checking) }
+                if connected == nil {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(checking) }
+                }
             }
             // A check that ends after the sheet is gone would still add the place.
             .interactiveDismissDisabled(checking)
@@ -105,8 +143,9 @@ struct AddPlaceView: View {
         let host = WebDAVAddress.url(address)?.host ?? address
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         return Place(
-            kind: kind, name: trimmed.isEmpty ? host : trimmed, address: address.trimmingCharacters(in: .whitespaces),
-            user: user.trimmingCharacters(in: .whitespaces), folder: folder.trimmingCharacters(in: .whitespaces))
+            id: editing?.id ?? UUID(), kind: kind, name: trimmed.isEmpty ? host : trimmed,
+            address: address.trimmingCharacters(in: .whitespaces), user: user.trimmingCharacters(in: .whitespaces),
+            folder: folder.trimmingCharacters(in: .whitespaces))
     }
 
     private func check() {
@@ -127,13 +166,29 @@ struct AddPlaceView: View {
             defer { checking = false }
             do throws(WebDAVClient.Failure) {
                 let client = try WebDAVClient(place: place, password: password)
-                try await client.prepare(folder: WebDAVAddress.folderComponents(place.folder))
-                model.places.add(place, password: password)
-                dismiss()
+                let folder = WebDAVAddress.folderComponents(place.folder)
+                let made = try await client.prepare(folder: folder)
+                if editing == nil {
+                    model.places.add(place, password: password)
+                } else {
+                    model.places.update(place, password: password)
+                    // The scans that waited for this place go up now.
+                    Task { await model.queue.retryNow(placeID: place.id) }
+                }
+                let shown = folder.joined(separator: " › ")
+                connected =
+                    shown.isEmpty
+                    ? String(localized: "The folder was found.")
+                    : made ? String(localized: "Folder “\(shown)” made.") : String(localized: "Folder “\(shown)” found.")
+                AccessibilityNotification.Announcement(String(localized: "Connected. \(connected ?? "")")).post()
             } catch {
                 switch error {
                 case .auth: problem = String(localized: "The server did not accept the user or the password.")
-                case .noAnswer, .status: problem = String(localized: "No server answers at this address.")
+                case .noAnswer: problem = String(localized: "No server answers at this address.")
+                case .status(let status) where status >= 500:
+                    problem = String(localized: "The server has a problem right now (error \(status)). Try again later.")
+                case .status(let status):
+                    problem = String(localized: "The server answered with error \(status). Check the address and the kind.")
                 case .moved: problem = String(localized: "The server sends this address elsewhere. Check it; it may need https://.")
                 case .folder: problem = String(localized: "This folder does not exist and could not be made.")
                 }

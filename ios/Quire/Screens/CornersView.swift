@@ -22,7 +22,7 @@ struct CornersView: View {
             HStack {
                 Button("Cancel") { dismiss() }.foregroundStyle(.white)
                 Spacer()
-                Text("Adjust").font(.headline).foregroundStyle(.white)
+                Text("Adjust corners").font(.headline).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer()
                 Button("Done") {
                     onDone(quad == .whole ? nil : quad)
@@ -33,7 +33,9 @@ struct CornersView: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(Color.black)
+            .lineLimit(1)
+            // The photo needs the room; the bar keeps its size at the largest text sizes.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             GeometryReader { space in
                 if let photo { editor(photo, in: space.size) }
             }
@@ -43,6 +45,8 @@ struct CornersView: View {
                 pill("Reset", symbol: "arrow.counterclockwise") { withAnimation(.snappy) { quad = detected ?? .whole } }
             }
             .padding(.bottom, 12)
+            .lineLimit(1)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .background(Color.darkGround.ignoresSafeArea())
         .preferredColorScheme(.dark)
@@ -93,6 +97,11 @@ struct CornersView: View {
                             .onEnded { _ in dragging = nil }
                     )
                     .accessibilityLabel(Text(cornerName(corner)))
+                    .accessibilityValue(Text(position(quad.points[corner])))
+                    .accessibilityAction(named: Text("Move up")) { nudge(corner, x: 0, y: -1) }
+                    .accessibilityAction(named: Text("Move down")) { nudge(corner, x: 0, y: 1) }
+                    .accessibilityAction(named: Text("Move left")) { nudge(corner, x: -1, y: 0) }
+                    .accessibilityAction(named: Text("Move right")) { nudge(corner, x: 1, y: 0) }
             }
             if let dragging {
                 loupe(photo, at: quad.points[dragging], size: size)
@@ -121,6 +130,18 @@ struct CornersView: View {
             .allowsHitTesting(false)
     }
 
+    /// VoiceOver cannot drag: each action moves the corner by 2 % of the photo.
+    private func nudge(_ corner: Int, x: CGFloat, y: CGFloat) {
+        let point = quad.points[corner]
+        quad.points[corner] = CGPoint(x: min(max(point.x + x * 0.02, 0), 1), y: min(max(point.y + y * 0.02, 0), 1))
+        AccessibilityNotification.Announcement(position(quad.points[corner])).post()
+    }
+
+    /// "40 % from the left, 12 % from the top".
+    private func position(_ point: CGPoint) -> String {
+        String(localized: "\(Int((point.x * 100).rounded())) % from the left, \(Int((point.y * 100).rounded())) % from the top")
+    }
+
     private func cornerName(_ corner: Int) -> LocalizedStringKey {
         ["Top left corner", "Top right corner", "Bottom right corner", "Bottom left corner"][corner]
     }
@@ -133,6 +154,9 @@ struct CornersView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(Color.white.opacity(0.14), in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Capsule())
         }
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 }

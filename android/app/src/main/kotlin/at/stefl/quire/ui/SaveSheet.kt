@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -25,10 +26,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -51,6 +50,9 @@ fun SaveSheet(
     sheetState: SheetState,
     settings: Settings,
     suggestedName: String?,
+    /** The name typed (null: the suggestion); kept by the model while the sheet is closed. */
+    typedName: String?,
+    onName: (String) -> Unit,
     dateOnlyName: String,
     targets: List<Target>,
     initialTarget: Target,
@@ -59,11 +61,11 @@ fun SaveSheet(
     onDismiss: () -> Unit,
     onSave: (String, Target) -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(suggestedName ?: dateOnlyName) }
-    // The suggestion replaces the field until the user types.
-    var edited by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(suggestedName) { if (!edited && suggestedName != null) name = suggestedName }
-    var target by remember { mutableStateOf(initialTarget) }
+    // The suggestion fills the field until the user types.
+    val name = typedName ?: suggestedName ?: dateOnlyName
+    // The place by its key, so it outlives a rotation.
+    var targetKey by rememberSaveable { mutableStateOf(initialTarget.key) }
+    val target = targets.firstOrNull { it.key == targetKey } ?: initialTarget
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -84,10 +86,9 @@ fun SaveSheet(
             )
             OutlinedTextField(
                 value = name,
-                onValueChange = {
-                    name = it
-                    edited = true
-                },
+                // A name is one line.
+                onValueChange = { onName(it.replace('\n', ' ')) },
+                singleLine = true,
                 label = { Text(stringResource(R.string.name)) },
                 suffix = { Text(".pdf", color = colors.secondary) },
                 supportingText =
@@ -115,7 +116,7 @@ fun SaveSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             SectionLabel(stringResource(R.string.save_to))
-            QuireCard {
+            QuireCard(Modifier.selectableGroup()) {
                 targets.forEachIndexed { i, option ->
                     if (i > 0) RowDivider(indent = 66.dp)
                     val (title, subtitle, icon) =
@@ -145,8 +146,9 @@ fun SaveSheet(
                         title = title,
                         subtitle = subtitle,
                         icon = { IconWell(icon) },
-                        onClick = { target = option },
+                        onClick = { targetKey = option.key },
                         chevron = false,
+                        selected = target == option,
                     ) {
                         if (target == option)
                             Icon(
@@ -168,3 +170,12 @@ fun SaveSheet(
         }
     }
 }
+
+/** A place of the sheet as a short text, to keep the choice. */
+private val Target.key: String
+    get() =
+        when (this) {
+            Target.Phone -> "phone"
+            Target.Share -> "share"
+            is Target.WebDavPlace -> "place:${place.id}"
+        }

@@ -11,6 +11,8 @@ struct NameSaveSheet: View {
     @State private var destination: Destination = .phone
     @State private var saving = false
     @State private var failure: String?
+    /// The height of the content, so that the sheet is as tall as it (no empty part below Save).
+    @State private var height: CGFloat = 520
     @FocusState private var focused: Bool
 
     private var draft: Draft { flow.draft }
@@ -19,10 +21,18 @@ struct NameSaveSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Save PDF")
-                    .font(.titleSoft)
-                    .foregroundStyle(Color.ink)
-                    .padding(.top, 24)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Save PDF")
+                        .font(.titleSoft)
+                        .foregroundStyle(Color.ink)
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                        .fontWeight(.medium)
+                        .foregroundStyle(Color.teal)
+                        .frame(minHeight: 44)
+                        .disabled(saving)
+                }
+                .padding(.top, 16)
                 nameField.padding(.top, 14)
                 Text("Save to")
                     .font(.footnote.weight(.medium))
@@ -55,10 +65,13 @@ struct NameSaveSheet: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 16)
             .centredColumn()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
         .background(Color.ground)
-        .presentationDetents([.fraction(0.75), .large])
+        .presentationDetents([.height(height + 24), .large])
+        .fittedOnTablet()
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .interactiveDismissDisabled(saving)
@@ -81,7 +94,15 @@ struct NameSaveSheet: View {
                     .foregroundStyle(Color.ink)
                     .focused($focused)
                     .submitLabel(.done)
-                    .onChange(of: name) { _, new in if focused { edited = true } }
+                    .onChange(of: name) { _, new in
+                        // A field of several lines takes Return as a new line; here it ends the editing.
+                        if new.contains(where: \.isNewline) {
+                            name = new.filter { !$0.isNewline }
+                            focused = false
+                            return
+                        }
+                        if focused { edited = true }
+                    }
                     .accessibilityIdentifier("name")
                 Text(verbatim: ".pdf").foregroundStyle(Color.secondaryInk)
             }
@@ -164,6 +185,17 @@ struct NameSaveSheet: View {
             }
             flow.saved = outcome
             dismiss()
+        }
+    }
+}
+
+extension View {
+    /// On an iPad the sheet is as large as its content (iOS 18), not a full form sheet.
+    @ViewBuilder func fittedOnTablet() -> some View {
+        if #available(iOS 18.0, *) {
+            presentationSizing(.form.fitted(horizontal: false, vertical: true))
+        } else {
+            self
         }
     }
 }

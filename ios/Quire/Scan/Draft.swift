@@ -44,17 +44,44 @@ final class Draft {
         return url
     }
 
+    /// Loads a picked photo into the draft's folder and finds its page; a photo without one is
+    /// kept whole.
+    func page(from item: PhotosPickerItem) async -> DraftPage? {
+        guard let data = try? await item.loadTransferable(type: Data.self), let url = try? store(data) else { return nil }
+        let quad = await Task.detached(priority: .userInitiated) { () -> Quad? in
+            guard let image = PageImaging.load(url, maxSide: 1600) else { return nil }
+            return PageImaging.detect(in: image)
+        }.value
+        return DraftPage(source: url, quad: quad, detected: quad, keptWhole: quad == nil)
+    }
+
     /// The pages of VisionKit's camera (JPEG): already found, straightened and evened.
     func addScanned(_ jpegs: [Data], replacing id: UUID? = nil) {
         let added = jpegs.compactMap { data in (try? store(data)).map { DraftPage(source: $0) } }
-        if let id, let index = pages.firstIndex(where: { $0.id == id }), let first = added.first {
-            // Retake: the new photo in the old page's place, with the old page's look.
-            var page = first
-            page.look = pages[index].look
-            pages[index] = page
+        if let id {
+            replace(id, with: added)
         } else {
             pages.append(contentsOf: added)
+            readText()
         }
+    }
+
+    /// Retake: the new pages in the old page's place, with the old page's look. When the camera
+    /// took several, the others follow it.
+    func replace(_ id: UUID, with added: [DraftPage]) {
+        guard !added.isEmpty else { return }
+        guard let index = pages.firstIndex(where: { $0.id == id }) else {
+            pages.append(contentsOf: added)
+            readText()
+            return
+        }
+        let look = pages[index].look
+        let new = added.map { page in
+            var page = page
+            page.look = look
+            return page
+        }
+        pages.replaceSubrange(index...index, with: new)
         readText()
     }
 
@@ -67,6 +94,12 @@ final class Draft {
         else { return }
         let page = pages.remove(at: from)
         pages.insert(page, at: to)
+    }
+
+    /// A page one place earlier (-1) or later (1), for VoiceOver, which cannot drag.
+    func move(_ id: UUID, by offset: Int) {
+        guard let from = pages.firstIndex(where: { $0.id == id }), pages.indices.contains(from + offset) else { return }
+        pages.swapAt(from, from + offset)
     }
 
     func update(_ id: UUID, change: (inout DraftPage) -> Void) {
@@ -173,19 +206,17 @@ final class ImportBatch {
     func load(_ items: [PhotosPickerItem], into draft: Draft) async {
         for item in items {
             defer { loading -= 1 }
-            guard let data = try? await item.loadTransferable(type: Data.self), let url = try? draft.store(data) else {
-                continue
-            }
-            let quad = await Task.detached(priority: .userInitiated) { () -> Quad? in
-                guard let image = PageImaging.load(url, maxSide: 1600) else { return nil }
-                return PageImaging.detect(in: image)
-            }.value
-            photos.append(Photo(page: DraftPage(source: url, quad: quad, detected: quad, keptWhole: quad == nil)))
+            if let page = await draft.page(from: item) { photos.append(Photo(page: page)) }
         }
     }
 
+    /// New corners; without any, the photo is kept whole, as when no page was found.
     func update(_ id: UUID, quad: Quad?) {
         guard let index = photos.firstIndex(where: { $0.id == id }) else { return }
         photos[index].page.quad = quad
+        photos[index].page.keptWhole = quad == nil
     }
+
+    /// A photo that is not to be added.
+    func remove(_ id: UUID) { photos.removeAll { $0.id == id } }
 }

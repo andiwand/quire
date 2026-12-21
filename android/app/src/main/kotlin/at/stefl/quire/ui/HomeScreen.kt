@@ -1,21 +1,26 @@
 package at.stefl.quire.ui
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,12 +49,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import at.stefl.quire.R
 import at.stefl.quire.store.Recent
 import at.stefl.quire.store.Settings
+import java.text.DateFormat
 import java.time.LocalTime
 
 /** The greeting by the time of day (spec/flow.md). */
@@ -64,71 +71,147 @@ fun greeting(time: LocalTime): Int =
 fun HomeScreen(
     settings: Settings,
     time: LocalTime,
+    /** Now, in epoch milliseconds: the dates of "Recently saved" are said from here. */
+    now: Long,
+    /** The pages of a document being made (0: none). */
+    draftPages: Int,
+    onContinue: () -> Unit,
     onScan: () -> Unit,
     onImport: () -> Unit,
     onSettings: () -> Unit,
     onRetry: () -> Unit,
+    onFix: (Recent) -> Unit,
     onOpen: (Recent) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(colors.ground)) {
-        Column(
-            Modifier.weight(1f)
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .padding(horizontal = 18.dp)
-        ) {
-            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppMark(28)
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.app_name), style = Type.bodyStrong, color = colors.ink)
-            }
-            Text(
-                stringResource(greeting(time)),
-                style = Type.largeTitle,
-                color = colors.ink,
-                modifier = Modifier.padding(top = 18.dp, bottom = 4.dp),
-            )
-            WaitingBanner(settings, onRetry = onRetry, onSettings = onSettings)
-            if (settings.recent.isEmpty()) {
-                Box(
-                    Modifier.fillMaxWidth().padding(top = 96.dp),
-                    contentAlignment = Alignment.Center,
+    Box(
+        Modifier.fillMaxSize()
+            .background(colors.ground)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // A low screen (a phone in landscape): the dock stands at the side.
+            val side = maxWidth > maxHeight && maxHeight < 480.dp
+            val list: @Composable (Modifier) -> Unit = { modifier ->
+                Column(
+                    modifier
+                        .widthIn(max = MAX_WIDTH)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp)
                 ) {
-                    Text(
-                        stringResource(R.string.nothing_scanned),
-                        style = Type.body,
-                        color = colors.secondary,
-                    )
+                    HomeList(settings, now, draftPages, onContinue, onRetry, onFix, onOpen, time)
+                }
+            }
+            if (side) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        list(Modifier.fillMaxHeight())
+                    }
+                    Dock(onScan, onImport, onSettings, vertical = true)
                 }
             } else {
-                SectionLabel(stringResource(R.string.recently_saved))
-                QuireCard {
-                    settings.recent.forEachIndexed { i, entry ->
-                        if (i > 0) RowDivider(indent = 68.dp)
-                        CardRow(
-                            title = entry.name.removeSuffix(".pdf"),
-                            subtitle =
-                                pluralStringResource(R.plurals.pages, entry.pages, entry.pages) +
-                                    " · " +
-                                    entry.placeName,
-                            icon = { PaperIcon() },
-                            onClick = { onOpen(entry) },
-                            chevron = false,
-                        ) {
-                            StateIcon(entry.state)
-                        }
+                Column(
+                    Modifier.fillMaxHeight().align(Alignment.TopCenter),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    list(Modifier.weight(1f))
+                    Box(Modifier.widthIn(max = MAX_WIDTH)) {
+                        Dock(onScan, onImport, onSettings, vertical = false)
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
         }
-        Dock(onScan = onScan, onImport = onImport, onSettings = onSettings)
     }
 }
 
-/** The amber banner when uploads wait, or the red word when a server refused the password. */
 @Composable
-private fun WaitingBanner(settings: Settings, onRetry: () -> Unit, onSettings: () -> Unit) {
+private fun HomeList(
+    settings: Settings,
+    now: Long,
+    draftPages: Int,
+    onContinue: () -> Unit,
+    onRetry: () -> Unit,
+    onFix: (Recent) -> Unit,
+    onOpen: (Recent) -> Unit,
+    time: LocalTime,
+) {
+    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        AppMark(28)
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.app_name), style = Type.bodyStrong, color = colors.ink)
+    }
+    Text(
+        stringResource(greeting(time)),
+        style = Type.largeTitle,
+        color = colors.ink,
+        modifier = Modifier.padding(top = 18.dp, bottom = 4.dp),
+    )
+    if (draftPages > 0) {
+        // The document being made is never hidden behind Home.
+        QuireCard(Modifier.padding(top = 14.dp)) {
+            CardRow(
+                stringResource(R.string.continue_scan),
+                subtitle = pluralStringResource(R.plurals.pages, draftPages, draftPages),
+                icon = { IconWell(Icons.Rounded.CropFree) },
+                onClick = onContinue,
+                titleColor = colors.tealText,
+            )
+        }
+    }
+    WaitingBanner(settings, onRetry = onRetry, onFix = onFix)
+    if (settings.recent.isEmpty()) {
+        Box(
+            Modifier.fillMaxWidth().padding(vertical = 96.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.nothing_scanned),
+                style = Type.body,
+                color = colors.secondary,
+            )
+        }
+    } else {
+        SectionLabel(stringResource(R.string.recently_saved))
+        QuireCard {
+            settings.recent.forEachIndexed { i, entry ->
+                if (i > 0) RowDivider(indent = 68.dp)
+                CardRow(
+                    title = entry.name.removeSuffix(".pdf"),
+                    subtitle =
+                        listOf(
+                                pluralStringResource(R.plurals.pages, entry.pages, entry.pages),
+                                entry.placeName,
+                                DateUtils.formatSameDayTime(
+                                        entry.savedAt,
+                                        now,
+                                        DateFormat.MEDIUM,
+                                        DateFormat.SHORT,
+                                    )
+                                    .toString(),
+                            )
+                            .joinToString(" · "),
+                    icon = { PaperIcon() },
+                    onClick = { onOpen(entry) },
+                    chevron = false,
+                ) {
+                    StateIcon(entry.state)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(24.dp))
+}
+
+/**
+ * The amber banner when uploads wait, or why one stopped (a refused password, a folder that could
+ * not be made, a full server): a tap opens the place, or tries again.
+ */
+@Composable
+private fun WaitingBanner(settings: Settings, onRetry: () -> Unit, onFix: (Recent) -> Unit) {
     val failed = settings.recent.firstOrNull { it.state == Recent.State.FAILED }
     val waiting = settings.recent.filter { it.state != Recent.State.DONE }
     if (waiting.isEmpty()) return
@@ -136,9 +219,17 @@ private fun WaitingBanner(settings: Settings, onRetry: () -> Unit, onSettings: (
     val subtitle: String
     val onClick: () -> Unit
     if (failed != null) {
-        title = stringResource(R.string.place_refused, failed.placeName)
-        subtitle = stringResource(R.string.place_refused_fix)
-        onClick = onSettings
+        val (problem, fix) =
+            when (failed.problem) {
+                null,
+                Recent.Problem.AUTH -> R.string.place_refused to R.string.place_refused_fix
+                Recent.Problem.FOLDER -> R.string.place_no_folder to R.string.place_folder_fix
+                Recent.Problem.FULL -> R.string.place_full to R.string.tap_to_try_again
+                Recent.Problem.REFUSED -> R.string.place_refused_scan to R.string.tap_to_try_again
+            }
+        title = stringResource(problem, failed.placeName)
+        subtitle = stringResource(fix)
+        onClick = { onFix(failed) }
     } else {
         val places = waiting.map { it.placeName }.distinct()
         title =
@@ -239,55 +330,94 @@ fun AppMark(sizeDp: Int) {
     }
 }
 
-/** Import, the big Scan button, Settings. */
+/** Import, the big Scan button, Settings: in a row at the bottom, or [vertical] at the side. */
 @Composable
-private fun Dock(onScan: () -> Unit, onImport: () -> Unit, onSettings: () -> Unit) {
+private fun Dock(
+    onScan: () -> Unit,
+    onImport: () -> Unit,
+    onSettings: () -> Unit,
+    vertical: Boolean,
+) {
+    if (vertical) {
+        Column(
+            Modifier.fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.SpaceEvenly,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            DockButton(Icons.Rounded.PhotoLibrary, stringResource(R.string.import_photos), onImport)
+            ScanButton(onScan)
+            DockButton(Icons.Rounded.Tune, stringResource(R.string.settings), onSettings)
+        }
+        return
+    }
     Row(
-        Modifier.fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 28.dp, end = 28.dp, bottom = 14.dp, top = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 14.dp, top = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
-        DockButton(Icons.Rounded.PhotoLibrary, stringResource(R.string.import_photos), onImport)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val scan = stringResource(R.string.scan)
-            Box(
-                Modifier.shadow(
-                        14.dp,
-                        CircleShape,
-                        ambientColor = colors.teal,
-                        spotColor = colors.teal,
-                    )
-                    .size(84.dp)
-                    .clip(CircleShape)
-                    .background(colors.teal)
-                    .clickable(role = Role.Button, onClick = onScan)
-                    .semantics { contentDescription = scan },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.CropFree,
-                    null,
-                    tint = if (colors.ground == Color.Black) Color.Black else Color.White,
-                    modifier = Modifier.size(36.dp),
+        DockButton(
+            Icons.Rounded.PhotoLibrary,
+            stringResource(R.string.import_photos),
+            onImport,
+            Modifier.padding(bottom = 22.dp),
+        )
+        ScanButton(onScan)
+        DockButton(
+            Icons.Rounded.Tune,
+            stringResource(R.string.settings),
+            onSettings,
+            Modifier.padding(bottom = 22.dp),
+        )
+    }
+}
+
+/** The big teal Scan button with its word below. */
+@Composable
+private fun ScanButton(onScan: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val scan = stringResource(R.string.scan)
+        Box(
+            Modifier.shadow(
+                    14.dp,
+                    CircleShape,
+                    ambientColor = colors.teal,
+                    spotColor = colors.teal,
                 )
-            }
-            Text(
-                scan,
-                style = Type.bodyStrong,
-                color = colors.ink,
-                modifier = Modifier.padding(top = 8.dp),
+                .size(84.dp)
+                .clip(CircleShape)
+                .background(colors.teal)
+                .clickable(role = Role.Button, onClick = onScan)
+                .semantics { contentDescription = scan },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.CropFree,
+                null,
+                tint = colors.onTeal,
+                modifier = Modifier.size(36.dp),
             )
         }
-        DockButton(Icons.Rounded.Tune, stringResource(R.string.settings), onSettings)
+        Text(
+            scan,
+            style = Type.bodyStrong,
+            color = colors.ink,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics {},
+        )
     }
 }
 
 @Composable
-private fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun DockButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        Modifier.padding(bottom = 22.dp)
+        modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(6.dp),
@@ -299,6 +429,12 @@ private fun DockButton(icon: ImageVector, label: String, onClick: () -> Unit) {
         ) {
             Icon(icon, null, tint = colors.ink, modifier = Modifier.size(24.dp))
         }
-        Text(label, style = Type.label, color = colors.ink, modifier = Modifier.padding(top = 6.dp))
+        Text(
+            label,
+            style = Type.label,
+            color = colors.ink,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }

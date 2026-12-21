@@ -6,20 +6,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +43,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -70,11 +74,11 @@ fun CornersScreen(
     var quad by remember(page.id) { mutableStateOf(page.quad ?: Quad.WHOLE) }
     var whole by remember(page.id) { mutableStateOf(page.quad == null) }
     var dragging by remember { mutableStateOf<Int?>(null) }
+    var detecting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val cornersDescription = stringResource(R.string.corners_description)
 
-    Column(
-        Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()
-    ) {
+    Ground(color = Color.Black, maxWidth = Dp.Infinity) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -91,31 +95,33 @@ fun CornersScreen(
             PhotoQuad(scanner, page, Modifier.fillMaxSize().padding(28.dp)) { image, fit ->
                 val corners = quad.inside(fit)
                 Canvas(
-                    Modifier.fillMaxSize().pointerInput(fit) {
-                        detectDragGestures(
-                            onDragStart = { start ->
-                                val near =
-                                    quad.inside(fit).withIndex().minBy { (_, p) ->
-                                        hypot(p.x - start.x, p.y - start.y)
-                                    }
-                                dragging =
-                                    near.index.takeIf {
-                                        hypot(near.value.x - start.x, near.value.y - start.y) <
-                                            48.dp.toPx()
-                                    }
-                            },
-                            onDragEnd = { dragging = null },
-                            onDragCancel = { dragging = null },
-                        ) { change, amount ->
-                            val index = dragging ?: return@detectDragGestures
-                            change.consume()
-                            val current = quad.points[index]
-                            val x = (current.x + amount.x / fit.width).coerceIn(0f, 1f)
-                            val y = (current.y + amount.y / fit.height).coerceIn(0f, 1f)
-                            quad = quad.with(index, Point(x, y))
-                            whole = false
+                    Modifier.fillMaxSize()
+                        .semantics { contentDescription = cornersDescription }
+                        .pointerInput(fit) {
+                            detectDragGestures(
+                                onDragStart = { start ->
+                                    val near =
+                                        quad.inside(fit).withIndex().minBy { (_, p) ->
+                                            hypot(p.x - start.x, p.y - start.y)
+                                        }
+                                    dragging =
+                                        near.index.takeIf {
+                                            hypot(near.value.x - start.x, near.value.y - start.y) <
+                                                48.dp.toPx()
+                                        }
+                                },
+                                onDragEnd = { dragging = null },
+                                onDragCancel = { dragging = null },
+                            ) { change, amount ->
+                                val index = dragging ?: return@detectDragGestures
+                                change.consume()
+                                val current = quad.points[index]
+                                val x = (current.x + amount.x / fit.width).coerceIn(0f, 1f)
+                                val y = (current.y + amount.y / fit.height).coerceIn(0f, 1f)
+                                quad = quad.with(index, Point(x, y))
+                                whole = false
+                            }
                         }
-                    }
                 ) {
                     drawQuad(corners, EDGE, 2.5.dp.toPx(), fill = 0.12f)
                     corners.forEachIndexed { i, p ->
@@ -128,16 +134,23 @@ fun CornersScreen(
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier.widthIn(max = MAX_WIDTH)
+                .fillMaxWidth()
+                .align(Alignment.CenterHorizontally)
+                .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Pill(Icons.Rounded.Crop, stringResource(R.string.whole_photo)) {
                 quad = Quad.WHOLE
                 whole = true
             }
-            Pill(Icons.Rounded.AutoFixHigh, stringResource(R.string.detect_again)) {
+            // Detect again is also the way back to the corners found at first (spec: Reset).
+            Pill(Icons.Rounded.AutoFixHigh, stringResource(R.string.detect_again), detecting) {
+                if (detecting) return@Pill
+                detecting = true
                 scope.launch {
                     val found = runCatching { scanner.detect(page) }.getOrNull()
+                    detecting = false
                     if (found == null) {
                         onNoPage()
                     } else {
@@ -213,20 +226,35 @@ fun TextAction(text: String, color: Color, onClick: () -> Unit) {
 private fun androidx.compose.foundation.layout.RowScope.Pill(
     icon: ImageVector,
     text: String,
+    busy: Boolean = false,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier.weight(1f)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = 0.14f))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        if (busy) {
+            CircularProgressIndicator(
+                Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = Color.White,
+            )
+        } else {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        }
         Spacer(Modifier.width(6.dp))
-        Text(text, style = Type.label.copy(fontSize = Type.caption.fontSize), color = Color.White)
+        Text(
+            text,
+            style = Type.label.copy(fontSize = Type.caption.fontSize),
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

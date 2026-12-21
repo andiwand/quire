@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -28,17 +29,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FlashOff
@@ -70,9 +76,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -90,6 +101,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.math.hypot
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.opencv.core.CvType
 import org.opencv.core.Mat
@@ -114,6 +126,10 @@ fun CameraScreen(
     onPhotos: () -> Unit,
 ) {
     val context = LocalContext.current
+    // An emulator or a device without a camera; or a camera that does not start.
+    var available by remember {
+        mutableStateOf(context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
+    }
     fun allowed() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
@@ -124,7 +140,9 @@ fun CameraScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             granted = it
         }
-    LaunchedEffect(Unit) { if (!granted) permission.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(Unit) {
+        if (available && !granted) permission.launch(Manifest.permission.CAMERA)
+    }
     // After "Don't allow" twice the system asks no more: then the button opens the app's settings.
     fun allow() {
         val activity = context as Activity
@@ -139,39 +157,66 @@ fun CameraScreen(
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (granted) {
-            LiveCamera(
-                scanner,
-                pages,
-                documentLook,
-                autoShot,
-                retake,
-                onPhoto,
-                onDone,
-                onClose,
-                onPhotos,
-            )
-        } else {
-            NoCamera(onAllow = ::allow, onClose, onPhotos)
+        when {
+            !available -> NoCamera(null, onClose, onPhotos)
+            granted ->
+                LiveCamera(
+                    scanner,
+                    pages,
+                    documentLook,
+                    autoShot,
+                    retake,
+                    onPhoto,
+                    onDone,
+                    onClose,
+                    onPhotos,
+                    onUnavailable = { available = false },
+                )
+            else -> NoCamera(onAllow = ::allow, onClose, onPhotos)
         }
     }
 }
 
+/**
+ * No camera: not allowed ([onAllow] asks), or none on this device ([onAllow] null, spec/flow.md:
+ * "The camera is not available here."). Photos can be imported instead.
+ */
 @Composable
-private fun NoCamera(onAllow: () -> Unit, onClose: () -> Unit, onPhotos: () -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp)) {
-        CameraTopBar(flash = null, onFlash = {}, onClose = onClose, onPhotos = onPhotos)
-        Spacer(Modifier.weight(1f))
-        Text(
-            stringResource(R.string.camera_needed),
-            style = Type.body,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(20.dp))
-        PrimaryButton(stringResource(R.string.allow_camera), onAllow)
-        Spacer(Modifier.weight(1f))
+private fun NoCamera(onAllow: (() -> Unit)?, onClose: () -> Unit, onPhotos: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(20.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        CameraTopBar(flash = null, onFlash = {}, onClose = onClose, onPhotos = null)
+        Spacer(Modifier.height(48.dp))
+        Column(
+            Modifier.widthIn(max = MAX_WIDTH).align(Alignment.CenterHorizontally),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(
+                    if (onAllow == null) R.string.camera_unavailable else R.string.camera_needed
+                ),
+                style = Type.body,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(20.dp))
+            if (onAllow != null) {
+                PrimaryButton(stringResource(R.string.allow_camera), onAllow)
+                Spacer(Modifier.height(10.dp))
+                SecondaryButton(stringResource(R.string.import_photos_button), onPhotos)
+            } else {
+                PrimaryButton(
+                    stringResource(R.string.import_photos_button),
+                    onPhotos,
+                    icon = Icons.Rounded.PhotoLibrary,
+                )
+            }
+        }
     }
 }
 
@@ -186,6 +231,7 @@ private fun LiveCamera(
     onDone: () -> Unit,
     onClose: () -> Unit,
     onPhotos: () -> Unit,
+    onUnavailable: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -205,6 +251,8 @@ private fun LiveCamera(
     var taking by remember { mutableStateOf(false) }
     // After a shot, the next one waits until the page moved (the next page is put down).
     var armed by remember { mutableStateOf(true) }
+    // When the last photo was taken, for the word "Taken".
+    var takenAt by remember { mutableStateOf<Long?>(null) }
     val whiteFlash = remember { Animatable(0f) }
     val currentAutoShot by rememberUpdatedState(autoShot)
     val currentOnPhoto by rememberUpdatedState(onPhoto)
@@ -214,7 +262,6 @@ private fun LiveCamera(
         if (taking) return
         taking = true
         armed = false
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
             whiteFlash.snapTo(0.7f)
             whiteFlash.animateTo(0f, tween(260))
@@ -229,6 +276,9 @@ private fun LiveCamera(
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     taking = false
+                    // A short tap in the hand: the page is taken.
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    takenAt = SystemClock.uptimeMillis()
                     currentOnPhoto(file)
                     if (retake) currentOnDone()
                 }
@@ -267,7 +317,22 @@ private fun LiveCamera(
             if (progress >= 1f && currentAutoShot && armed) shoot()
         }
         controller.setImageAnalysisAnalyzer(executor, finder)
-        controller.bindToLifecycle(lifecycleOwner)
+        try {
+            controller.bindToLifecycle(lifecycleOwner)
+        } catch (e: IllegalStateException) {
+            onUnavailable()
+        }
+        // A camera that does not start (no back camera, or it is in use and broken) is said as
+        // none, not a black screen.
+        controller.initializationFuture.addListener(
+            {
+                val started =
+                    runCatching { controller.initializationFuture.get() }.isSuccess &&
+                        controller.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+                if (!started) onUnavailable()
+            },
+            ContextCompat.getMainExecutor(context),
+        )
         onDispose {
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
@@ -291,7 +356,7 @@ private fun LiveCamera(
         )
         outline?.let { PageOutline(it) }
         Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = whiteFlash.value)))
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 CameraTopBar(
                     flash = flash,
@@ -301,17 +366,30 @@ private fun LiveCamera(
                 )
             }
             Spacer(Modifier.weight(1f))
+            // "Taken" for a moment after a shot; then what the camera sees.
+            val taken = takenAt
+            LaunchedEffect(taken) {
+                if (taken != null) {
+                    delay(TAKEN_MS)
+                    takenAt = null
+                }
+            }
             val hint =
                 when {
+                    taken != null -> stringResource(R.string.taken)
                     outline == null -> stringResource(R.string.looking_for_page)
-                    else -> stringResource(R.string.hold_still)
+                    autoShot -> stringResource(R.string.hold_still)
+                    else -> stringResource(R.string.tap_shutter)
                 }
             Text(
                 hint,
                 style = Type.label.copy(fontSize = Type.caption.fontSize),
                 color = Color.Black,
+                textAlign = TextAlign.Center,
                 modifier =
                     Modifier.align(Alignment.CenterHorizontally)
+                        .padding(horizontal = 24.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                         .clip(RoundedCornerShape(50))
                         .background(Color.White.copy(alpha = 0.92f))
                         .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -323,20 +401,28 @@ private fun LiveCamera(
             ) {
                 Box(Modifier.weight(1f).height(72.dp), contentAlignment = Alignment.CenterStart) {
                     pages.lastOrNull()?.let { last ->
-                        PagePicture(
-                            scanner,
-                            last,
-                            last.lookIn(documentLook),
-                            side = 240,
-                            modifier =
-                                Modifier.size(width = 48.dp, height = 64.dp)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .clickable(onClick = onDone),
-                        )
-                        Badge(
-                            pages.size,
-                            Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = (-6).dp),
-                        )
+                        val description =
+                            pluralStringResource(R.plurals.pages_taken, pages.size, pages.size)
+                        // The badge sits on the corner of the thumbnail.
+                        Box(
+                            Modifier.clearAndSetSemantics {
+                                    contentDescription = description
+                                    role = Role.Button
+                                }
+                                .clickable(onClick = onDone)
+                        ) {
+                            PagePicture(
+                                scanner,
+                                last,
+                                last.lookIn(documentLook),
+                                side = 240,
+                                modifier =
+                                    Modifier.padding(top = 8.dp, end = 8.dp)
+                                        .size(width = 48.dp, height = 64.dp)
+                                        .clip(RoundedCornerShape(5.dp)),
+                            )
+                            Badge(pages.size, Modifier.align(Alignment.TopEnd))
+                        }
                     }
                 }
                 Shutter(progress, onClick = ::shoot)
@@ -348,7 +434,9 @@ private fun LiveCamera(
                             color = Color.Black,
                             maxLines = 1,
                             modifier =
-                                Modifier.clip(RoundedCornerShape(50))
+                                Modifier.heightIn(min = 48.dp)
+                                    .wrapContentHeight()
+                                    .clip(RoundedCornerShape(50))
                                     .background(Color.White)
                                     .clickable(
                                         role = Role.Button,
@@ -368,7 +456,8 @@ private fun CameraTopBar(
     flash: Boolean?,
     onFlash: () -> Unit,
     onClose: () -> Unit,
-    onPhotos: () -> Unit,
+    /** Null: no Photos button (the screen without a camera has its own). */
+    onPhotos: (() -> Unit)?,
 ) {
     val buttonColors =
         IconButtonDefaults.iconButtonColors(
@@ -380,25 +469,29 @@ private fun CameraTopBar(
             Icon(Icons.Rounded.Close, stringResource(R.string.close))
         }
         Spacer(Modifier.weight(1f))
-        Row(
-            Modifier.clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.16f))
-                .clickable(role = Role.Button, onClick = onPhotos)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Rounded.PhotoLibrary,
-                null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                stringResource(R.string.photos),
-                style = Type.label.copy(fontSize = Type.caption.fontSize),
-                color = Color.White,
-            )
+        if (onPhotos != null) {
+            Row(
+                Modifier.heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .clickable(role = Role.Button, onClick = onPhotos)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Rounded.PhotoLibrary,
+                    null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.photos),
+                    style = Type.label.copy(fontSize = Type.caption.fontSize),
+                    color = Color.White,
+                    maxLines = 1,
+                )
+            }
         }
         if (flash != null) {
             Spacer(Modifier.width(10.dp))
@@ -471,6 +564,9 @@ private fun PageOutline(outline: Outline) {
 }
 
 private val TEAL_EDGE = Color(0xFF3FD1BF)
+
+/** How long "Taken" shows after a shot, in ms. */
+private const val TAKEN_MS = 1200L
 
 /** How long the page must be still for the shot, in ms (spec/flow.md: 1 s). */
 private const val HOLD_MS = 1000L

@@ -88,21 +88,31 @@ struct ScanFlowView: View {
     }
 }
 
-/// The top bar of the flow's light screens: a round back button and something at the end.
+/// The top bar of the flow's light screens: a round button that closes the scan (a cross) or goes
+/// back (a chevron), and something at the end.
 struct FlowTopBar<Trailing: View>: View {
+    /// True: the button closes the scan; false: it goes back to the screen before.
+    var closes = true
     var back: () -> Void
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
         HStack {
             Button(action: back) {
-                Image(systemName: "chevron.left")
+                Image(systemName: closes ? "xmark" : "chevron.left")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.ink)
                     .frame(width: 36, height: 36)
                     .background(Color.card, in: Circle())
+                    // It looks 36 points large; a finger hits it in 44.
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("Back"))
+            .padding(.leading, -4)
+            .accessibilityLabel(closes ? Text("Close") : Text("Back"))
+            .accessibilityShowsLargeContentViewer {
+                closes ? Label("Close", systemImage: "xmark") : Label("Back", systemImage: "chevron.left")
+            }
             Spacer()
             trailing
         }

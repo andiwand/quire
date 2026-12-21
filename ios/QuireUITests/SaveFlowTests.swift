@@ -14,6 +14,10 @@ final class SaveFlowTests: XCTestCase {
         let name = app.textViews["name"].exists ? app.textViews["name"] : app.textFields["name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         XCTAssertEqual(name.value as? String, "2026-12-21 Brightline Energy Invoice")
+        // Return ends the editing; it does not put a new line into the name.
+        name.tap()
+        name.typeText("\n")
+        XCTAssertEqual(name.value as? String, "2026-12-21 Brightline Energy Invoice")
         app.buttons["place-phone"].tap()
         app.buttons["Save · 3 pages"].tap()
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 60))

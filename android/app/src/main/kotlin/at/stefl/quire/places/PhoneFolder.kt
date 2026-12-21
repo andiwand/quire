@@ -1,8 +1,10 @@
 package at.stefl.quire.places
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -54,7 +56,8 @@ object Share {
     /** The folder of the PDFs being shared (cleared before each share). */
     fun folder(context: Context) = File(context.cacheDir, "share")
 
-    fun intent(context: Context, files: List<File>): Intent {
+    /** The share sheet; with [tellChosen], [ShareReceiver] hears when an app is picked. */
+    fun intent(context: Context, files: List<File>, tellChosen: Boolean = false): Intent {
         val uris = files.map {
             FileProvider.getUriForFile(context, "${context.packageName}.files", it)
         }
@@ -67,6 +70,18 @@ object Share {
             }
         send.type = "application/pdf"
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        return Intent.createChooser(send, null)
+        if (!tellChosen) return Intent.createChooser(send, null)
+        // Mutable: the share sheet adds the app that was picked.
+        val flags =
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+        val callback =
+            PendingIntent.getBroadcast(
+                context,
+                0,
+                Intent(context, ShareReceiver::class.java).setPackage(context.packageName),
+                flags,
+            )
+        return Intent.createChooser(send, null, callback.intentSender)
     }
 }

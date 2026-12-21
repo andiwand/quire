@@ -1,14 +1,10 @@
 package at.stefl.quire.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,13 +23,7 @@ import at.stefl.quire.R
 /** The first start: what the app does, and Start scanning (spec/flow.md, 1). */
 @Composable
 fun WelcomeScreen(onStart: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize()
-            .background(colors.ground)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 22.dp)
-    ) {
+    Ground(Modifier.padding(horizontal = 22.dp)) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,

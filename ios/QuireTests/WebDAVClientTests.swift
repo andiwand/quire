@@ -7,12 +7,15 @@ final class FakeDAV: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var paths: Set<String> = []
     nonisolated(unsafe) private static var log: [String] = []
+    /// A full server: every PUT is answered with 507.
+    nonisolated(unsafe) private static var full = false
     static let password = "app-password"
 
-    static func reset(_ existing: Set<String>) {
+    static func reset(_ existing: Set<String>, full: Bool = false) {
         lock.withLock {
             paths = existing
             log = []
+            Self.full = full
         }
     }
 
@@ -44,6 +47,9 @@ final class FakeDAV: URLProtocol, @unchecked Sendable {
                 Self.paths.insert(trimmed)
                 return 201
             case "PUT":
+                if Self.full { return 507 }
+                // As a real server: no file in a folder that is not there.
+                guard Self.paths.contains(String(trimmed[..<trimmed.lastIndex(of: "/")!])) else { return 409 }
                 Self.paths.insert(trimmed)
                 return 201
             default: return 405
@@ -115,5 +121,72 @@ final class WebDAVClientTests: XCTestCase {
         let name = try await client().upload(file, folder: ["Scans"], name: "2026-12-21 Scan")
         XCTAssertEqual(name, "2026-12-21 Scan 3.pdf")
         XCTAssertEqual(FakeDAV.requests.last, "PUT \(base)/Scans/2026-12-21 Scan 3.pdf")
+    }
+}
+
+
+/// The queue with a server behind it: a folder that went away, a server that keeps refusing.
+@MainActor
+final class UploadQueueTests: XCTestCase {
+    private let base = "/remote.php/dav/files/maria"
+    private let place = Place(kind: .nextcloud, name: "Nextcloud", address: "https://cloud.example.com", user: "maria", folder: "Scans")
+
+    private func queue(refusals: Int? = nil) throws -> (UploadQueue, RecentStore, UUID) {
+        let suite = "at.stefl.quire.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        let directory = URL.temporaryDirectory.appending(path: "QueueTest-\(UUID().uuidString)", directoryHint: .isDirectory)
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let entry = Recent(name: "Scan", pages: 1, destination: place.id.uuidString, placeName: place.name, state: .waiting, date: .now)
+        let recents = RecentStore(defaults: defaults, entries: [entry])
+        let item = QueuedUpload(id: entry.id, name: entry.name, placeID: place.id, nextTry: .now, refusals: refusals)
+        let queue = UploadQueue(
+            directory: directory, places: PlaceStore(defaults: defaults, places: [place]), recents: recents, items: [item],
+            session: FakeDAV.session, password: { _ in FakeDAV.password })
+        try Data("%PDF-1.7".utf8).write(to: queue.file(of: item))
+        return (queue, recents, entry.id)
+    }
+
+    func testAFolderThatIsGoneIsMadeAgain() async throws {
+        FakeDAV.reset([base])
+        let (queue, recents, id) = try queue()
+        await queue.run()
+        XCTAssertEqual(
+            FakeDAV.requests,
+            [
+                "PROPFIND \(base)/Scans/Scan.pdf", "PUT \(base)/Scans/Scan.pdf", "PROPFIND \(base)/Scans/",
+                "PROPFIND \(base)/Scans/", "MKCOL \(base)/Scans/", "PROPFIND \(base)/Scans/Scan.pdf",
+                "PUT \(base)/Scans/Scan.pdf",
+            ])
+        XCTAssertTrue(queue.items.isEmpty)
+        XCTAssertEqual(recents.entries.first { $0.id == id }?.state, .done)
+    }
+
+    func testAFullServerIsTriedAgainAndThenSaysWhy() async throws {
+        FakeDAV.reset([base, "\(base)/Scans"], full: true)
+        let (first, firstRecents, firstID) = try queue()
+        await first.run()
+        XCTAssertEqual(first.items.first?.refusals, 1)
+        XCTAssertNil(first.problem(firstID))
+        XCTAssertEqual(firstRecents.entries.first?.state, .waiting)
+
+        let (last, recents, id) = try queue(refusals: RetrySchedule.maxRefusals - 1)
+        await last.run()
+        XCTAssertEqual(last.problem(id), .full)
+        XCTAssertEqual(recents.entries.first?.state, .failed)
+        // The PDF stays until the user tries again.
+        XCTAssertTrue(FileManager.default.fileExists(atPath: last.file(of: last.items[0]).path))
+    }
+
+    func testOnlyRefusalsStop() {
+        XCTAssertEqual(UploadProblem(.status(507)), .full)
+        XCTAssertEqual(UploadProblem(.folder), .folder)
+        XCTAssertEqual(UploadProblem(.status(405)), .refused)
+        XCTAssertEqual(UploadProblem(.moved), .refused)
+        XCTAssertNil(UploadProblem(.status(503)))
+        XCTAssertNil(UploadProblem(.noAnswer))
+        XCTAssertNil(UploadProblem(.auth))
     }
 }

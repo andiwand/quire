@@ -1,13 +1,17 @@
+import PhotosUI
 import SwiftUI
 
 /// One page: the page large, swiped between pages, with five tools in a floating bar. Always dark.
 struct OnePageView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var flow: Flow
     @State var current: UUID
-    @State private var removed: (page: DraftPage, index: Int)?
     @State private var cameraMissing = false
+    @State private var picking = false
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var discarding = false
 
     private var draft: Draft { flow.draft }
     private var index: Int { draft.pages.firstIndex { $0.id == current } ?? 0 }
@@ -21,10 +25,10 @@ struct OnePageView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                 Spacer()
-                Color.clear.frame(width: 36, height: 36)
+                Color.clear.frame(width: 44, height: 44)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
             TabView(selection: $current) {
                 ForEach(draft.pages) { page in
                     PageImage(request: draft.render(page, maxSide: 1600))
@@ -35,9 +39,7 @@ struct OnePageView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            if let removed {
-                undo(removed)
-            }
+            UndoToast(flow: flow) { id in current = id }
             tools
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -46,8 +48,30 @@ struct OnePageView: View {
         .background(Color.darkGround.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.dark)
+        // A page replaced or removed: show the one now in its place.
+        .onChange(of: draft.pages.map(\.id)) { old, new in
+            guard !new.contains(current), !new.isEmpty, let at = old.firstIndex(of: current) else { return }
+            current = new[min(at, new.count - 1)]
+        }
         .alert("The camera is not available here.", isPresented: $cameraMissing) {
-            Button("OK", role: .cancel) {}
+            Button("Choose a photo") { picking = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Choose a photo you already took for this page instead.")
+        }
+        .photosPicker(isPresented: $picking, selection: $pickerItem, matching: .images, photoLibrary: .shared())
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            pickerItem = nil
+            let id = current
+            Task {
+                if let page = await draft.page(from: item) { draft.replace(id, with: [page]) }
+            }
+        }
+        .confirmationDialog("Discard this scan?", isPresented: $discarding, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { model.closeFlow() }
+        } message: {
+            Text("This is the only page. Without it, nothing is left to save.")
         }
     }
 
@@ -68,6 +92,8 @@ struct OnePageView: View {
                 toolLabel("Look", symbol: "camera.filters", color: Color(white: 0.11))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("Look"))
+            .accessibilityShowsLargeContentViewer { Label("Look", systemImage: "camera.filters") }
             tool("Retake", symbol: "camera") {
                 if VisionKitCamera.isAvailable { flow.camera = .retake(current) } else { cameraMissing = true }
             }
@@ -86,54 +112,32 @@ struct OnePageView: View {
     private func tool(
         _ title: LocalizedStringKey, symbol: String, color: Color = Color(white: 0.11), action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) { toolLabel(title, symbol: symbol, color: color) }.buttonStyle(.plain)
+        Button(action: action) { toolLabel(title, symbol: symbol, color: color) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(title))
+            .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
     }
 
+    /// The symbol with its word; at the largest text sizes the symbol alone, and a long press
+    /// shows the word large.
     private func toolLabel(_ title: LocalizedStringKey, symbol: String, color: Color) -> some View {
         VStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 19, weight: .regular))
-            Text(title).font(.caption2.weight(.semibold))
+            if !typeSize.isAccessibilitySize {
+                Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
         }
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, minHeight: 44)
         .contentShape(Rectangle())
     }
 
+    /// The only page is not removed without a question: the scan would be gone.
     private func delete() {
-        let next = draft.pages.indices.contains(index + 1) ? draft.pages[index + 1].id : (index > 0 ? draft.pages[index - 1].id : nil)
-        guard let gone = draft.remove(current) else { return }
-        guard let next else {
-            // The last page is gone: nothing is left to save.
-            model.closeFlow()
-            return
+        if draft.pages.count <= 1 {
+            discarding = true
+        } else {
+            flow.removePage(current)
         }
-        current = next
-        withAnimation { removed = gone }
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            withAnimation { if removed?.page.id == gone.page.id { removed = nil } }
-        }
-    }
-
-    private func undo(_ removed: (page: DraftPage, index: Int)) -> some View {
-        HStack {
-            Text("Page removed").foregroundStyle(.white)
-            Spacer()
-            Button("Undo") {
-                draft.restore(removed.page, at: removed.index)
-                current = removed.page.id
-                withAnimation { self.removed = nil }
-            }
-            .fontWeight(.semibold)
-            .foregroundStyle(Color(red: 0.18, green: 0.75, blue: 0.68))
-        }
-        .font(.subheadline)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(Color.black, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
-        .frame(maxWidth: 480)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }

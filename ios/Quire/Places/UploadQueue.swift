@@ -14,6 +14,34 @@ struct QueuedUpload: Codable, Identifiable, Hashable, Sendable {
     var nextTry: Date
     /// The server did not accept the password: it waits for the user (spec/places.md).
     var authFailed = false
+    /// How often the server answered but did not take the file; nil (none) in older queues.
+    var refusals: Int?
+    /// Why it stopped after `RetrySchedule.maxRefusals` refusals: it waits for the user.
+    var problem: UploadProblem?
+
+    /// Not tried by itself any more: the password was refused, or the server kept refusing.
+    var stopped: Bool { authFailed || problem != nil }
+}
+
+/// Why the server did not take a scan (spec/places.md, "The upload queue").
+enum UploadProblem: String, Codable, Sendable {
+    /// The folder is gone and could not be made again.
+    case folder
+    /// The server has no room (507).
+    case full
+    /// Any other answer that is not a password or a passing problem.
+    case refused
+
+    /// The problem behind a failed upload, or nil if it passes by itself (no network, a 5xx).
+    init?(_ failure: WebDAVClient.Failure) {
+        switch failure {
+        case .auth, .noAnswer: return nil
+        case .folder: self = .folder
+        case .status(507): self = .full
+        case .status(500..<600): return nil
+        case .moved, .status: self = .refused
+        }
+    }
 }
 
 /// The uploads (spec/places.md, "The upload queue"). Each PDF is kept in the app's own storage
@@ -33,22 +61,36 @@ final class UploadQueue {
     /// False in the demo mode: nothing goes out.
     @ObservationIgnored private let uploads: Bool
     @ObservationIgnored private var running = false
-    /// The uploads being sent now, so that no file goes up twice.
-    @ObservationIgnored private var sending: Set<UUID> = []
+    /// The uploads being sent now, so that no file goes up twice; the screens show them as trying.
+    private(set) var sending: Set<UUID> = []
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private let monitor = NWPathMonitor()
     @ObservationIgnored private var online = true
+    @ObservationIgnored private let session: URLSession
+    @ObservationIgnored private let password: @MainActor (UUID) -> String?
 
-    init(directory: URL, places: PlaceStore, recents: RecentStore, uploads: Bool = true, items: [QueuedUpload]? = nil) {
+    init(
+        directory: URL, places: PlaceStore, recents: RecentStore, uploads: Bool = true, items: [QueuedUpload]? = nil,
+        session: URLSession = WebDAVClient.session, password: @escaping @MainActor (UUID) -> String? = Keychain.password(for:)
+    ) {
         self.directory = directory
         self.places = places
         self.recents = recents
         self.uploads = uploads
+        self.session = session
+        self.password = password
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         self.items =
             items ?? (try? Data(contentsOf: directory.appending(path: "queue.json"))).flatMap {
                 try? JSONDecoder().decode([QueuedUpload].self, from: $0)
             } ?? []
+        // An entry that waits for an upload the queue no longer has would wait forever.
+        let queued = Set(self.items.map(\.id))
+        for entry in recents.entries where entry.state != .done && Destination(key: entry.destination) != .phone
+            && !queued.contains(entry.id)
+        {
+            recents.remove(entry.id)
+        }
         guard uploads else { return }
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
@@ -58,6 +100,15 @@ final class UploadQueue {
     }
 
     func waiting(for placeID: UUID) -> [QueuedUpload] { items.filter { $0.placeID == placeID } }
+
+    /// Whether an upload is being tried now.
+    var trying: Bool { !sending.isEmpty }
+
+    /// Whether the server of the place refused the password of the upload with this id.
+    func refused(_ id: UUID) -> Bool { items.first { $0.id == id }?.authFailed == true }
+
+    /// Why the server kept refusing the upload with this id, once it stopped.
+    func problem(_ id: UUID) -> UploadProblem? { items.first { $0.id == id }?.problem }
 
     func file(of item: QueuedUpload) -> URL { directory.appending(path: "\(item.id.uuidString).pdf") }
 
@@ -73,11 +124,14 @@ final class UploadQueue {
         return uploaded
     }
 
-    /// Tries every upload now, also the ones whose password was refused (the user asked).
-    func retryNow() async {
-        for index in items.indices {
+    /// Tries every upload now, or those of one place, also the ones that stopped (the user asked,
+    /// or changed the place).
+    func retryNow(placeID: UUID? = nil) async {
+        for index in items.indices where placeID == nil || items[index].placeID == placeID {
             items[index].nextTry = .now
             items[index].authFailed = false
+            items[index].refusals = nil
+            items[index].problem = nil
         }
         await run()
     }
@@ -90,7 +144,7 @@ final class UploadQueue {
             running = false
             scheduleNext()
         }
-        for item in items where !item.authFailed && item.nextTry <= .now {
+        for item in items where !item.stopped && item.nextTry <= .now {
             await attempt(item.id)
         }
     }
@@ -106,9 +160,13 @@ final class UploadQueue {
         }
     }
 
-    /// Forgets the uploads to a place that is removed, with their files.
+    /// Forgets the uploads to a place that is removed, with their files and their entries in
+    /// Recently saved: those scans are gone (or were shared first).
     func remove(placeID: UUID) {
-        for item in items where item.placeID == placeID { try? FileManager.default.removeItem(at: file(of: item)) }
+        for item in items where item.placeID == placeID {
+            try? FileManager.default.removeItem(at: file(of: item))
+            recents.remove(item.id)
+        }
         items.removeAll { $0.placeID == placeID }
     }
 
@@ -121,15 +179,28 @@ final class UploadQueue {
         sending.insert(id)
         defer { sending.remove(id) }
         do throws(WebDAVClient.Failure) {
-            let client = try WebDAVClient(place: place, password: Keychain.password(for: place.id) ?? "")
+            let client = try WebDAVClient(place: place, password: password(place.id) ?? "", session: session)
             let folder = WebDAVAddress.folderComponents(place.folder)
             let fileName: String
             do throws(WebDAVClient.Failure) {
                 fileName = try await client.upload(file(of: item), folder: folder, name: item.name)
             } catch .status(let status) where status == 404 || status == 409 {
-                // The folder went away on the server: make it again, then upload.
-                try await client.prepare(folder: folder)
-                fileName = try await client.upload(file(of: item), folder: folder, name: item.name)
+                // The folder went away on the server: make it again, as the check does, then
+                // upload once more. A folder that cannot be made is a refusal of the folder.
+                do throws(WebDAVClient.Failure) {
+                    try await client.prepare(folder: folder)
+                } catch .auth {
+                    throw .auth
+                } catch .noAnswer {
+                    throw .noAnswer
+                } catch {
+                    throw .folder
+                }
+                do throws(WebDAVClient.Failure) {
+                    fileName = try await client.upload(file(of: item), folder: folder, name: item.name)
+                } catch .status(let status) where status == 404 || status == 409 {
+                    throw .folder
+                }
             }
             let name = String(fileName.dropLast(4))
             try? FileManager.default.removeItem(at: file(of: item))
@@ -147,6 +218,16 @@ final class UploadQueue {
             } else {
                 items[index].failures += 1
                 items[index].nextTry = .now.addingTimeInterval(RetrySchedule.delay(afterFailures: items[index].failures))
+                if let problem = UploadProblem(error) {
+                    let refusals = (items[index].refusals ?? 0) + 1
+                    items[index].refusals = refusals
+                    // The server keeps answering but not taking the file: it stops and says why.
+                    if RetrySchedule.givesUp(refusals: refusals) {
+                        items[index].problem = problem
+                        recents.update(id) { $0.state = .failed }
+                        return nil
+                    }
+                }
                 recents.update(id) { $0.state = .waiting }
             }
             return nil
@@ -157,14 +238,14 @@ final class UploadQueue {
         defer { self.online = online }
         // The network came back: try everything that waits.
         guard online, !self.online else { return }
-        for index in items.indices where !items[index].authFailed { items[index].nextTry = .now }
+        for index in items.indices where !items[index].stopped { items[index].nextTry = .now }
         Task { await run() }
     }
 
     /// A timer while the app runs, and a background task for when it does not.
     private func scheduleNext() {
         timer?.cancel()
-        guard let next = items.filter({ !$0.authFailed }).map(\.nextTry).min() else {
+        guard let next = items.filter({ !$0.stopped }).map(\.nextTry).min() else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundTask)
             return
         }

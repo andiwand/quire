@@ -1,15 +1,11 @@
 package at.stefl.quire.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,11 +32,10 @@ fun SettingsScreen(
     onPhoneFolder: () -> Unit,
     onPlace: (String?) -> Unit,
     onChange: ((Settings) -> Settings) -> Unit,
+    onMessage: (Int) -> Unit,
     onLink: (Int) -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().background(colors.ground).statusBarsPadding().navigationBarsPadding()
-    ) {
+    Ground {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { BackButton(onBack) }
         Column(
             Modifier.fillMaxWidth()
@@ -120,9 +115,9 @@ fun SettingsScreen(
 
             SectionLabel(stringResource(R.string.text))
             QuireCard {
-                LanguageRow(stringResource(R.string.english), "eng", settings, onChange)
+                LanguageRow(stringResource(R.string.english), "eng", settings, onChange, onMessage)
                 RowDivider()
-                LanguageRow(stringResource(R.string.german), "deu", settings, onChange)
+                LanguageRow(stringResource(R.string.german), "deu", settings, onChange, onMessage)
             }
 
             SectionLabel(stringResource(R.string.names))
@@ -167,19 +162,24 @@ fun SettingsScreen(
 private fun lastUsed(text: String, last: Boolean): String =
     if (last) stringResource(R.string.last_used, text) else text
 
-/** A language to read; the last one cannot be turned off. */
+/** A language to read; the last one cannot be turned off, and the app says why. */
 @Composable
 private fun LanguageRow(
     title: String,
     code: String,
     settings: Settings,
     onChange: ((Settings) -> Settings) -> Unit,
+    onMessage: (Int) -> Unit,
 ) {
     val on = code in settings.languages
     SwitchRow(
         title,
         on,
         { checked ->
+            if (!checked && settings.languages == setOf(code)) {
+                onMessage(R.string.one_language)
+                return@SwitchRow
+            }
             onChange {
                 val languages = if (checked) it.languages + code else it.languages - code
                 if (languages.isEmpty()) it else it.copy(languages = languages)

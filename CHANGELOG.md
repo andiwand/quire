@@ -5,6 +5,20 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- Change the user or password of a place; a refused password, a failed scan and the home banner lead there, and the Saved screen says at once when the password was refused (iOS and Android).
+- Adding a place confirms "Connected", asks before throwing away typed fields, and says server errors as they are (iOS and Android).
+- Uploads make a missing folder on the server again, give up after repeated refusals and say why (Android).
+- Recently saved shows the date and two lines of the name; waiting and failed scans are never dropped, and a removed place takes its waiting scans with it (iOS and Android).
+- Deleting the only page asks first; Undo after deleting a page lasts longer and shows on Pages too (iOS and Android).
+- Import: remove a photo, a hint to adjust the corners, a question before photos are lost (iOS).
+- Retake from a photo replaces the page; without a camera, Retake offers a photo (iOS and Android). A retake of several pages keeps them all (iOS).
+- Open the saved PDF from the Saved screen (iOS). "Searchable" only when text was read, and Share shows Saved only after an app was picked (Android).
+- Zoom into a page with a pinch or a double tap (Android).
+- Back in the camera returns to the pages; without a camera, the camera offers to import photos; with auto capture off the camera says to tap the shutter, and each photo gives a short buzz (Android).
+- An unfinished scan, the open screen and the typed name come back after Android closes the app; a "Continue scan" card on Home (Android).
+- Large text, landscape, tablets and camera cutouts: titles and buttons scale, screens scroll, the dock and grids adapt, nothing sits under the cutout (iOS and Android).
+- Dark mode: readable page numbers and better contrast; no glow behind button labels; larger tap targets; a cross for Close; "Adjust corners" (iOS and Android).
+- VoiceOver and TalkBack: move pages and corners, selected looks and places announced, labelled fields and pages, announcements when text is read or a photo is taken (iOS and Android).
 - The paper is the same white on every page, whatever the light: warm lamps, shadows and the colour the camera saw are divided out, the colours on the page are kept (iOS and Android).
 
 ## iOS 0.1.0 (2026-12-21)

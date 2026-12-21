@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -53,9 +51,7 @@ fun ImportScreen(
     val ready = items.mapNotNull { it.page }
     val found = ready.count { it.found }
     val busy = ready.size < items.size
-    Column(
-        Modifier.fillMaxSize().background(colors.ground).statusBarsPadding().navigationBarsPadding()
-    ) {
+    Ground(maxWidth = GRID_WIDTH) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -92,7 +88,8 @@ fun ImportScreen(
             )
         }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            // 2 columns on a phone, 3 on a tablet or in landscape, as Pages.
+            columns = GridCells.Adaptive(minSize = 150.dp),
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(18.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -21,9 +21,10 @@ extension Color {
 }
 
 extension Font {
-    /// Titles: the heaviest system font, rounded (Manrope in the design is not on the phone).
-    static let largeTitleSoft = Font.system(size: 34, weight: .heavy, design: .rounded)
-    static let titleSoft = Font.system(size: 22, weight: .heavy, design: .rounded)
+    /// Titles: the heaviest system font, rounded (Manrope in the design is not on the phone). They
+    /// grow with the text size of the phone.
+    static let largeTitleSoft = Font.system(.largeTitle, design: .rounded, weight: .heavy)
+    static let titleSoft = Font.system(.title2, design: .rounded, weight: .heavy)
 }
 
 /// The width of the content on an iPad: a centred column.
@@ -45,15 +46,19 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .bold))
+            .font(.body.weight(.bold))
+            .multilineTextAlignment(.center)
             .foregroundStyle(Color.onTeal)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(
-                configuration.isPressed ? Color.tealPressed : Color.teal,
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-            )
+            // The shadow is the button's, not the label's: on the label it glows around the letters.
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(configuration.isPressed ? Color.tealPressed : Color.teal)
+                    .shadow(color: Color.teal.opacity(0.25), radius: 10, y: 4)
+            }
             .opacity(enabled ? 1 : 0.5)
-            .shadow(color: Color.teal.opacity(0.25), radius: 10, y: 4)
     }
 }
 
@@ -61,8 +66,11 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .font(.body.weight(.semibold))
+            .multilineTextAlignment(.center)
             .foregroundStyle(Color.ink)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .opacity(configuration.isPressed ? 0.6 : 1)
@@ -88,10 +96,16 @@ struct AmberBanner: View {
     var title: String
     var detail: String
     var symbol = "icloud.slash"
+    /// An upload is being tried: a spinner in place of the symbol.
+    var trying = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+            if trying {
+                ProgressView().tint(Color.amberInk)
+            } else {
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))
                 Text(detail).font(.footnote)
@@ -113,7 +127,8 @@ struct RowDivider: View {
     }
 }
 
-/// A round button with a symbol, on the dark screens.
+/// A round button with a symbol, on the dark screens. It looks 36 points large, and a finger
+/// hits it in 44.
 struct RoundIconButton: View {
     var symbol: String
     var label: String
@@ -126,8 +141,11 @@ struct RoundIconButton: View {
                 .foregroundStyle(.white)
                 .frame(width: 36, height: 36)
                 .background(.white.opacity(0.14), in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
     }
 }
 

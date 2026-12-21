@@ -20,12 +20,26 @@ data class Recent(
     val savedAt: Long,
     /** The document on the phone (a content URI); null for WebDAV. */
     val uri: String? = null,
+    /** Why the upload stopped ([State.FAILED]); null otherwise. */
+    val problem: Problem? = null,
 ) {
     enum class State {
         DONE,
         WAITING,
-        /** The server did not accept the password: not retried by itself. */
+        /** The upload stopped: not retried by itself ([problem] says why). */
         FAILED,
+    }
+
+    /** Why an upload stopped. */
+    enum class Problem {
+        /** The server did not accept the user or the password. */
+        AUTH,
+        /** The folder is gone and could not be made again. */
+        FOLDER,
+        /** The server has no room for the file. */
+        FULL,
+        /** The server did not take the file, again and again. */
+        REFUSED,
     }
 }
 
@@ -118,6 +132,7 @@ data class Settings(
                 .put("state", r.state.name)
                 .put("savedAt", r.savedAt)
                 .put("uri", r.uri)
+                .put("problem", r.problem?.name)
 
         private fun recent(o: JSONObject) =
             Recent(
@@ -129,6 +144,10 @@ data class Settings(
                 state = Recent.State.valueOf(o.getString("state")),
                 savedAt = o.getLong("savedAt"),
                 uri = o.optStringOrNull("uri"),
+                problem =
+                    Recent.Problem.entries.firstOrNull { it.name == o.optString("problem") }
+                        // Before the problems were kept, a failed upload was a refused password.
+                        ?: Recent.Problem.AUTH.takeIf { o.getString("state") == "FAILED" },
             )
 
         private fun JSONArray?.objects(): List<JSONObject> =

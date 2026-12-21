@@ -56,6 +56,13 @@ final class PlaceStore {
         places.append(place)
     }
 
+    /// The place changed, for example its password: the same id, so its waiting scans follow it.
+    func update(_ place: Place, password: String) {
+        guard let index = places.firstIndex(where: { $0.id == place.id }) else { return }
+        Keychain.setPassword(password, for: place.id)
+        places[index] = place
+    }
+
     func remove(_ id: UUID) {
         Keychain.delete(id)
         places.removeAll { $0.id == id }
@@ -79,7 +86,7 @@ struct Recent: Codable, Identifiable, Hashable, Sendable {
     var fileName: String?
 }
 
-/// The last 20 saved documents.
+/// The last 20 saved documents, and every one that waits or failed (spec/places.md).
 @MainActor @Observable
 final class RecentStore {
     static let limit = 20
@@ -97,7 +104,7 @@ final class RecentStore {
 
     func add(_ entry: Recent) {
         entries.insert(entry, at: 0)
-        if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
+        trim()
     }
 
     func remove(_ id: UUID) { entries.removeAll { $0.id == id } }
@@ -105,6 +112,19 @@ final class RecentStore {
     func update(_ id: UUID, change: (inout Recent) -> Void) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         change(&entries[index])
+        trim()
+    }
+
+    /// Keeps the newest 20 done entries; one that waits or failed stays until it is done, since its
+    /// scan is still on the phone.
+    private func trim() {
+        var done = 0
+        let kept = entries.filter { entry in
+            guard entry.state == .done else { return true }
+            done += 1
+            return done <= Self.limit
+        }
+        if kept.count < entries.count { entries = kept }
     }
 }
 

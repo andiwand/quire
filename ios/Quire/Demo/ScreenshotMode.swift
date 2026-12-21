@@ -9,7 +9,7 @@
         case save = "04-save"
         case importing = "05-import"
         // Not in the store: more screens to look at during the development.
-        case welcome, settings, addPlace = "add-place", onePage = "one-page", saved, waiting, grey, bw
+        case welcome, settings, addPlace = "add-place", onePage = "one-page", saved, waiting, refused, grey, bw
         /// The pages without their text, so it is read as after a scan.
         case read
     }
@@ -72,7 +72,7 @@
                 settings.welcomeSeen = false
             case .settings, .addPlace:
                 model.showSettings()
-            case .pages, .save, .onePage, .saved, .waiting, .grey, .bw, .read:
+            case .pages, .save, .onePage, .saved, .waiting, .refused, .grey, .bw, .read:
                 let flow = Flow(draft: model.newDraft())
                 for kind in [DemoPages.Kind.invoice, .letter, .contract] { add(kind, to: flow.draft, withText: scene != .read) }
                 model.flow = flow
@@ -82,6 +82,7 @@
                 case .onePage: flow.path = [flow.draft.pages[1].id]
                 case .saved: flow.saved = .saved(file, to: nextcloud.label)
                 case .waiting: flow.saved = .waiting(file, for: nextcloud.name)
+                case .refused: flow.saved = .refused(file, place: nextcloud.name, id: nextcloud.id)
                 case .grey: flow.draft.look = .grey
                 case .bw: flow.draft.look = .bw
                 default: break

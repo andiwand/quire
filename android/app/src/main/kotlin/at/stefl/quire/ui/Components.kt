@@ -8,18 +8,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -45,6 +57,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,6 +66,33 @@ import at.stefl.quire.R
 import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
 import at.stefl.quire.scan.Scanner
+
+/** How wide the content of a screen gets: on a tablet or in landscape it stays in the middle. */
+val MAX_WIDTH = 600.dp
+
+/**
+ * The ground of a screen: its colour to the edges, the content clear of the system bars and the
+ * cutout, at most [maxWidth] wide in the middle.
+ */
+@Composable
+fun Ground(
+    modifier: Modifier = Modifier,
+    color: Color = colors.ground,
+    maxWidth: Dp = MAX_WIDTH,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(
+        Modifier.fillMaxSize().background(color).windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier.fillMaxHeight().widthIn(max = maxWidth).fillMaxWidth(),
+            horizontalAlignment = horizontalAlignment,
+            content = content,
+        )
+    }
+}
 
 /** A white rounded card on the grey ground; no shadow (the design's depth rule). */
 @Composable
@@ -91,16 +131,19 @@ fun PrimaryButton(
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = colors.teal,
-                contentColor = if (colors.ground == Color.Black) Color.Black else Color.White,
+                contentColor = colors.onTeal,
+                // Busy keeps its teal; not ready yet is grey.
+                disabledContainerColor = if (busy) colors.teal else colors.track,
+                disabledContentColor = if (busy) colors.onTeal else colors.secondary,
             ),
         contentPadding = PaddingValues(horizontal = 20.dp),
-        modifier = modifier.fillMaxWidth().height(56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
         if (busy) {
             CircularProgressIndicator(
                 Modifier.size(22.dp),
                 strokeWidth = 2.5.dp,
-                color = Color.White,
+                color = colors.onTeal,
             )
         } else {
             if (icon != null) {
@@ -120,7 +163,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         shape = RoundedCornerShape(16.dp),
         colors =
             ButtonDefaults.buttonColors(containerColor = colors.card, contentColor = colors.ink),
-        modifier = modifier.fillMaxWidth().height(56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
         Text(text, style = Type.headline)
     }
@@ -171,12 +214,22 @@ fun CardRow(
     onClick: (() -> Unit)? = null,
     chevron: Boolean = onClick != null,
     titleColor: Color = colors.ink,
+    titleLines: Int = 2,
+    /** Not null: a row to choose (a radio button for TalkBack), [onClick] chooses it. */
+    selected: Boolean? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                when {
+                    onClick == null -> Modifier
+                    selected != null ->
+                        Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
+                    else -> Modifier.clickable(onClick = onClick)
+                }
+            )
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -190,7 +243,7 @@ fun CardRow(
                 title,
                 style = Type.bodyStrong,
                 color = titleColor,
-                maxLines = 1,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
@@ -198,7 +251,7 @@ fun CardRow(
                     subtitle,
                     style = Type.caption,
                     color = colors.secondary,
-                    maxLines = 2,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -224,7 +277,7 @@ fun RowDivider(indent: Dp = 16.dp) {
     )
 }
 
-/** A row with a switch. */
+/** A row with a switch: one stop for TalkBack, the whole row turns it. */
 @Composable
 fun SwitchRow(
     title: String,
@@ -235,12 +288,13 @@ fun SwitchRow(
     CardRow(
         title = title,
         subtitle = subtitle,
-        modifier = Modifier.clickable(role = Role.Switch) { onChange(!checked) },
+        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange),
         chevron = false,
     ) {
+        Spacer(Modifier.width(12.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
+            onCheckedChange = null,
             colors =
                 SwitchDefaults.colors(
                     checkedTrackColor = colors.teal,
@@ -264,27 +318,42 @@ fun <T> Segmented(
     dark: Boolean = false,
 ) {
     val track = if (dark) Color.White.copy(alpha = 0.12f) else colors.track
-    val pill = if (dark) Color.White.copy(alpha = 0.28f) else colors.card
+    val pill = if (dark) Color.White.copy(alpha = 0.28f) else colors.pill
+    // 3 dp of track around 42 dp segments: 48 dp to touch; taller when the text is large.
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(track).padding(3.dp),
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(track)
+            .padding(3.dp)
+            .height(IntrinsicSize.Min)
+            .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         for (option in options) {
             val isSelected = option == selected
             Box(
                 Modifier.weight(1f)
-                    .height(34.dp)
+                    .fillMaxHeight()
+                    .heightIn(min = 42.dp)
                     .clip(RoundedCornerShape(9.dp))
                     .background(if (isSelected) pill else Color.Transparent)
-                    .clickable(role = Role.RadioButton) { onSelect(option) },
+                    .selectable(isSelected, role = Role.Tab) { onSelect(option) }
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                // One line: a long word at a large font gets smaller rather than cut.
+                BasicText(
                     label(option),
                     style =
-                        if (isSelected) Type.label.copy(fontSize = 14.sp)
-                        else Type.caption.copy(fontSize = 14.sp),
-                    color = if (dark) Color.White else colors.ink,
+                        (if (isSelected) Type.label.copy(fontSize = 14.sp)
+                            else Type.caption.copy(fontSize = 14.sp))
+                            .copy(
+                                color = if (dark) Color.White else colors.ink,
+                                textAlign = TextAlign.Center,
+                            ),
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp),
                 )
             }
         }
@@ -346,13 +415,23 @@ fun SourcePicture(
         ?: Box(modifier.background(Color(0xFF3A3A3C)))
 }
 
-/** A round count badge. */
+/** A round count badge; it grows with the number and the font size. */
 @Composable
 fun Badge(count: Int, modifier: Modifier = Modifier) {
+    NumberBadge("$count", colors.teal, colors.onTeal, modifier)
+}
+
+/** A number in a pill: round for one digit, wider for more, taller with a large font. */
+@Composable
+fun NumberBadge(text: String, background: Color, color: Color, modifier: Modifier = Modifier) {
     Box(
-        modifier.size(22.dp).clip(CircleShape).background(colors.teal),
+        modifier
+            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text("$count", style = Type.label, color = Color.White)
+        Text(text, style = Type.label, color = color, maxLines = 1)
     }
 }
