@@ -48,10 +48,11 @@ enum DocumentName {
         let ranked = candidates.sorted { score($0) > score($1) }
         guard let best = ranked.first else { return [] }
         var chosen = [best]
-        // 4: a short best line gets the next best line near it. spec/names.md says "fewer than 2
-        // words", but its own example ("Wien Energie" + "Rechnung") needs fewer than 3.
+        // 4: a short best line gets the next best line near it, if it is not small print.
         if cleanWords(best.text).count < 3,
-            let next = ranked.dropFirst().first(where: { abs($0.box.minY - best.box.minY) <= 2 * best.box.height })
+            let next = ranked.dropFirst().first(where: {
+                abs($0.box.minY - best.box.minY) <= 2 * best.box.height && $0.box.height >= 0.6 * best.box.height
+            })
         {
             chosen.append(next)
             chosen.sort { $0.box.minY < $1.box.minY }

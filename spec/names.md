@@ -19,7 +19,8 @@ fraction of the page height, top as a fraction from the top).
    a phone number, an IBAN, or a date alone.
 3. Score each line by its height (the tallest wins); a line in the upper 25 % gets ×1.2.
 4. Take the best line. If it has fewer than 3 words, add the next best line that is near it
-   (its top within 2 line heights).
+   (its top within 2 line heights) and at least 60 % as tall, so small print never joins a
+   heading.
 5. Clean the words: keep letters, digits, `-` and `&`; drop words of 1 character except
    digits; drop trailing punctuation; keep the case as written, but a word in all capitals
    longer than 3 letters becomes Capitalised (`RECHNUNG` → `Rechnung`).

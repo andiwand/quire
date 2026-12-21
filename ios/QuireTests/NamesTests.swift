@@ -52,6 +52,14 @@ final class NamesTests: XCTestCase {
         XCTAssertEqual(DocumentName.words(from: lines), ["Mahnung"])
     }
 
+    func testSmallPrintIsNotAdded() {
+        let lines = [
+            line("Stadtwerke Beispiel", top: 0.06, height: 0.04),
+            line("Kundenservice Postfach 7", top: 0.11, height: 0.012),
+        ]
+        XCTAssertEqual(DocumentName.words(from: lines), ["Stadtwerke", "Beispiel"])
+    }
+
     func testNoiseIsDropped() {
         for noise in [
             "Kundennummer 12345678",  // more digits than letters
