@@ -18,6 +18,9 @@
 *.jks
 *.keystore
 *-service-account.json
+/upload-keys.txt
+/upload-certificate.pem
+/ios-signing/
 
 # Claude Code worktrees and local settings
 .claude/
