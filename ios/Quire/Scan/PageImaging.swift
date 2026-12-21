@@ -16,7 +16,8 @@ struct RenderRequest: Hashable, Sendable {
 /// Finding, straightening, cleaning and reading a page. Everything runs on the phone, with Vision
 /// and Core Image; the functions are pure and run off the main thread.
 enum PageImaging {
-    private static let context = CIContext(options: [.cacheIntermediates: false])
+    /// CIContext is thread-safe (Core Image Programming Guide), so one context serves all threads.
+    nonisolated(unsafe) private static let context = CIContext(options: [.cacheIntermediates: false])
 
     /// The photo upright (EXIF orientation applied), at most `maxSide` pixels on the long side.
     static func load(_ url: URL, maxSide: Int) -> CGImage? {
