@@ -1,0 +1,139 @@
+# The lanes of the Android app: the store screenshots (screenshots/README.md) and the listing on
+# Google Play.
+#
+#   ANDROID_SERIAL=emulator-5554 bundle exec fastlane screenshots   the phone set, framed
+#   SUPPLY_JSON_KEY_DATA=... bundle exec fastlane upload_listing    the screenshots to Google Play
+#   SUPPLY_JSON_KEY_DATA=... bundle exec fastlane listing           the texts, the icon and the
+#                                                                   feature graphic of metadata/
+#
+# The capture needs one emulator with API 35 or later. A phone can be connected, so set
+# ANDROID_SERIAL to the emulator.
+
+require "fileutils"
+require "tmpdir"
+
+default_platform(:android)
+
+PACKAGE = "at.stefl.quire".freeze
+RELEASE_STATUSES = %w[draft completed].freeze
+
+# Absolute paths, because a lane and an action can have different working directories.
+ANDROID = File.expand_path("..", __dir__).freeze
+ROOT = File.expand_path("..", ANDROID).freeze
+DESIGN = File.join(ROOT, "screenshots", "frames", "quire.json").freeze
+STORE = File.join(ROOT, "scripts", "screenshots", "store.py").freeze
+SCREENSHOT_DIR = File.join(ANDROID, "fastlane", "screenshots").freeze
+FRAMED_DIR = File.join(ANDROID, "fastlane", "framed").freeze
+METADATA_DIR = File.join(ANDROID, "fastlane", "metadata", "android").freeze
+# Gradle copies the additionalTestOutputDir of the test here before it uninstalls the app. The
+# directory between is the name of the emulator, so the lane globs it.
+ADDITIONAL_OUTPUT = File.join(
+  ANDROID, "app", "build", "outputs", "connected_android_test_additional_output", "debugAndroidTest", "connected"
+).freeze
+
+# The Python of the venv of the repository, or python3 (CI installs storeframe).
+def python
+  venv = File.join(ROOT, ".venv", "bin", "python")
+  File.executable?(venv) ? venv : "python3"
+end
+
+def languages
+  sh(python, STORE, "--platform", "android", "--languages", log: false).strip.split(",")
+end
+
+# A published app sends its changes for review in the Play Console; a draft app rejects the flag.
+def not_sent_for_review(options)
+  status = (options[:release_status] || "draft").to_s
+  UI.user_error!("release_status must be one of #{RELEASE_STATUSES.join(', ')}") unless RELEASE_STATUSES.include?(status)
+  status == "completed"
+end
+
+platform :android do
+  desc "Capture the store screenshots on the emulator and frame them"
+  lane :screenshots do
+    locales = languages
+    FileUtils.rm_rf(ADDITIONAL_OUTPUT)
+    gradle(
+      project_dir: ANDROID,
+      task: ":app:connectedDebugAndroidTest",
+      properties: {
+        "android.testInstrumentationRunnerArguments.class" => "#{PACKAGE}.ScreenshotTests",
+        "android.testInstrumentationRunnerArguments.device" => "phone",
+        # A plus, not a comma: AGP cuts an instrumentation argument at the first comma.
+        "android.testInstrumentationRunnerArguments.locales" => locales.join("+")
+      }
+    )
+
+    taken = Dir.glob(File.join(ADDITIONAL_OUTPUT, "*", "screenshots", "*", "*.png"))
+    UI.user_error!("the test wrote no screenshots to #{ADDITIONAL_OUTPUT}") if taken.empty?
+    FileUtils.rm_rf(SCREENSHOT_DIR)
+    taken.each do |path|
+      target = File.join(SCREENSHOT_DIR, File.basename(File.dirname(path)))
+      FileUtils.mkdir_p(target)
+      FileUtils.cp(path, File.join(target, File.basename(path)))
+    end
+    UI.success("captured #{taken.length} screenshots in #{SCREENSHOT_DIR}")
+
+    sh(python, "-m", "storeframe", "frame", DESIGN, "--platform", "android", "--feature-graphic",
+       "--captured", SCREENSHOT_DIR, "--out", FRAMED_DIR, *locales.flat_map { |locale| ["--locale", locale] })
+    # The feature graphic belongs to the listing (lane listing), not to the screenshots.
+    locales.each do |locale|
+      graphic = File.join(FRAMED_DIR, locale, "featureGraphic.png")
+      next unless File.file?(graphic)
+
+      images = File.join(METADATA_DIR, locale, "images")
+      FileUtils.mkdir_p(images)
+      FileUtils.mv(graphic, File.join(images, "featureGraphic.png"))
+    end
+    sh(python, STORE, "--platform", "android", "--screenshots", FRAMED_DIR)
+  end
+
+  desc "Upload the framed screenshots to Google Play (images only, no app and no text)"
+  lane :upload_listing do |options|
+    UI.user_error!("SUPPLY_JSON_KEY_DATA is not set") if ENV["SUPPLY_JSON_KEY_DATA"].to_s.empty?
+
+    Dir.mktmpdir("quire-listing") do |staged|
+      sh(python, STORE, "--platform", "android", "--screenshots", FRAMED_DIR, "--stage", staged)
+      upload_to_play_store(
+        package_name: PACKAGE,
+        json_key_data: ENV["SUPPLY_JSON_KEY_DATA"],
+        metadata_path: staged,
+        skip_upload_apk: true,
+        skip_upload_aab: true,
+        skip_upload_metadata: true,
+        skip_upload_changelogs: true,
+        skip_upload_images: false,
+        skip_upload_screenshots: false,
+        sync_image_upload: true,
+        changes_not_sent_for_review: not_sent_for_review(options)
+      )
+    end
+  end
+
+  # The service account needs the permission "Manage store presence" in the Play Console.
+  desc "Upload the store listing to Google Play (the texts, the icon, the feature graphic)"
+  lane :listing do |options|
+    UI.user_error!("SUPPLY_JSON_KEY_DATA is not set") if ENV["SUPPLY_JSON_KEY_DATA"].to_s.empty?
+
+    # supply needs a release on a track for an upload of the listing.
+    track = (options[:track] || "internal").to_s
+    codes = google_play_track_version_codes(package_name: PACKAGE, json_key_data: ENV["SUPPLY_JSON_KEY_DATA"], track: track)
+    UI.user_error!("the track #{track} has no release; upload a bundle first") if codes.empty?
+    upload_to_play_store(
+      package_name: PACKAGE,
+      json_key_data: ENV["SUPPLY_JSON_KEY_DATA"],
+      metadata_path: METADATA_DIR,
+      track: track,
+      version_code: codes.max,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      skip_upload_metadata: false,
+      skip_upload_images: false,
+      # The screenshots come from the lane upload_listing, which checks the complete set.
+      skip_upload_screenshots: true,
+      sync_image_upload: true,
+      changes_not_sent_for_review: not_sent_for_review(options)
+    )
+  end
+end
