@@ -14,8 +14,12 @@ final class Draft {
     var pages: [DraftPage] = []
     /// The look of all pages that have none of their own.
     var look: Look
-    /// The text read on each page, by what the text depends on.
+    /// The text read on each part of a page, by what the text depends on.
     private(set) var lines: [PageGeometry: [TextLine]] = [:]
+    /// The size each part was read at, to place its text on two pages on one.
+    private var readSizes: [PageGeometry: CGSize] = [:]
+    /// The sizes of the photos, for Split in two.
+    @ObservationIgnored private var photoSizes: [URL: CGSize] = [:]
     @ObservationIgnored private var reader: Task<Void, Never>?
     /// Each page looked at for blur and its print (spec/quality.md), by its photo and corners; nil
     /// when it could not be drawn.
@@ -44,7 +48,13 @@ final class Draft {
     /// A page kept as is is Colour.
     func autoChoice(of page: DraftPage) -> Look? {
         guard look(of: page) == .auto else { return nil }
-        return page.keptWhole ? .colour : autoLooks[Self.checked(page)]
+        var chosen: [Look] = []
+        for part in page.parts {
+            guard let look = part.keptWhole ? .colour : autoLooks[Self.checked(part)] else { return nil }
+            chosen.append(look)
+        }
+        // Two pages on one: one look for both.
+        return Look.combined(chosen)
     }
 
     /// The look the page is drawn with: Auto as it chose. Before it has chosen, Auto, which the
@@ -55,7 +65,8 @@ final class Draft {
     }
 
     func render(_ page: DraftPage, maxSide: Int) -> RenderRequest {
-        RenderRequest(geometry: page.geometry, look: drawnLook(of: page), keptWhole: page.keptWhole, maxSide: maxSide)
+        RenderRequest(
+            geometry: page.geometry, look: drawnLook(of: page), keptWhole: page.keptWhole, maxSide: maxSide, under: page.under)
     }
 
     // MARK: - Pages in
@@ -141,6 +152,77 @@ final class Draft {
         pages.insert(page, at: min(index, pages.count))
     }
 
+    // MARK: - Two pages on one, one page in two (spec/pages.md)
+
+    /// Whether the page after this one can be put under it: there is one, and neither is two
+    /// pages already.
+    func canPutNextUnder(_ id: UUID) -> Bool {
+        guard let index = pages.firstIndex(where: { $0.id == id }), pages.indices.contains(index + 1) else { return false }
+        return pages[index].under == nil && pages[index + 1].under == nil
+    }
+
+    /// The page after this one becomes the lower half of this one.
+    func putNextUnder(_ id: UUID) {
+        guard canPutNextUnder(id), let index = pages.firstIndex(where: { $0.id == id }) else { return }
+        let next = pages.remove(at: index + 1)
+        pages[index].under = next.part
+        pagesChanged()
+    }
+
+    /// Two pages on one back into two, in the same place; the lower one gets the page's look.
+    func split(_ id: UUID) {
+        guard let index = pages.firstIndex(where: { $0.id == id }), let under = pages[index].under else { return }
+        pages[index].under = nil
+        pages.insert(DraftPage(part: under, look: pages[index].look), at: index + 1)
+        pagesChanged()
+    }
+
+    /// Whether a page can be split in two: a page that was found (not kept as is), wider than high
+    /// after its turn, and not two pages on one.
+    func canSplitInTwo(_ page: DraftPage) -> Bool {
+        guard !page.keptWhole, page.under == nil else { return false }
+        let size: CGSize
+        if let known = photoSizes[page.source] {
+            size = known
+        } else {
+            guard let read = PageImaging.pixelSize(of: page.source) else { return false }
+            photoSizes[page.source] = read
+            size = read
+        }
+        let quad = page.quad ?? .whole
+        func length(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+            hypot((a.x - b.x) * size.width, (a.y - b.y) * size.height)
+        }
+        var across = (length(quad.topLeft, quad.topRight) + length(quad.bottomLeft, quad.bottomRight)) / 2
+        var down = (length(quad.topLeft, quad.bottomLeft) + length(quad.topRight, quad.bottomRight)) / 2
+        if page.rotation % 2 != 0 { swap(&across, &down) }
+        return across > down
+    }
+
+    /// A two-page spread becomes its left half and its right half, in its place. The corners of
+    /// each half are those of the page, cut at the middle of the top and of the bottom edge; each
+    /// keeps the turn and the look. The page and where it was, for Undo; nil if it cannot be split.
+    func splitInTwo(_ id: UUID) -> (page: DraftPage, index: Int, halves: [UUID])? {
+        guard let index = pages.firstIndex(where: { $0.id == id }), canSplitInTwo(pages[index]) else { return nil }
+        let page = pages[index]
+        let (left, right) = (page.quad ?? .whole).halves(quarterTurns: page.rotation)
+        let halves = [left, right].map { quad in
+            var half = DraftPage(source: page.source, quad: quad, detected: quad)
+            half.rotation = page.rotation
+            half.look = page.look
+            return half
+        }
+        pages.replaceSubrange(index...index, with: halves)
+        pagesChanged()
+        return (page, index, halves.map(\.id))
+    }
+
+    /// Undo of Split in two: the halves go, the page comes back.
+    func unsplit(_ page: DraftPage, at index: Int, halves: [UUID]) {
+        pages.removeAll { halves.contains($0.id) }
+        restore(page, at: index)
+    }
+
     /// Removes the photos. The draft is not used after this.
     func discard() {
         reader?.cancel()
@@ -157,19 +239,22 @@ final class Draft {
     // MARK: - Blurry and double pages
 
     /// What a page is checked by: the photo and the corners, not the turn.
-    private static func checked(_ page: DraftPage) -> PageGeometry {
-        PageGeometry(source: page.source, quad: page.quad, rotation: 0)
+    private static func checked(_ page: DraftPage) -> PageGeometry { checked(page.part) }
+
+    private static func checked(_ part: PagePart) -> PageGeometry {
+        PageGeometry(source: part.source, quad: part.quad, rotation: 0)
     }
 
     /// Looks at the pages not looked at yet, one after another, off the main thread: for blur, its
-    /// print and the look Auto picks. A page kept as is (a photo without a page) is not looked at.
+    /// print and the look Auto picks. A part kept as is (a photo without a page) is not looked at;
+    /// both parts of two pages on one are, for Auto.
     func checkPages() {
         guard checker == nil else { return }
         checker = Task {
             while !Task.isCancelled,
-                let page = pages.first(where: { !$0.keptWhole && checks[Self.checked($0)] == nil })
+                let part = pages.lazy.flatMap(\.parts).first(where: { !$0.keptWhole && checks[Self.checked($0)] == nil })
             {
-                let geometry = Self.checked(page)
+                let geometry = Self.checked(part)
                 // Twice the side measured at, so that the area average makes the 1000 px.
                 let request = RenderRequest(geometry: geometry, look: nil, keptWhole: false, maxSide: PageQuality.side * 2)
                 let (quality, auto) = await Task.detached(priority: .utility) { () -> (PageQuality?, Look?) in
@@ -185,12 +270,14 @@ final class Draft {
         }
     }
 
-    /// The mark of a page: the same as the page before (Delete) comes before blurry (Retake).
+    /// The mark of a page: the same as the page before (Delete) comes before blurry (Retake). Two
+    /// pages on one are not marked, nor compared with the page after them.
     func mark(of page: DraftPage) -> PageMark? {
-        guard !page.keptWhole, let index = pages.firstIndex(where: { $0.id == page.id }),
+        guard !page.keptWhole, page.under == nil, let index = pages.firstIndex(where: { $0.id == page.id }),
             let quality = checks[Self.checked(page)] ?? nil
         else { return nil }
-        if index > 0, !pages[index - 1].keptWhole, let before = checks[Self.checked(pages[index - 1])] ?? nil,
+        if index > 0, !pages[index - 1].keptWhole, pages[index - 1].under == nil,
+            let before = checks[Self.checked(pages[index - 1])] ?? nil,
             PageQuality.isSame(quality, before)
         {
             return .same(as: index)
@@ -206,24 +293,39 @@ final class Draft {
     #endif
 
     /// Whether the text of every page is read.
-    var textRead: Bool { !pages.isEmpty && pages.allSatisfy { lines[$0.geometry] != nil } }
+    var textRead: Bool { !pages.isEmpty && pages.allSatisfy { $0.parts.allSatisfy { lines[$0.geometry] != nil } } }
 
-    /// The lines of the first page, once read.
+    /// The lines of the first page, once read; of its upper part for two pages on one.
     var firstPageLines: [TextLine]? { pages.first.flatMap { lines[$0.geometry] } }
 
-    /// Reads the pages whose text is not known yet, one after another, so that only one large
+    /// The lines of a page, once read: for two pages on one, the lines of both parts placed where
+    /// they are drawn.
+    func text(of page: DraftPage) -> [TextLine]? {
+        guard page.under != nil else { return lines[page.geometry] }
+        var placed: [TextLine] = []
+        for (half, part) in page.parts.enumerated() {
+            guard let found = lines[part.geometry] else { return nil }
+            guard let size = readSizes[part.geometry] else { continue }
+            placed += CombinedPage.place(found, in: CombinedPage.fraction(of: size, half: half))
+        }
+        return placed
+    }
+
+    /// Reads the parts whose text is not known yet, one after another, so that only one large
     /// image is in memory at a time.
     func readText() {
         guard reader == nil else { return }
         let languages = languages
         reader = Task {
-            while !Task.isCancelled, let page = pages.first(where: { lines[$0.geometry] == nil }) {
-                let geometry = page.geometry
-                let request = RenderRequest(geometry: geometry, look: nil, keptWhole: page.keptWhole, maxSide: 2480)
-                lines[geometry] = await Task.detached(priority: .utility) { () -> [TextLine] in
-                    guard let image = PageImaging.render(request) else { return [] }
-                    return PageImaging.read(image, languages: languages)
+            while !Task.isCancelled, let part = pages.lazy.flatMap(\.parts).first(where: { lines[$0.geometry] == nil }) {
+                let geometry = part.geometry
+                let request = RenderRequest(geometry: geometry, look: nil, keptWhole: part.keptWhole, maxSide: 2480)
+                let (found, size) = await Task.detached(priority: .utility) { () -> ([TextLine], CGSize?) in
+                    guard let image = PageImaging.render(request) else { return ([], nil) }
+                    return (PageImaging.read(image, languages: languages), CGSize(width: image.width, height: image.height))
                 }.value
+                if let size { readSizes[geometry] = size }
+                lines[geometry] = found
             }
             reader = nil
         }
@@ -240,7 +342,7 @@ final class Draft {
     /// The text is read at 2480 px whatever the size; only the page images follow it.
     func makePDF(title: String, version: String, size: FileSize) async -> Data {
         await waitForText()
-        let jobs = pages.map { page in (render(page, maxSide: size.maxSide), lines[page.geometry] ?? []) }
+        let jobs = pages.map { page in (render(page, maxSide: size.maxSide), text(of: page) ?? []) }
         let created = created
         return await Task.detached(priority: .userInitiated) {
             let inputs = jobs.compactMap { request, lines in

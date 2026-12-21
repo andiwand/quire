@@ -15,6 +15,8 @@ import org.opencv.core.MatOfByte
 import org.opencv.core.MatOfInt
 import org.opencv.core.MatOfPoint2f
 import org.opencv.core.Point as CvPoint
+import org.opencv.core.Rect
+import org.opencv.core.Scalar
 import org.opencv.core.Size
 import org.opencv.imgcodecs.Imgcodecs
 import org.opencv.imgproc.Imgproc
@@ -28,9 +30,18 @@ object PageRenderer {
     /** The long side of a page for OCR: 300 dpi for A4, whatever the file size. */
     const val TEXT_SIDE = 2480
 
-    /** The page as a bitmap at most [maxSide] pixels long. */
-    fun bitmap(source: Bitmap, page: Page, look: Look, maxSide: Int): Bitmap {
-        val mat = render(source, page, resolve(source, page, look), maxSide)
+    /**
+     * The page as a bitmap at most [maxSide] pixels long; [under] is the photo of the page under it
+     * ([Page.under]), if it has one.
+     */
+    fun bitmap(
+        source: Bitmap,
+        page: Page,
+        look: Look,
+        maxSide: Int,
+        under: Bitmap? = null,
+    ): Bitmap {
+        val mat = renderPage(source, under, page, resolve(source, under, page, look), maxSide)
         val bitmap = createBitmap(mat.cols(), mat.rows())
         Utils.matToBitmap(mat, bitmap)
         mat.release()
@@ -41,9 +52,15 @@ object PageRenderer {
      * The page as an image for the PDF, as long and as good as [size] says: Colour a JPEG, Grey a
      * greyscale JPEG, B&W the 1-bit pixels of the threshold ([PdfWriter.packBits]).
      */
-    fun image(source: Bitmap, page: Page, chosen: Look, size: FileSize): Image {
-        val look = resolve(source, page, chosen)
-        val mat = render(source, page, look, size.side)
+    fun image(
+        source: Bitmap,
+        page: Page,
+        chosen: Look,
+        size: FileSize,
+        under: Bitmap? = null,
+    ): Image {
+        val look = resolve(source, under, page, chosen)
+        val mat = renderPage(source, under, page, look, size.side)
         if (look == Look.BW) {
             val grey = ByteArray(mat.cols() * mat.rows())
             mat.get(0, 0, grey)
@@ -93,9 +110,76 @@ object PageRenderer {
         return AutoLook.of(rgb, width, height)
     }
 
-    /** [look], or for Auto the look it picks (a caller that knows it passes it instead). */
-    private fun resolve(source: Bitmap, page: Page, look: Look): Look =
-        if (look == Look.AUTO) autoLook(source, page) else look
+    /**
+     * [look], or for Auto the look it picks (a caller that knows it passes it instead); for a page
+     * with a part under it, from the looks of both parts.
+     */
+    private fun resolve(source: Bitmap, under: Bitmap?, page: Page, look: Look): Look {
+        if (look != Look.AUTO) return look
+        val second = page.under
+        if (second == null || under == null) return autoLook(source, page)
+        return Sheet.look(listOf(autoLook(source, page), autoLook(under, second)))
+    }
+
+    /** The page, or the sheet of a page with a part under it ([sheet]). */
+    private fun renderPage(
+        source: Bitmap,
+        under: Bitmap?,
+        page: Page,
+        look: Look,
+        maxSide: Int,
+    ): Mat {
+        val second = page.under
+        return if (second != null && under != null) {
+            sheet(source, page.copy(under = null), under, second, look, maxSide)
+        } else {
+            render(source, page, look, maxSide)
+        }
+    }
+
+    /**
+     * Two parts on one A4 page in white (spec/pages.md), [side] pixels high: [first] in the upper
+     * half, [second] in the lower, each where [Sheet.place] puts it. B&W is the threshold of the
+     * whole sheet in grey, so the parts are scaled before it.
+     */
+    private fun sheet(
+        firstSource: Bitmap,
+        first: Page,
+        secondSource: Bitmap,
+        second: Page,
+        look: Look,
+        side: Int,
+    ): Mat {
+        val partLook = if (look == Look.BW) Look.GREY else look
+        val (width, height) = Sheet.size(side)
+        val grey = partLook == Look.GREY
+        val out =
+            Mat(height, width, if (grey) CvType.CV_8UC1 else CvType.CV_8UC4, Scalar.all(255.0))
+        // No part is drawn larger than the width of the sheet without its margins.
+        val partSide =
+            (side * (Sheet.WIDTH_MM - 2 * Sheet.MARGIN_MM) / Sheet.HEIGHT_MM).roundToInt()
+        listOf(firstSource to first, secondSource to second).forEachIndexed { half, (bitmap, part)
+            ->
+            val mat = render(bitmap, part, partLook, partSide)
+            val box = Sheet.place(mat.cols(), mat.rows(), half, side)
+            val scaled = Mat()
+            Imgproc.resize(
+                mat,
+                scaled,
+                Size(box.width.toDouble(), box.height.toDouble()),
+                0.0,
+                0.0,
+                if (box.width < mat.cols()) Imgproc.INTER_AREA else Imgproc.INTER_LINEAR,
+            )
+            mat.release()
+            val target = out.submat(Rect(box.left, box.top, box.width, box.height))
+            scaled.copyTo(target)
+            target.release()
+            scaled.release()
+        }
+        if (look != Look.BW) return out
+        return threshold(out).also { out.release() }
+    }
 
     /** The straightened page in grey, for OCR. */
     fun greyForText(source: Bitmap, page: Page): Bitmap = bitmap(source, page, Look.GREY, TEXT_SIDE)
@@ -218,6 +302,11 @@ object PageRenderer {
         Imgproc.cvtColor(colour, grey, Imgproc.COLOR_RGBA2GRAY)
         if (colour !== rgba) colour.release()
         if (look == Look.GREY) return grey
+        return threshold(grey).also { grey.release() }
+    }
+
+    /** B&W: an adaptive threshold of [grey]. */
+    private fun threshold(grey: Mat): Mat {
         val block = (max(grey.cols(), grey.rows()) / 40) or 1
         val bw = Mat()
         Imgproc.adaptiveThreshold(
@@ -229,7 +318,6 @@ object PageRenderer {
             max(block, 15),
             12.0,
         )
-        grey.release()
         return bw
     }
 

@@ -25,13 +25,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PriorityHigh
+import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,6 +48,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,8 +79,9 @@ import at.stefl.quire.scan.PageQuality
 import at.stefl.quire.scan.Scanner
 
 /**
- * One page (spec/flow.md, 7): the page large, swiped through the document; Rotate, Corners, Look
- * (its own, over the document's), Retake, Delete in a floating bar.
+ * One page (spec/flow.md, 7): the page large, swiped through the document; Rotate, Corners (Split
+ * on a page with a part under it), Look (its own, over the document's), Retake, Delete and More
+ * (Put the next page under this one, Split in two; spec/pages.md) in a floating bar.
  */
 @Composable
 fun OnePageScreen(
@@ -91,6 +97,12 @@ fun OnePageScreen(
     onShown: (String) -> Unit,
     onRotate: (Page) -> Unit,
     onCorners: (Page) -> Unit,
+    /** Put the next page under this one (spec/pages.md). */
+    onPutNextUnder: (Page) -> Unit,
+    /** Split of a page with a part under it: back into two pages. */
+    onSplitParts: (Page) -> Unit,
+    /** Split in two (a spread of a book). */
+    onSplitInTwo: (Page) -> Unit,
     onLook: (Page, Look?) -> Unit,
     onRetake: (Page) -> Unit,
     onDelete: (Page) -> Unit,
@@ -102,6 +114,17 @@ fun OnePageScreen(
     val current = pages.getOrNull(pager.currentPage)
     LaunchedEffect(current?.id) { current?.let { onShown(it.id) } }
     var lookMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    // Split in two needs the size of the photo: found off the main thread.
+    val canSplit by
+        produceState(false, current) {
+            value = current != null && runCatching { scanner.canSplit(current) }.getOrDefault(false)
+        }
+    val currentIndex = pager.currentPage
+    val canPutUnder =
+        current != null &&
+            current.under == null &&
+            pages.getOrNull(currentIndex + 1)?.let { it.under == null } == true
     var askDiscard by rememberSaveable { mutableStateOf(false) }
 
     Ground(color = Color(0xFF1C1C1E), maxWidth = Dp.Infinity) {
@@ -194,7 +217,16 @@ fun OnePageScreen(
                 Tool(Icons.AutoMirrored.Rounded.RotateRight, stringResource(R.string.rotate)) {
                     onRotate(current)
                 }
-                Tool(Icons.Rounded.Crop, stringResource(R.string.corners)) { onCorners(current) }
+                // A page with a part under it has no corners of its own: Split instead.
+                if (current.under != null) {
+                    Tool(Icons.AutoMirrored.Rounded.CallSplit, stringResource(R.string.split)) {
+                        onSplitParts(current)
+                    }
+                } else {
+                    Tool(Icons.Rounded.Crop, stringResource(R.string.corners)) {
+                        onCorners(current)
+                    }
+                }
                 Box(Modifier.weight(1f)) {
                     ToolContent(
                         Icons.Rounded.Contrast,
@@ -226,6 +258,37 @@ fun OnePageScreen(
                     Color(0xFFE5483B),
                 ) {
                     if (pages.size == 1) askDiscard = true else onDelete(current)
+                }
+                // The rarer actions in a menu, so the bar stays readable with large text.
+                Box(Modifier.weight(1f)) {
+                    ToolContent(
+                        Icons.Rounded.MoreHoriz,
+                        stringResource(R.string.more),
+                        Color(0xFF1C1C1E),
+                        Modifier.fillMaxWidth(),
+                    ) {
+                        moreMenu = true
+                    }
+                    DropdownMenu(moreMenu, onDismissRequest = { moreMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.put_next_under)) },
+                            onClick = {
+                                moreMenu = false
+                                onPutNextUnder(current)
+                            },
+                            enabled = canPutUnder,
+                            leadingIcon = { Icon(Icons.Rounded.VerticalSplit, null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.split_in_two)) },
+                            onClick = {
+                                moreMenu = false
+                                onSplitInTwo(current)
+                            },
+                            enabled = canSplit,
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, null) },
+                        )
+                    }
                 }
             }
         }

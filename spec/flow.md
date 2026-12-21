@@ -37,7 +37,8 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
 7. **One page**: the page large, pinch or double tap to zoom; **Rotate**, **Corners** (Adjust
    corners), **Retake** (camera or a photo, then replaces this page; without a camera, a photo),
    **Delete** (with **Undo** for 8 s, also on Pages; deleting the only page asks "Discard this
-   scan?"). Its own look overrides the document's.
+   scan?"). Its own look overrides the document's. **Put the next page under this one** (ID
+   cards) and **Split in two** (books), see pages.md.
 8. **Name & save** (a sheet): the name (suggested, see names.md, editable, ".pdf" shown after it),
    **Save to**: the places (the phone first, then each WebDAV place, then **Share…**), the last
    used place selected; the button **Save**; **Cancel**. Return ends editing the name; an edited

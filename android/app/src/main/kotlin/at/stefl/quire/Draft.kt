@@ -23,32 +23,42 @@ object Draft {
             target.delete()
             return
         }
-        val json =
-            JSONObject()
-                .put("look", look.name)
-                .put(
-                    "pages",
-                    JSONArray(
-                        pages.map { page ->
-                            JSONObject()
-                                .put("id", page.id)
-                                .put("source", page.source.name)
-                                .put(
-                                    "quad",
-                                    page.quad?.let { quad ->
-                                        JSONArray(quad.points.flatMap { listOf(it.x, it.y) })
-                                    },
-                                )
-                                .put("found", page.found)
-                                .put("rotation", page.rotation)
-                                .put("look", page.look?.name)
-                        }
-                    ),
-                )
+        val json = JSONObject().put("look", look.name).put("pages", JSONArray(pages.map(::toJson)))
         val temporary = File(workDir, "draft.json.new")
         temporary.writeText(json.toString())
         temporary.renameTo(target)
     }
+
+    private fun toJson(page: Page): JSONObject =
+        JSONObject()
+            .put("id", page.id)
+            .put("source", page.source.name)
+            .put(
+                "quad",
+                page.quad?.let { quad -> JSONArray(quad.points.flatMap { listOf(it.x, it.y) }) },
+            )
+            .put("found", page.found)
+            .put("rotation", page.rotation)
+            .put("look", page.look?.name)
+            .put("under", page.under?.let(::toJson))
+
+    private fun pageOf(o: JSONObject, workDir: File): Page =
+        Page(
+            id = o.getString("id"),
+            source = File(workDir, o.getString("source")),
+            quad =
+                o.optJSONArray("quad")?.let { q ->
+                    val p =
+                        List(4) {
+                            Point(q.getDouble(it * 2).toFloat(), q.getDouble(it * 2 + 1).toFloat())
+                        }
+                    Quad(p[0], p[1], p[2], p[3])
+                },
+            found = o.getBoolean("found"),
+            rotation = o.getInt("rotation"),
+            look = if (o.isNull("look")) null else Look.valueOf(o.getString("look")),
+            under = o.optJSONObject("under")?.let { pageOf(it, workDir) },
+        )
 
     /** The pages and the look, or null; pages whose photo is gone are left out. */
     fun load(workDir: File): Pair<List<Page>, Look>? {
@@ -59,28 +69,12 @@ object Draft {
             val array = json.getJSONArray("pages")
             val pages =
                 List(array.length()) { array.getJSONObject(it) }
-                    .map { o ->
-                        Page(
-                            id = o.getString("id"),
-                            source = File(workDir, o.getString("source")),
-                            quad =
-                                o.optJSONArray("quad")?.let { q ->
-                                    val p =
-                                        List(4) {
-                                            Point(
-                                                q.getDouble(it * 2).toFloat(),
-                                                q.getDouble(it * 2 + 1).toFloat(),
-                                            )
-                                        }
-                                    Quad(p[0], p[1], p[2], p[3])
-                                },
-                            found = o.getBoolean("found"),
-                            rotation = o.getInt("rotation"),
-                            look =
-                                if (o.isNull("look")) null else Look.valueOf(o.getString("look")),
-                        )
-                    }
+                    .map { pageOf(it, workDir) }
                     .filter { it.source.exists() }
+                    // A page under one whose photo is gone is left out.
+                    .map { page ->
+                        if (page.under?.source?.exists() == false) page.copy(under = null) else page
+                    }
             pages to Look.valueOf(json.getString("look"))
         } catch (e: org.json.JSONException) {
             null

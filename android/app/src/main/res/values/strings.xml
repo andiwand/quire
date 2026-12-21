@@ -129,6 +129,11 @@
     <string name="retake">Retake</string>
     <string name="delete">Delete</string>
     <string name="page_deleted">Page deleted</string>
+    <string name="put_next_under">Put the next page under this one</string>
+    <string name="split_in_two">Split in two</string>
+    <string name="split">Split</string>
+    <string name="page_split">Page split in two</string>
+    <string name="split_failed">The page could not be split.</string>
     <string name="look_of_document">As the document</string>
     <string name="discard_last_text">This is the only page. Deleting it discards the scan.</string>
 

@@ -407,7 +407,7 @@ fun PagePicture(
     contentScale: ContentScale = ContentScale.Fit,
 ) {
     val bitmap by
-        produceState<Bitmap?>(null, page.id, page.quad, page.rotation, look, side) {
+        produceState<Bitmap?>(null, page.textKey, look, side) {
             if (look == null) return@produceState
             // A page deleted while it is drawn has no photo any more: it stays empty.
             value = runCatching { scanner.picture(page, look, side) }.getOrNull()

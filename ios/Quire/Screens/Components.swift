@@ -100,7 +100,7 @@ struct PaperIcon: View {
     }
 }
 
-/// "Page removed" and Undo, for 8 seconds, on One page and on Pages.
+/// "Page removed" (or "Page split in two") and Undo, for 8 seconds, on One page and on Pages.
 struct UndoToast: View {
     var flow: Flow
     /// The page is back: One page shows it.
@@ -109,10 +109,14 @@ struct UndoToast: View {
     var body: some View {
         if let removed = flow.removed {
             HStack {
-                Text("Page removed").foregroundStyle(.white)
+                Text(removed.halves.isEmpty ? "Page removed" : "Page split in two").foregroundStyle(.white)
                 Spacer()
                 Button("Undo") {
-                    flow.draft.restore(removed.page, at: removed.index)
+                    if removed.halves.isEmpty {
+                        flow.draft.restore(removed.page, at: removed.index)
+                    } else {
+                        flow.draft.unsplit(removed.page, at: removed.index, halves: removed.halves)
+                    }
                     withAnimation { flow.removed = nil }
                     onUndo(removed.page.id)
                 }
@@ -138,8 +142,19 @@ extension Flow {
     /// Removes a page and offers Undo for 8 seconds; VoiceOver says so.
     func removePage(_ id: UUID) {
         guard let gone = draft.remove(id) else { return }
-        withAnimation { removed = gone }
+        offerUndo(Removed(page: gone.page, index: gone.index))
         AccessibilityNotification.Announcement(String(localized: "Page removed. Undo is at the bottom.")).post()
+    }
+
+    /// Splits a two-page spread in two (spec/pages.md) and offers Undo for 8 seconds, as Delete does.
+    func splitInTwo(_ id: UUID) {
+        guard let split = draft.splitInTwo(id) else { return }
+        offerUndo(Removed(page: split.page, index: split.index, halves: split.halves))
+        AccessibilityNotification.Announcement(String(localized: "Page split in two. Undo is at the bottom.")).post()
+    }
+
+    private func offerUndo(_ gone: Removed) {
+        withAnimation { removed = gone }
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(8))
             withAnimation { if self?.removed?.page.id == gone.page.id { self?.removed = nil } }

@@ -74,7 +74,30 @@ class Scanner(context: Context, private val workDir: File) {
     /** Finds the page in the photo of [page] again (Adjust corners, Detect again). */
     suspend fun detect(page: Page): Quad? = withContext(Dispatchers.Default) { find(load(page)) }
 
-    /** The look Auto picks for [page] (spec/looks.md); Colour for a photo kept as is. */
+    /**
+     * True if [page] can be split in two (spec/pages.md): it was found, has no part under it and is
+     * wider than high after its turn.
+     */
+    suspend fun canSplit(page: Page): Boolean {
+        val quad = page.quad ?: return false
+        if (!page.found || page.under != null) return false
+        val source = source(page)
+        return Sheet.isWide(quad, source.width, source.height, page.rotation)
+    }
+
+    /** A copy of the photo of [page] for a page of its own, under a new name. */
+    suspend fun copyPhoto(page: Page): Page =
+        withContext(Dispatchers.IO) {
+            val id = UUID.randomUUID().toString()
+            val file = File(workDir, "$id.jpg")
+            page.source.copyTo(file)
+            Page(id = id, source = file, quad = page.quad, found = page.found)
+        }
+
+    /**
+     * The look Auto picks for [page] (spec/looks.md); Colour for a photo kept as is. Only for a
+     * page without a part under it: each part is looked at by itself.
+     */
     suspend fun autoLook(page: Page): Look {
         if (page.quad == null) return Look.COLOUR
         val source = source(page)
@@ -83,21 +106,23 @@ class Scanner(context: Context, private val workDir: File) {
 
     /** The page as it will be in the PDF, at most [side] pixels long. */
     suspend fun picture(page: Page, look: Look, side: Int): Bitmap {
-        val key = "${page.id}|${page.quad}|${page.rotation}|$look|$side"
+        val key = "${page.textKey}|$look|$side"
         pictures.get(key)?.let {
             return it
         }
         val source = source(page)
+        val under = page.under?.let { source(it) }
         return withContext(Dispatchers.Default) {
-            PageRenderer.bitmap(source, page, look, side).also { pictures.put(key, it) }
+            PageRenderer.bitmap(source, page, look, side, under).also { pictures.put(key, it) }
         }
     }
 
     /**
-     * How sharp [page] is and its print (spec/quality.md); null for a photo kept as is, which is
-     * not marked.
+     * How sharp [page] is and its print (spec/quality.md); null for a photo kept as is and for a
+     * page with a part under it, which are not marked.
      */
     suspend fun measure(page: Page): PageQuality.Measure? {
+        if (page.under != null) return null
         val quad = page.quad ?: return null
         val source = source(page)
         return withContext(Dispatchers.Default) {
@@ -106,12 +131,28 @@ class Scanner(context: Context, private val workDir: File) {
         }
     }
 
-    /** The text of [page], read in [languages]. */
+    /**
+     * The text of [page], read in [languages]. A page with a part under it: the text of each part,
+     * placed where the part is drawn on the sheet (spec/pages.md).
+     */
     suspend fun readText(page: Page, languages: Set<String>): List<TextLine> {
-        val source = source(page)
-        return withContext(textThread) {
-            val grey = PageRenderer.greyForText(source, page)
-            reader.read(grey, languages).also { grey.recycle() }
+        if (page.under == null) {
+            val source = source(page)
+            return withContext(textThread) {
+                val grey = PageRenderer.greyForText(source, page)
+                reader.read(grey, languages).also { grey.recycle() }
+            }
+        }
+        val (width, height) = Sheet.size(PageRenderer.TEXT_SIDE)
+        return page.parts.flatMapIndexed { half, part ->
+            val source = source(part)
+            withContext(textThread) {
+                val grey = PageRenderer.greyForText(source, part)
+                val box = Sheet.place(grey.width, grey.height, half, PageRenderer.TEXT_SIDE)
+                val lines = reader.read(grey, languages)
+                grey.recycle()
+                Sheet.lines(lines, box, width, height)
+            }
         }
     }
 
@@ -130,7 +171,8 @@ class Scanner(context: Context, private val workDir: File) {
     ) =
         PdfWriter.write(pages.size, info, out) { i ->
             val page = pages[i]
-            val image = PageRenderer.image(load(page), page, looks[i], size)
+            val image =
+                PageRenderer.image(load(page), page, looks[i], size, page.under?.let(::load))
             val (width, height) = PdfWriter.pageSize(image.width, image.height)
             PdfPage(
                 image.bytes,
@@ -149,9 +191,11 @@ class Scanner(context: Context, private val workDir: File) {
         textThread.close()
     }
 
-    /** Removes the photo of a page that is gone from the document. */
+    /** Removes the photos of a page that is gone from the document (and of the page under it). */
     fun delete(page: Page) {
-        sources.remove(page.source.path)
-        page.source.delete()
+        for (part in page.parts) {
+            sources.remove(part.source.path)
+            part.source.delete()
+        }
     }
 }

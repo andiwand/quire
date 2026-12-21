@@ -11,6 +11,8 @@ struct RenderRequest: Hashable, Sendable {
     var look: Look?
     var keptWhole: Bool
     var maxSide: Int
+    /// The part under the page (spec/pages.md): both are drawn on one A4 page.
+    var under: PagePart? = nil
 }
 
 /// Finding, straightening, cleaning and reading a page. Everything runs on the phone, with Vision
@@ -47,12 +49,8 @@ enum PageImaging {
 
     /// The page drawn, with the look it was drawn with: Auto as it chose (nil without a look).
     static func renderPage(_ request: RenderRequest) -> (image: CGImage, look: Look?)? {
-        // Straightening throws away the area around the page, so load more pixels than are drawn.
-        guard let photo = load(request.geometry.source, maxSide: min(request.maxSide * 2, 4096)) else { return nil }
-        var image = CIImage(cgImage: photo)
-        if let quad = request.geometry.quad { image = straighten(image, quad) }
-        image = image.oriented(orientation(quarterTurns: request.geometry.rotation))
-        image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+        if let under = request.under { return renderCombined(request, under: under) }
+        guard var image = straightened(request.geometry, maxSide: request.maxSide) else { return nil }
         var look = request.look
         if look == .auto { look = autoLook(image, keptWhole: request.keptWhole) }
         if let look { image = apply(look, to: image, keptWhole: request.keptWhole) }
@@ -67,6 +65,68 @@ enum PageImaging {
             ? context.createCGImage(image, from: extent, format: .L8, colorSpace: CGColorSpaceCreateDeviceGray())
             : context.createCGImage(image, from: extent)
         return drawn.map { ($0, look) }
+    }
+
+    /// The photo's page straightened and turned, with its origin at zero.
+    private static func straightened(_ geometry: PageGeometry, maxSide: Int) -> CIImage? {
+        // Straightening throws away the area around the page, so load more pixels than are drawn.
+        guard let photo = load(geometry.source, maxSide: min(maxSide * 2, 4096)) else { return nil }
+        var image = CIImage(cgImage: photo)
+        if let quad = geometry.quad { image = straighten(image, quad) }
+        image = image.oriented(orientation(quarterTurns: geometry.rotation))
+        return image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+    }
+
+    /// Two pages on one (spec/pages.md): A4 portrait in white at the long side of the request, the
+    /// page in the upper half and the part under it in the lower half (CombinedPage). The look
+    /// applies to both; Auto picks one for both (Look.combined).
+    private static func renderCombined(_ request: RenderRequest, under: PagePart) -> (image: CGImage, look: Look?)? {
+        guard let upper = straightened(request.geometry, maxSide: request.maxSide),
+            let lower = straightened(under.geometry, maxSide: request.maxSide)
+        else { return nil }
+        let parts = [(upper, request.keptWhole), (lower, under.keptWhole)]
+        var look = request.look
+        if look == .auto { look = Look.combined(parts.map { autoLook($0.0, keptWhole: $0.1) }) }
+        let (width, height) = CombinedPage.pixels(longSide: request.maxSide)
+        let pixelsPerMM = CGFloat(height) / CombinedPage.size.height
+        let page = CGRect(x: 0, y: 0, width: width, height: height)
+        var image = CIImage(color: .white).cropped(to: page)
+        for (half, (part, keptWhole)) in parts.enumerated() {
+            let cleaned = look.map { apply($0, to: part, keptWhole: keptWhole) } ?? part
+            let size = cleaned.extent.size
+            guard size.width >= 1, size.height >= 1 else { continue }
+            let frame = CombinedPage.frame(of: size, half: half)
+            let target = CGRect(
+                x: (frame.minX * pixelsPerMM).rounded(), y: (frame.minY * pixelsPerMM).rounded(),
+                width: (frame.width * pixelsPerMM).rounded(), height: (frame.height * pixelsPerMM).rounded())
+            let scaleY = target.height / size.height
+            let scaled = cleaned.applyingFilter(
+                "CILanczosScaleTransform",
+                parameters: [kCIInputScaleKey: scaleY, kCIInputAspectRatioKey: (target.width / size.width) / scaleY])
+            // Core Image counts from the bottom left.
+            let placed = scaled
+                .transformed(by: CGAffineTransform(translationX: -scaled.extent.minX, y: -scaled.extent.minY))
+                .cropped(to: CGRect(origin: .zero, size: target.size))
+                .transformed(by: CGAffineTransform(translationX: target.minX, y: CGFloat(height) - target.maxY))
+            image = placed.composited(over: image)
+        }
+        image = image.cropped(to: page)
+        let drawn =
+            look == .bw
+            ? context.createCGImage(image, from: page, format: .L8, colorSpace: CGColorSpaceCreateDeviceGray())
+            : context.createCGImage(image, from: page)
+        return drawn.map { ($0, look) }
+    }
+
+    /// The size of a photo as it is shown (its EXIF orientation applied), read from its header.
+    static func pixelSize(of url: URL) -> CGSize? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? UInt32 ?? 1
+        return orientation >= 5 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
     }
 
     /// The look Auto picks for a straightened page (spec/looks.md, Auto); a photo kept as is is Colour.

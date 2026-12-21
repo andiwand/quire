@@ -16,6 +16,9 @@ struct DraftPage: Identifiable, Hashable, Sendable {
     var look: Look?
     /// No page was found in an imported photo, so the photo is kept as it is.
     var keptWhole = false
+    /// The page put under this one (spec/pages.md): both are drawn on one A4 page, this one in the
+    /// upper half. Nil for a page of its own.
+    var under: PagePart?
 
     init(id: UUID = UUID(), source: URL, quad: Quad? = nil, detected: Quad? = nil, keptWhole: Bool = false) {
         self.id = id
@@ -25,7 +28,40 @@ struct DraftPage: Identifiable, Hashable, Sendable {
         self.keptWhole = keptWhole
     }
 
-    /// What the text of the page depends on: not the look.
+    /// A page of its own made from a part, with the look of the page it was part of.
+    init(id: UUID = UUID(), part: PagePart, look: Look?) {
+        self.init(id: id, source: part.source, quad: part.quad, detected: part.detected, keptWhole: part.keptWhole)
+        rotation = part.rotation
+        self.look = look
+    }
+
+    /// What the text of the page depends on: not the look. For two pages on one, the upper part.
+    var geometry: PageGeometry { PageGeometry(source: source, quad: quad, rotation: rotation) }
+
+    /// The page itself as a part (the upper one when another is under it).
+    var part: PagePart {
+        get { PagePart(source: source, quad: quad, detected: detected, rotation: rotation, keptWhole: keptWhole) }
+        set {
+            source = newValue.source
+            quad = newValue.quad
+            detected = newValue.detected
+            rotation = newValue.rotation
+            keptWhole = newValue.keptWhole
+        }
+    }
+
+    /// The parts drawn on the page: one, or two when a page is under this one.
+    var parts: [PagePart] { [part] + (under.map { [$0] } ?? []) }
+}
+
+/// One photo's page on a page of the document: its corners, its turn, and whether it was kept as is.
+struct PagePart: Hashable, Sendable {
+    var source: URL
+    var quad: Quad?
+    var detected: Quad?
+    var rotation: Int = 0
+    var keptWhole = false
+
     var geometry: PageGeometry { PageGeometry(source: source, quad: quad, rotation: rotation) }
 }
 

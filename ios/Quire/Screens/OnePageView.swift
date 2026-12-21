@@ -1,7 +1,8 @@
 import PhotosUI
 import SwiftUI
 
-/// One page: the page large, swiped between pages, with five tools in a floating bar. Always dark.
+/// One page: the page large, swiped between pages, with six tools in a floating bar (the last a
+/// menu: two pages on one, one page in two). Always dark.
 struct OnePageView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -90,9 +91,21 @@ struct OnePageView: View {
     private var tools: some View {
         HStack(spacing: 0) {
             tool("Rotate", symbol: "rotate.right") {
-                draft.update(current) { $0.rotation = ($0.rotation + 1) % 4 }
+                // Two pages on one: both parts turn.
+                draft.update(current) {
+                    $0.rotation = ($0.rotation + 1) % 4
+                    if var under = $0.under {
+                        under.rotation = (under.rotation + 1) % 4
+                        $0.under = under
+                    }
+                }
             }
-            tool("Corners", symbol: "crop") { flow.corners = .page(current) }
+            if page?.under != nil {
+                // Two pages on one have no corners of their own: Split gives them back.
+                tool("Split", symbol: "rectangle.split.1x2") { split() }
+            } else {
+                tool("Corners", symbol: "crop") { flow.corners = .page(current) }
+            }
             Menu {
                 Picker("Look", selection: lookBinding) {
                     Text("As the document").tag(Look?.none)
@@ -106,11 +119,45 @@ struct OnePageView: View {
             .accessibilityShowsLargeContentViewer { Label("Look", systemImage: "camera.filters") }
             tool("Retake", symbol: "camera") { retake() }
             tool("Delete", symbol: "trash", color: .danger) { delete() }
+            more
         }
         .padding(.vertical, 10)
         .background(Color.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .environment(\.colorScheme, .light)
         .frame(maxWidth: 480)
+    }
+
+    /// Two pages on one and one page in two (spec/pages.md), in a menu so that the bar keeps room
+    /// at large text.
+    private var more: some View {
+        let putUnder = draft.canPutNextUnder(current)
+        let splitInTwo = page.map(draft.canSplitInTwo) ?? false
+        return Menu {
+            if putUnder {
+                Button("Put the next page under this one", systemImage: "rectangle.split.1x2") {
+                    withAnimation(.snappy) { draft.putNextUnder(current) }
+                    AccessibilityNotification.Announcement(String(localized: "The next page is under this one.")).post()
+                }
+            }
+            if splitInTwo {
+                Button("Split in two", systemImage: "rectangle.split.2x1") {
+                    withAnimation(.snappy) { flow.splitInTwo(current) }
+                }
+            }
+        } label: {
+            toolLabel("More", symbol: "ellipsis.circle", color: Color(white: 0.11))
+                .opacity(putUnder || splitInTwo ? 1 : 0.35)
+        }
+        .buttonStyle(.plain)
+        .disabled(!putUnder && !splitInTwo)
+        .accessibilityLabel(Text("More"))
+        .accessibilityShowsLargeContentViewer { Label("More", systemImage: "ellipsis.circle") }
+    }
+
+    /// Two pages on one back into two, in the same place.
+    private func split() {
+        withAnimation(.snappy) { draft.split(current) }
+        AccessibilityNotification.Announcement(String(localized: "The page is two pages again.")).post()
     }
 
     private var lookBinding: Binding<Look?> {

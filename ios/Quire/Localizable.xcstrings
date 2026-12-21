@@ -332,10 +332,25 @@
     "Page removed. Undo is at the bottom." : {
 
     },
+    "Page split in two" : {
+
+    },
+    "Page split in two. Undo is at the bottom." : {
+
+    },
     "Photo %lld, kept as is" : {
 
     },
     "Photo %lld, page found" : {
+
+    },
+    "Put the next page under this one" : {
+
+    },
+    "Split" : {
+
+    },
+    "Split in two" : {
 
     },
     "Tap a photo to adjust its corners." : {
@@ -354,6 +369,12 @@
 
     },
     "The folder was found." : {
+
+    },
+    "The next page is under this one." : {
+
+    },
+    "The page is two pages again." : {
 
     },
     "The server answered with error %lld. Check the address and the kind." : {

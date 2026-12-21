@@ -28,6 +28,7 @@ import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
 import at.stefl.quire.scan.PageQuality
 import at.stefl.quire.scan.Scanner
+import at.stefl.quire.scan.Sheet
 import at.stefl.quire.store.Recent
 import at.stefl.quire.store.Secrets
 import at.stefl.quire.store.Settings
@@ -53,6 +54,15 @@ sealed interface Target {
     data class WebDavPlace(val place: Place) : Target
 
     data object Share : Target
+}
+
+/** What Undo of the snackbar puts back. */
+private sealed interface Undo {
+    /** The page [page] deleted from [index]. */
+    data class Delete(val index: Int, val page: Page) : Undo
+
+    /** The page [page] split in two: the halves [left] (its id) and [right]. */
+    data class Split(val page: Page, val left: String, val right: String) : Undo
 }
 
 /** What the Saved screen shows. */
@@ -160,8 +170,8 @@ class QuireModel(
     var saved by mutableStateOf<SavedResult?>(null)
         private set
 
-    /** The last page deleted, for Undo. */
-    private var deleted: Pair<Int, Page>? = null
+    /** What Undo puts back: the last page deleted or split in two. */
+    private var undo: Undo? = null
 
     /** Short messages for a snackbar. */
     private val messageChannel = Channel<Message>(Channel.BUFFERED)
@@ -187,7 +197,7 @@ class QuireModel(
             }
             // Photos of no page of the draft (an import or an undo cut short by the end of the
             // app) are dropped.
-            val kept = pages.map { it.source.name }.toSet() + Draft.FILE
+            val kept = pages.flatMap { it.parts }.map { it.source.name }.toSet() + Draft.FILE
             workDir.listFiles()?.filter { it.name !in kept }?.forEach { it.delete() }
             val restored = state.get<List<String>>(SCREENS)?.mapNotNull(Screen::of)?.filter(::shown)
             if (
@@ -429,16 +439,101 @@ class QuireModel(
     fun deletePage(id: String) {
         val index = pages.indexOfFirst { it.id == id }
         if (index < 0) return
-        deleted?.second?.let(scanner::delete)
-        deleted = index to pages.removeAt(index)
+        forgetUndo()
+        undo = Undo.Delete(index, pages.removeAt(index))
         if (pages.isEmpty() && screen is Screen.OnePage) back()
         viewModelScope.launch { messageChannel.send(Message(R.string.page_deleted, undo = true)) }
     }
 
-    fun undoDelete() {
-        val (index, page) = deleted ?: return
-        pages.add(index.coerceAtMost(pages.size), page)
-        deleted = null
+    /** Undo of the snackbar: the page deleted or split in two comes back. */
+    fun undo() {
+        when (val last = undo ?: return) {
+            is Undo.Delete -> pages.add(last.index.coerceAtMost(pages.size), last.page)
+            is Undo.Split -> {
+                val index = pages.indexOfFirst { it.id == last.left }
+                val right = pages.firstOrNull { it.id == last.right }
+                // A half that was retaken or deleted since has lost the photo of the page.
+                if (index < 0 || !last.page.source.exists()) return
+                pages[index] = last.page
+                right?.let {
+                    pages.remove(it)
+                    scanner.delete(it)
+                }
+            }
+        }
+        undo = null
+    }
+
+    /** Undo is no longer possible: a deleted page goes for good. */
+    private fun forgetUndo() {
+        (undo as? Undo.Delete)?.page?.let(scanner::delete)
+        undo = null
+    }
+
+    /** Rotate: a quarter turn clockwise, of both parts of a page with a part under it. */
+    fun rotatePage(id: String) {
+        updatePage(id) { page ->
+            page.copy(
+                rotation = (page.rotation + 1) % 4,
+                under = page.under?.let { it.copy(rotation = (it.rotation + 1) % 4) },
+            )
+        }
+    }
+
+    /**
+     * Put the next page under this one (spec/pages.md): the page [id] and the one after it become
+     * one page. Neither may have a part under it already.
+     */
+    fun putNextUnder(id: String) {
+        val index = pages.indexOfFirst { it.id == id }
+        val page = pages.getOrNull(index) ?: return
+        val next = pages.getOrNull(index + 1) ?: return
+        if (page.under != null || next.under != null) return
+        pages[index] = page.copy(under = next.copy(look = null))
+        pages.removeAt(index + 1)
+    }
+
+    /** Split of a page with a part under it: back into two pages, in the same place. */
+    fun splitParts(id: String) {
+        val index = pages.indexOfFirst { it.id == id }
+        val page = pages.getOrNull(index) ?: return
+        val under = page.under ?: return
+        pages[index] = page.copy(under = null)
+        pages.add(index + 1, under.copy(look = page.look))
+    }
+
+    /**
+     * Split in two (spec/pages.md): the page becomes its left and its right half, each with its own
+     * corners (the right half on a copy of the photo); Undo puts the page back.
+     */
+    fun splitInTwo(id: String) {
+        val page = pages.firstOrNull { it.id == id } ?: return
+        val quad = page.quad ?: return
+        if (page.under != null) return
+        viewModelScope.launch {
+            val copy =
+                try {
+                    scanner.copyPhoto(page)
+                } catch (e: Exception) {
+                    messageChannel.send(Message(R.string.split_failed))
+                    return@launch
+                }
+            // The page may have changed or gone meanwhile.
+            val index = pages.indexOf(page)
+            if (index < 0) {
+                scanner.delete(copy)
+                return@launch
+            }
+            val (left, right) = Sheet.halves(quad, page.rotation)
+            forgetUndo()
+            pages[index] = page.copy(quad = left)
+            pages.add(
+                index + 1,
+                copy.copy(quad = right, rotation = page.rotation, look = page.look),
+            )
+            undo = Undo.Split(page, page.id, copy.id)
+            messageChannel.send(Message(R.string.page_split, undo = true))
+        }
     }
 
     /** Drops the document being made and its files. */
@@ -451,13 +546,12 @@ class QuireModel(
     /** Drops [done] (the pages saved or discarded); pages added meanwhile stay. */
     private fun clearDocument(done: List<Page>) {
         done.forEach(scanner::delete)
-        deleted?.second?.let(scanner::delete)
-        deleted = null
+        forgetUndo()
         pages.removeAll(done.toSet())
         done.forEach {
             texts.remove(it.textKey)
             measures.remove(it.qualityKey)
-            autoLooks.remove(it.autoKey)
+            it.parts.forEach { part -> autoLooks.remove(part.autoKey) }
         }
         saveSheet = false
         typedName = null
@@ -507,8 +601,9 @@ class QuireModel(
     private suspend fun pickAutoLooks() {
         snapshotFlow { pages.filter { it.lookIn(documentLook) == Look.AUTO } }
             .collect { list ->
-                for (page in list) {
-                    if (page.autoKey in autoLooks) continue
+                // A page with a part under it: each part by itself (spec/pages.md).
+                for (page in list.flatMap { it.parts }) {
+                    if (page.quad == null || page.autoKey in autoLooks) continue
                     autoLooks[page.autoKey] =
                         try {
                             scanner.autoLook(page)
@@ -523,14 +618,25 @@ class QuireModel(
     /** The look of [page] as it is made (Auto picked); null while Auto still looks at it. */
     fun lookOf(page: Page): Look? =
         when (val look = page.lookIn(documentLook)) {
-            Look.AUTO -> if (page.quad == null) Look.COLOUR else autoLooks[page.autoKey]
+            Look.AUTO -> {
+                // A page with a part under it: from the looks of both (spec/pages.md).
+                val looks =
+                    page.parts.map {
+                        if (it.quad == null) Look.COLOUR else autoLooks[it.autoKey] ?: return null
+                    }
+                if (looks.size == 1) looks[0] else Sheet.look(looks)
+            }
             else -> look
         }
 
-    /** The mark of the page at [index] (spec/quality.md), or null. */
+    /**
+     * The mark of the page at [index] (spec/quality.md), or null. A page with a part under it is
+     * not marked, nor compared with.
+     */
     fun mark(index: Int): PageQuality.Mark? {
-        val page = pages.getOrNull(index)?.takeIf { it.quad != null } ?: return null
-        val before = pages.getOrNull(index - 1)?.takeIf { it.quad != null }
+        val page =
+            pages.getOrNull(index)?.takeIf { it.quad != null && it.under == null } ?: return null
+        val before = pages.getOrNull(index - 1)?.takeIf { it.quad != null && it.under == null }
         return PageQuality.mark(
             measures[page.qualityKey],
             before?.let { measures[it.qualityKey] },
@@ -548,7 +654,10 @@ class QuireModel(
             val first = pages.firstOrNull() ?: return DocumentName.suggest(today, null)
             if (!settings.value.nameFromText) return DocumentName.suggest(today, null)
             val lines = texts[first.textKey] ?: return null
-            return DocumentName.suggest(today, lines)
+            // The name comes from the first part of a page with a part under it (spec/pages.md).
+            val named =
+                if (first.under == null) lines else lines.filter { it.top + it.height / 2 < 0.5f }
+            return DocumentName.suggest(today, named)
         }
 
     // Saving.

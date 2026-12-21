@@ -116,7 +116,7 @@ final class AppModel {
         let name = cleaned.isEmpty ? DocumentName.suggest(date: draft.created, lines: nil, calendar: calendar) : cleaned
         let pdf = await draft.makePDF(title: name, version: Self.version, size: settings.fileSize)
         let pages = draft.pages.count
-        let searchable = draft.pages.contains { !(draft.lines[$0.geometry] ?? []).isEmpty }
+        let searchable = draft.pages.contains { !(draft.text(of: $0) ?? []).isEmpty }
         switch destination {
         case .phone:
             do {
@@ -242,8 +242,15 @@ final class Flow: Identifiable {
     var saved: SaveOutcome?
     /// The pages opened one by one (the One page screen).
     var path: [UUID] = []
-    /// The page removed last and where it was, for Undo on One page and on Pages.
-    var removed: (page: DraftPage, index: Int)?
+    /// The page removed or split in two last and where it was, for Undo on One page and on Pages.
+    var removed: Removed?
+
+    struct Removed {
+        var page: DraftPage
+        var index: Int
+        /// The halves that took its place (Split in two); none when it was deleted.
+        var halves: [UUID] = []
+    }
 
     init(draft: Draft, camera: Camera? = nil, picking: Bool = false, importing: ImportBatch? = nil) {
         self.draft = draft

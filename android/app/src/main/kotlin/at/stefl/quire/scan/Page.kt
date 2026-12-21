@@ -69,10 +69,19 @@ data class Page(
     val rotation: Int = 0,
     /** Its own look; null for the look of the document. */
     val look: Look? = null,
+    /**
+     * The page put under this one (spec/pages.md): both are drawn on one A4 page, this one in the
+     * upper half. Its own photo, corners and turn; its look and [under] are not used.
+     */
+    val under: Page? = null,
 ) {
+    /** The parts of the page: itself, and the page under it if there is one. */
+    val parts: List<Page>
+        get() = if (under == null) listOf(this) else listOf(copy(under = null), under)
+
     /** What the text of the page depends on: OCR is done again when it changes. */
     val textKey: String
-        get() = "$id|$quad|$rotation"
+        get() = "$id|$quad|$rotation" + (under?.let { "+" + it.textKey } ?: "")
 
     /** What its look (spec/quality.md) depends on: done again when the corners change. */
     val qualityKey: String

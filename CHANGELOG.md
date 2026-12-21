@@ -5,6 +5,8 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- The website explains how the app works: the docs.
+- ID cards and books: put the next page under this one (both sides of a card on one A4 page, at the real size), or split a two-page spread in two (iOS and Android).
 - The look Auto, the new default: each page becomes Colour, Grey or B&W by what is on it (iOS and Android).
 - Pages that may be blurry or the same as the page before are marked, with Retake or Delete at hand (iOS and Android).
 - Smaller PDFs: black-and-white pages are stored as 1-bit images, a File size setting (Small, Standard, Best), and the size shown after saving (iOS and Android).

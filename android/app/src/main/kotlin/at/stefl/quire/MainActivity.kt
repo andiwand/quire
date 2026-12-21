@@ -188,7 +188,7 @@ private fun QuireRoot(model: QuireModel) {
                     // Long enough to find Undo.
                     duration = if (message.undo) SnackbarDuration.Long else SnackbarDuration.Short,
                 )
-            if (result == SnackbarResult.ActionPerformed) model.undoDelete()
+            if (result == SnackbarResult.ActionPerformed) model.undo()
         }
     }
 
@@ -410,10 +410,11 @@ private fun Screen(
                 mark = model::mark,
                 onBack = model::back,
                 onShown = { model.screens[model.screens.lastIndex] = Screen.OnePage(it) },
-                onRotate = { page ->
-                    model.updatePage(page.id) { it.copy(rotation = (it.rotation + 1) % 4) }
-                },
+                onRotate = { model.rotatePage(it.id) },
                 onCorners = { model.push(Screen.Corners(it.id)) },
+                onPutNextUnder = { model.putNextUnder(it.id) },
+                onSplitParts = { model.splitParts(it.id) },
+                onSplitInTwo = { model.splitInTwo(it.id) },
                 onLook = { page, look -> model.updatePage(page.id) { it.copy(look = look) } },
                 onRetake = { model.push(Screen.Camera(retakeId = it.id)) },
                 onDelete = { model.deletePage(it.id) },
