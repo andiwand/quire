@@ -100,6 +100,8 @@ final class RecentStore {
         if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
     }
 
+    func remove(_ id: UUID) { entries.removeAll { $0.id == id } }
+
     func update(_ id: UUID, change: (inout Recent) -> Void) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         change(&entries[index])

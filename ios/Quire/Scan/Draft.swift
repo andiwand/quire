@@ -15,11 +15,14 @@ final class Draft {
     var look: Look
     /// The text read on each page, by what the text depends on.
     private(set) var lines: [PageGeometry: [TextLine]] = [:]
-    @ObservationIgnored private var reading: Set<PageGeometry> = []
+    @ObservationIgnored private var reader: Task<Void, Never>?
     @ObservationIgnored private let languages: [String]
 
+    /// The folders of all drafts.
+    static var directory: URL { URL.cachesDirectory.appending(path: "Drafts", directoryHint: .isDirectory) }
+
     init(look: Look, languages: [String], created: Date) {
-        folder = URL.cachesDirectory.appending(path: "Drafts/\(UUID().uuidString)", directoryHint: .isDirectory)
+        folder = Self.directory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         self.look = look
         self.languages = languages
@@ -41,12 +44,9 @@ final class Draft {
         return url
     }
 
-    /// The pages of VisionKit's camera: already found, straightened and evened.
-    func addScanned(_ images: [UIImage], replacing id: UUID? = nil) {
-        let added = images.compactMap { image -> DraftPage? in
-            guard let data = image.jpegData(compressionQuality: 0.9), let url = try? store(data) else { return nil }
-            return DraftPage(source: url)
-        }
+    /// The pages of VisionKit's camera (JPEG): already found, straightened and evened.
+    func addScanned(_ jpegs: [Data], replacing id: UUID? = nil) {
+        let added = jpegs.compactMap { data in (try? store(data)).map { DraftPage(source: $0) } }
         if let id, let index = pages.firstIndex(where: { $0.id == id }), let first = added.first {
             // Retake: the new photo in the old page's place, with the old page's look.
             var page = first
@@ -87,6 +87,7 @@ final class Draft {
 
     /// Removes the photos. The draft is not used after this.
     func discard() {
+        reader?.cancel()
         try? FileManager.default.removeItem(at: folder)
     }
 
@@ -103,21 +104,21 @@ final class Draft {
     /// The lines of the first page, once read.
     var firstPageLines: [TextLine]? { pages.first.flatMap { lines[$0.geometry] } }
 
-    /// Reads the pages whose text is not known yet, one after another.
+    /// Reads the pages whose text is not known yet, one after another, so that only one large
+    /// image is in memory at a time.
     func readText() {
-        for page in pages where lines[page.geometry] == nil && !reading.contains(page.geometry) {
-            let geometry = page.geometry
-            let request = RenderRequest(geometry: geometry, look: nil, keptWhole: page.keptWhole, maxSide: 2480)
-            reading.insert(geometry)
-            let languages = languages
-            Task {
-                let found = await Task.detached(priority: .utility) { () -> [TextLine] in
+        guard reader == nil else { return }
+        let languages = languages
+        reader = Task {
+            while !Task.isCancelled, let page = pages.first(where: { lines[$0.geometry] == nil }) {
+                let geometry = page.geometry
+                let request = RenderRequest(geometry: geometry, look: nil, keptWhole: page.keptWhole, maxSide: 2480)
+                lines[geometry] = await Task.detached(priority: .utility) { () -> [TextLine] in
                     guard let image = PageImaging.render(request) else { return [] }
                     return PageImaging.read(image, languages: languages)
                 }.value
-                self.lines[geometry] = found
-                self.reading.remove(geometry)
             }
+            reader = nil
         }
     }
 
@@ -134,11 +135,14 @@ final class Draft {
         let jobs = pages.map { page in (render(page, maxSide: 2480), lines[page.geometry] ?? []) }
         let created = created
         return await Task.detached(priority: .userInitiated) {
-            let inputs = jobs.compactMap { request, lines -> PDFPageInput? in
-                guard let image = PageImaging.render(request), let jpeg = PageImaging.jpeg(image, quality: 0.7) else {
-                    return nil
+            let inputs = jobs.compactMap { request, lines in
+                // One page's pixels at a time.
+                autoreleasepool { () -> PDFPageInput? in
+                    guard let image = PageImaging.render(request), let jpeg = PageImaging.jpeg(image, quality: 0.7) else {
+                        return nil
+                    }
+                    return PDFPageInput(jpeg: jpeg, lines: lines)
                 }
-                return PDFPageInput(jpeg: jpeg, lines: lines)
             }
             return PDFWriter.write(pages: inputs, title: title, version: version, created: created)
         }.value
@@ -154,19 +158,14 @@ final class ImportBatch {
         var id: UUID { page.id }
     }
 
-    private(set) var photos: [Photo] = []
-    private(set) var loading: Int
+    private(set) var photos: [Photo]
+    private(set) var loading = 0
 
-    init() { loading = 0 }
+    /// `photos` for the demo mode: photos already looked at.
+    init(photos: [Photo] = []) { self.photos = photos }
 
     /// Photos picked that are about to be loaded.
     func expect(_ count: Int) { loading += count }
-
-    /// For the demo mode: photos already looked at.
-    init(photos: [Photo]) {
-        self.photos = photos
-        loading = 0
-    }
 
     var found: Int { photos.filter(\.found).count }
 

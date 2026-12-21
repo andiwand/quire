@@ -151,6 +151,11 @@ struct NameSaveSheet: View {
         saving = true
         failure = nil
         Task {
+            // Saved before the text was read: the name from the text, unless the user typed one.
+            if !edited {
+                await draft.waitForText()
+                suggest()
+            }
             let outcome = await model.save(draft, name: name, to: destination)
             saving = false
             if case .failed(let message) = outcome {

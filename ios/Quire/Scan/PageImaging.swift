@@ -174,13 +174,14 @@ final class PageRenderer: @unchecked Sendable {
     // NSCache is thread-safe; that is why this class can be shared.
     private let cache = NSCache<NSString, CGImage>()
 
-    init() { cache.countLimit = 80 }
+    /// At most about 150 MB of pixels: a page for One page alone is about 14 MB.
+    init() { cache.totalCostLimit = 150 << 20 }
 
     func image(_ request: RenderRequest) async -> CGImage? {
         let key = String(describing: request) as NSString
         if let image = cache.object(forKey: key) { return image }
         let image = await Task.detached(priority: .userInitiated) { PageImaging.render(request) }.value
-        if let image { cache.setObject(image, forKey: key) }
+        if let image { cache.setObject(image, forKey: key, cost: image.bytesPerRow * image.height) }
         return image
     }
 }

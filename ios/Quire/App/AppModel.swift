@@ -37,6 +37,8 @@ final class AppModel {
 
     /// The app as it starts: everything kept in the app's settings and storage.
     static func live() -> AppModel {
+        // The photos of a scan that was never saved or discarded, because the app was ended.
+        try? FileManager.default.removeItem(at: Draft.directory)
         let defaults = UserDefaults.standard
         let places = PlaceStore(defaults: defaults)
         let recents = RecentStore(defaults: defaults)
@@ -105,10 +107,10 @@ final class AppModel {
 
     /// Writes the PDF and sends it where the user chose.
     func save(_ draft: Draft, name: String, to destination: Destination) async -> SaveOutcome {
-        let name = DocumentName.clean(name).isEmpty ? DocumentName.suggest(date: draft.created, lines: nil, calendar: calendar) : DocumentName.clean(name)
+        let cleaned = DocumentName.clean(name)
+        let name = cleaned.isEmpty ? DocumentName.suggest(date: draft.created, lines: nil, calendar: calendar) : cleaned
         let pdf = await draft.makePDF(title: name, version: Self.version)
         let pages = draft.pages.count
-        let saved = SaveOutcome.File(name: name, pages: pages, bytes: pdf.count)
         switch destination {
         case .phone:
             do {
@@ -129,9 +131,11 @@ final class AppModel {
                 name: name, pages: pages, destination: destination.key, placeName: place.name, state: .waiting, date: now())
             recents.add(entry)
             do {
-                let done = try await queue.add(pdf: pdf, id: entry.id, name: name, place: place)
-                return done ? .saved(saved, to: place.label) : .waiting(saved, for: place.name)
+                let uploaded = try await queue.add(pdf: pdf, id: entry.id, name: name, place: place)
+                let file = SaveOutcome.File(name: uploaded ?? name, pages: pages, bytes: pdf.count)
+                return uploaded != nil ? .saved(file, to: place.label) : .waiting(file, for: place.name)
             } catch {
+                recents.remove(entry.id)
                 return .failed(String(localized: "The PDF could not be kept for the upload."))
             }
         case .share:
@@ -140,7 +144,7 @@ final class AppModel {
                 try FileManager.default.createDirectory(
                     at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try pdf.write(to: url, options: .atomic)
-                return .share(saved, url)
+                return .share(SaveOutcome.File(name: name, pages: pages, bytes: pdf.count), url)
             } catch {
                 return .failed(String(localized: "The PDF could not be written on this phone."))
             }

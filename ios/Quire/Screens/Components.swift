@@ -24,7 +24,8 @@ struct PageImage: View {
 /// VisionKit's document camera: it finds the page, takes the photo when it is still, and
 /// straightens and evens it.
 struct DocumentCamera: UIViewControllerRepresentable {
-    var onFinish: ([UIImage]) -> Void
+    /// The pages as JPEG, or none when the camera was cancelled.
+    var onFinish: ([Data]) -> Void
 
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
         let camera = VNDocumentCameraViewController()
@@ -37,12 +38,15 @@ struct DocumentCamera: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
 
     final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
-        let onFinish: ([UIImage]) -> Void
+        let onFinish: ([Data]) -> Void
 
-        init(onFinish: @escaping ([UIImage]) -> Void) { self.onFinish = onFinish }
+        init(onFinish: @escaping ([Data]) -> Void) { self.onFinish = onFinish }
 
         func documentCameraViewController(_ camera: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            onFinish((0..<scan.pageCount).map { scan.imageOfPage(at: $0) })
+            // One full-size image in memory at a time.
+            onFinish((0..<scan.pageCount).compactMap { index in
+                autoreleasepool { scan.imageOfPage(at: index).jpegData(compressionQuality: 0.9) }
+            })
         }
 
         func documentCameraViewControllerDidCancel(_ camera: VNDocumentCameraViewController) { onFinish([]) }

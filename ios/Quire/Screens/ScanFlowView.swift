@@ -25,7 +25,7 @@ struct ScanFlowView: View {
             .navigationDestination(for: UUID.self) { id in OnePageView(flow: flow, current: id) }
         }
         .fullScreenCover(item: $flow.camera) { purpose in
-            DocumentCamera { images in taken(images, for: purpose) }
+            DocumentCamera { pages in taken(pages, for: purpose) }
                 .ignoresSafeArea()
         }
         .photosPicker(isPresented: $flow.picking, selection: $pickerItems, matching: .images, photoLibrary: .shared())
@@ -50,12 +50,12 @@ struct ScanFlowView: View {
         .sheet(isPresented: $flow.naming) { NameSaveSheet(flow: flow) }
     }
 
-    private func taken(_ images: [UIImage], for purpose: Flow.Camera) {
+    private func taken(_ pages: [Data], for purpose: Flow.Camera) {
         flow.camera = nil
         if case .retake(let id) = purpose {
-            flow.draft.addScanned(images, replacing: id)
+            flow.draft.addScanned(pages, replacing: id)
         } else {
-            flow.draft.addScanned(images)
+            flow.draft.addScanned(pages)
         }
         closeIfEmpty()
     }

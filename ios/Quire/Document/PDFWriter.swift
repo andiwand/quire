@@ -1,5 +1,4 @@
 import CoreText
-import PDFKit
 import UIKit
 
 /// A page of the PDF: the JPEG of the page and the text read on it.
@@ -65,23 +64,62 @@ enum PDFWriter {
         context.restoreGState()
     }
 
-    /// Core Graphics cannot set the producer or the creation date, so PDFKit writes them. The
-    /// header then says 1.7: nothing in the file needs more than 1.4, and 1.7 is what spec/pdf.md
-    /// promises; the header has the same length, so no offset moves.
+    /// Core Graphics writes its own producer and the time of writing, and PDFKit keeps them on some
+    /// iOS versions, so an incremental update (PDF 1.7, 7.5.6) appends a new document information
+    /// dictionary. The header then says 1.7: it has the same length, so no offset moves.
     private static func finish(_ data: Data, title: String, version: String, created: Date) -> Data {
-        guard let document = PDFDocument(data: data) else { return data }
-        var attributes = document.documentAttributes ?? [:]
-        attributes[PDFDocumentAttribute.titleAttribute] = title
-        attributes[PDFDocumentAttribute.creatorAttribute] = "Open Scanner"
-        attributes[PDFDocumentAttribute.producerAttribute] = "Open Scanner \(version)"
-        attributes[PDFDocumentAttribute.creationDateAttribute] = created
-        attributes[PDFDocumentAttribute.modificationDateAttribute] = created
-        document.documentAttributes = attributes
-        guard var out = document.dataRepresentation() else { return data }
+        var out = data
         let header = Array("%PDF-1.".utf8)
-        if out.count > 8, Array(out.prefix(header.count)) == header {
-            out[out.startIndex + header.count] = UInt8(ascii: "7")
-        }
+        guard out.count > header.count + 1, Array(out.prefix(header.count)) == header else { return data }
+        out[out.startIndex + header.count] = UInt8(ascii: "7")
+
+        // The last trailer: the catalogue, the number of objects, the file id and the old xref.
+        let tail = String(decoding: out.suffix(4096), as: UTF8.self)
+        guard let trailer = tail.range(of: "trailer", options: .backwards).map({ String(tail[$0.upperBound...]) }),
+            let size = match(#"/Size\s+(\d+)"#, in: trailer).flatMap({ Int($0) }),
+            let root = match(#"/Root\s+(\d+\s+\d+\s+R)"#, in: trailer),
+            let previous = match(#"startxref\s+(\d+)"#, in: trailer)
+        else { return data }
+        let id = match(#"(/ID\s*\[[^\]]*\])"#, in: trailer).map { " \($0)" } ?? ""
+
+        let date = pdfDate(created)
+        let object = size
+        let info =
+            "\(object) 0 obj\n<< /Title \(pdfString(title)) /Creator \(pdfString("Open Scanner")) "
+            + "/Producer \(pdfString("Open Scanner \(version)")) /CreationDate (\(date)) /ModDate (\(date)) >>\nendobj\n"
+        if out.last != UInt8(ascii: "\n") { out.append(UInt8(ascii: "\n")) }
+        let infoOffset = out.count
+        out.append(Data(info.utf8))
+        let xrefOffset = out.count
+        let update =
+            "xref\n\(object) 1\n\(String(format: "%010d", infoOffset)) 00000 n \n"
+            + "trailer\n<< /Size \(object + 1) /Root \(root) /Info \(object) 0 R /Prev \(previous)\(id) >>\n"
+            + "startxref\n\(xrefOffset)\n%%EOF\n"
+        out.append(Data(update.utf8))
         return out
+    }
+
+    /// The first group of a regular expression in a text.
+    private static func match(_ pattern: String, in text: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+            let found = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+            let range = Range(found.range(at: 1), in: text)
+        else { return nil }
+        return String(text[range])
+    }
+
+    /// A text string in UTF-16BE with its byte order mark, as hex, so any character fits.
+    private static func pdfString(_ text: String) -> String {
+        "<FEFF" + text.utf16.map { String(format: "%04X", $0) }.joined() + ">"
+    }
+
+    /// `D:YYYYMMDDHHmmSS+00'00'`, in UTC.
+    private static func pdfDate(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        return String(
+            format: "D:%04d%02d%02d%02d%02d%02d+00'00'", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0,
+            c.second ?? 0)
     }
 }

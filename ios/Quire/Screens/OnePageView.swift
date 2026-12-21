@@ -71,7 +71,7 @@ struct OnePageView: View {
             tool("Retake", symbol: "camera") {
                 if VisionKitCamera.isAvailable { flow.camera = .retake(current) } else { cameraMissing = true }
             }
-            tool("Delete", symbol: "trash", color: Color("Red")) { delete() }
+            tool("Delete", symbol: "trash", color: .danger) { delete() }
         }
         .padding(.vertical, 10)
         .background(Color.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -103,8 +103,8 @@ struct OnePageView: View {
         let next = draft.pages.indices.contains(index + 1) ? draft.pages[index + 1].id : (index > 0 ? draft.pages[index - 1].id : nil)
         guard let gone = draft.remove(current) else { return }
         guard let next else {
-            // The last page is gone: back to Pages, which offers more.
-            dismiss()
+            // The last page is gone: nothing is left to save.
+            model.closeFlow()
             return
         }
         current = next

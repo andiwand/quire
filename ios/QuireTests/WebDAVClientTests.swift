@@ -31,6 +31,7 @@ final class FakeDAV: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let method = request.httpMethod ?? "GET"
         let path = request.url!.path(percentEncoded: false)
+        if path.hasSuffix("/moved/") { return redirect(method: method, path: path) }
         let authorized = request.value(forHTTPHeaderField: "Authorization")
             == "Basic " + Data("maria:\(Self.password)".utf8).base64EncodedString()
         let status: Int = Self.lock.withLock {
@@ -51,6 +52,17 @@ final class FakeDAV: URLProtocol, @unchecked Sendable {
         client?.urlProtocol(
             self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!,
             cacheStoragePolicy: .notAllowed)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    /// A server that sends the client to another host.
+    private func redirect(method: String, path: String) {
+        Self.lock.withLock { Self.log.append("\(method) \(path)") }
+        let target = URL(string: "https://elsewhere.example/stolen/")!
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: 301, httpVersion: nil, headerFields: ["Location": target.absoluteString])!
+        client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocolDidFinishLoading(self)
     }
 }
@@ -82,6 +94,18 @@ final class WebDAVClientTests: XCTestCase {
         } catch {
             XCTAssertEqual(error, .auth)
         }
+    }
+
+    func testARedirectIsNotFollowed() async {
+        FakeDAV.reset([base])
+        do {
+            try await client().prepare(folder: ["moved"])
+            XCTFail("The check passed")
+        } catch {
+            XCTAssertEqual(error, .folder)
+        }
+        // The password never went to the other host.
+        XCTAssertEqual(FakeDAV.requests, ["PROPFIND \(base)/moved/"])
     }
 
     func testUploadTakesTheNextFreeName() async throws {

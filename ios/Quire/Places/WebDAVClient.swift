@@ -17,7 +17,7 @@ struct WebDAVClient: Sendable {
     var root: URL
     var user: String
     var password: String
-    var session: URLSession = Self.session
+    var session: URLSession
 
     static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -25,6 +25,16 @@ struct WebDAVClient: Sendable {
         configuration.waitsForConnectivity = false
         return URLSession(configuration: configuration)
     }()
+
+    /// Redirects are not followed: the password goes only to the address the user checked.
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest
+        ) async -> URLRequest? { nil }
+    }
+
+    private static let noRedirects = NoRedirects()
 
     init(place: Place, password: String) throws(Failure) {
         guard let root = place.root else { throw .noAnswer }
@@ -65,19 +75,24 @@ struct WebDAVClient: Sendable {
 
     /// Uploads a PDF under the first free name (`name.pdf`, `name 2.pdf`…) and returns that name.
     func upload(_ file: URL, folder: [String], name: String) async throws(Failure) -> String {
-        var fileName = DocumentName.numbered(name, 1)
+        var free: String?
         for n in 1...100 {
-            fileName = DocumentName.numbered(name, n)
-            let found = try await propfind(WebDAVAddress.url(root: root, folder: folder, file: fileName))
-            if found == 404 { break }
+            let candidate = DocumentName.numbered(name, n)
+            let found = try await propfind(WebDAVAddress.url(root: root, folder: folder, file: candidate))
+            if found == 404 {
+                free = candidate
+                break
+            }
             if found == 401 || found == 403 { throw .auth }
             guard found == 200 || found == 207 else { throw .status(found) }
         }
+        // 100 files of that name: never overwrite one.
+        guard let fileName = free else { throw .status(409) }
         var put = request(WebDAVAddress.url(root: root, folder: folder, file: fileName), method: "PUT")
         put.setValue("application/pdf", forHTTPHeaderField: "Content-Type")
         let status: Int
         do {
-            let (_, response) = try await session.upload(for: put, fromFile: file)
+            let (_, response) = try await session.upload(for: put, fromFile: file, delegate: Self.noRedirects)
             status = (response as? HTTPURLResponse)?.statusCode ?? 0
         } catch {
             throw .noAnswer
@@ -111,7 +126,7 @@ struct WebDAVClient: Sendable {
 
     private func send(_ request: URLRequest) async throws(Failure) -> Int {
         do {
-            let (_, response) = try await session.data(for: request)
+            let (_, response) = try await session.data(for: request, delegate: Self.noRedirects)
             return (response as? HTTPURLResponse)?.statusCode ?? 0
         } catch {
             throw .noAnswer

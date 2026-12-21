@@ -68,8 +68,10 @@ struct AddPlaceView: View {
             .navigationTitle("New place")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(checking) }
             }
+            // A check that ends after the sheet is gone would still add the place.
+            .interactiveDismissDisabled(checking)
             .alert("This address is not encrypted.", isPresented: $askingForHTTP) {
                 Button("Use it") { connect() }
                 Button("Cancel", role: .cancel) {}

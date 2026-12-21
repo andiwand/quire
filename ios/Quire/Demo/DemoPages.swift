@@ -12,7 +12,6 @@
         private static let ink = UIColor(red: 0.13, green: 0.15, blue: 0.2, alpha: 1)
         private static let grey = UIColor(red: 0.55, green: 0.56, blue: 0.6, alpha: 1)
         private static let bar = UIColor(red: 0.8, green: 0.81, blue: 0.83, alpha: 1)
-        private static let teal = UIColor(red: 0.06, green: 0.55, blue: 0.49, alpha: 1)
 
         /// A page and the lines of text on it.
         static func page(_ kind: Kind) -> (image: UIImage, lines: [TextLine]) {
@@ -41,11 +40,9 @@
                 let regular = { (size: CGFloat) in UIFont.systemFont(ofSize: size, weight: .regular) }
                 switch kind {
                 case .invoice:
-                    teal.setFill()
-                    UIBezierPath(roundedRect: CGRect(x: 100, y: 100, width: 96, height: 96), cornerRadius: 20).fill()
-                    UIColor.white.withAlphaComponent(0.85).setFill()
-                    UIBezierPath(ovalIn: CGRect(x: 124, y: 124, width: 48, height: 48)).fill()
-                    text("Wien Energie", bold(72), 222, 104)
+                    // No logo: Vision reads a mark beside the name as part of that line, and the line then
+                    // looks too tall for the heading below it to join the name.
+                    text("Wien Energie", bold(72), 100, 104)
                     for (i, line) in ["Wien Energie GmbH", "Thomas-Klestil-Platz 14", "1030 Wien"].enumerated() {
                         text(line, regular(22), 860, 110 + CGFloat(i) * 30, grey)
                     }

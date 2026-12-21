@@ -33,6 +33,8 @@ final class UploadQueue {
     /// False in the demo mode: nothing goes out.
     @ObservationIgnored private let uploads: Bool
     @ObservationIgnored private var running = false
+    /// The uploads being sent now, so that no file goes up twice.
+    @ObservationIgnored private var sending: Set<UUID> = []
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private let monitor = NWPathMonitor()
     @ObservationIgnored private var online = true
@@ -59,13 +61,16 @@ final class UploadQueue {
 
     func file(of item: QueuedUpload) -> URL { directory.appending(path: "\(item.id.uuidString).pdf") }
 
-    /// Keeps the PDF and tries the first upload; returns whether it went up at once.
-    func add(pdf: Data, id: UUID, name: String, place: Place) async throws -> Bool {
+    /// Keeps the PDF and tries the first upload; returns the name it got on the server (without
+    /// `.pdf`) if it went up at once, else nil.
+    func add(pdf: Data, id: UUID, name: String, place: Place) async throws -> String? {
         let item = QueuedUpload(id: id, name: name, placeID: place.id, nextTry: .now)
         try pdf.write(to: file(of: item), options: .atomic)
         items.append(item)
-        await attempt(item.id)
-        return !items.contains { $0.id == item.id }
+        let uploaded = await attempt(item.id)
+        // A run schedules the next try when it ends.
+        if uploaded == nil && !running { scheduleNext() }
+        return uploaded
     }
 
     /// Tries every upload now, also the ones whose password was refused (the user asked).
@@ -107,9 +112,14 @@ final class UploadQueue {
         items.removeAll { $0.placeID == placeID }
     }
 
-    private func attempt(_ id: UUID) async {
-        guard uploads, let item = items.first(where: { $0.id == id }) else { return }
-        guard let place = places.place(item.placeID) else { return }
+    /// Sends one upload; returns its name on the server (without `.pdf`) when it is done.
+    @discardableResult
+    private func attempt(_ id: UUID) async -> String? {
+        guard uploads, !sending.contains(id), let item = items.first(where: { $0.id == id }),
+            let place = places.place(item.placeID)
+        else { return nil }
+        sending.insert(id)
+        defer { sending.remove(id) }
         do throws(WebDAVClient.Failure) {
             let client = try WebDAVClient(place: place, password: Keychain.password(for: place.id) ?? "")
             let folder = WebDAVAddress.folderComponents(place.folder)
@@ -121,14 +131,16 @@ final class UploadQueue {
                 try await client.prepare(folder: folder)
                 fileName = try await client.upload(file(of: item), folder: folder, name: item.name)
             }
+            let name = String(fileName.dropLast(4))
             try? FileManager.default.removeItem(at: file(of: item))
             items.removeAll { $0.id == id }
             recents.update(id) {
                 $0.state = .done
-                $0.name = String(fileName.dropLast(4))
+                $0.name = name
             }
+            return name
         } catch {
-            guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+            guard let index = items.firstIndex(where: { $0.id == id }) else { return nil }
             if error == .auth {
                 items[index].authFailed = true
                 recents.update(id) { $0.state = .failed }
@@ -137,6 +149,7 @@ final class UploadQueue {
                 items[index].nextTry = .now.addingTimeInterval(RetrySchedule.delay(afterFailures: items[index].failures))
                 recents.update(id) { $0.state = .waiting }
             }
+            return nil
         }
     }
 
