@@ -8,11 +8,10 @@ Orientation for agents: what this is, the rules, the layout and the conventions.
 Quire is an open-source document scanner for phones; the app is called **Open Scanner**. The
 camera finds a page, straightens and cleans it up; several pages become one PDF with the text in
 it (OCR on the phone), named by date and what it says. It saves on the phone or to any WebDAV
-folder (Nextcloud, a NAS, Allod). MIT licence.
+folder (Nextcloud, ownCloud, a NAS). MIT licence.
 
-Quire is a project of its own. [Allod](https://github.com/andiwand/allod) is one place to save
-to, never a requirement: Quire speaks plain WebDAV, and Allod's WebDAV (`/dav/`, an app
-password) is one preset of it.
+Quire speaks plain WebDAV. Nextcloud and ownCloud are presets of it (they fill in the WebDAV path);
+everything else is a WebDAV address.
 
 ## Rules
 
@@ -26,7 +25,7 @@ password) is one preset of it.
 - **Native on each platform.** Swift and SwiftUI on iOS (VisionKit, Vision, PDFKit), Kotlin and
   Compose on Android. The apps share no code; behaviour both must share (file names, the PDF,
   WebDAV targets) is written down in `spec/` once it is decided, one Markdown file per topic.
-- **Out of scope:** a document manager (that is Allod, Paperless, a folder), cloud OCR, our own
+- **Out of scope:** a document manager (that is Nextcloud, Paperless, a folder), cloud OCR, our own
   sync.
 
 ## Layout
@@ -36,6 +35,9 @@ password) is one preset of it.
 | `ios/` | The iOS app: an XcodeGen project (`project.yml`), the app in `Quire/`, tests in `QuireTests/`. `xcodegen generate` writes `Quire.xcodeproj` (not committed). |
 | `android/` | The Android app: one Gradle project, the module `app/` (package `at.stefl.quire`). Versions in `gradle/libs.versions.toml`. |
 | `spec/` | Behaviour both apps share, once decided (planned). |
+| `website/` | The website on GitHub Pages (https://andiwand.github.io/quire/): plain HTML and CSS, no build step; the home page, `help/` (adding a place) and `privacy/` (the stores link to it). |
+| `assets/` | The logo: `icon.svg` (rounded), `icon-square.svg` (for the stores and the launchers), `glyph.svg` and `glyph-mono.svg` (the page alone). |
+| `design/` | The design: `2026-12-21-open-scanner-design-soft.html` (screens, colours, logo, workflow). Follow it. |
 | `.github/workflows/` | One workflow per platform, with path filters. |
 
 ## Development

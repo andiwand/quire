@@ -6,8 +6,7 @@
 
 Quire is an open-source document scanner for iPhone and Android. Point the camera at a page: it
 is found, straightened and cleaned up; several pages become one PDF with the text in it, read on
-the phone. Save it on the phone or to any WebDAV folder (Nextcloud, a NAS,
-[Allod](https://github.com/andiwand/allod)).
+the phone. Save it on the phone or to any WebDAV folder (Nextcloud, ownCloud, a NAS).
 
 - **No account, no cloud, no ads, no tracking.** Everything happens on the phone; a scan leaves
   it only for the place you save it to.

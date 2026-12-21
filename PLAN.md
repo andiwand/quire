@@ -8,20 +8,23 @@ a searchable PDF out, saved where the user chooses. Rules and layout: [AGENTS.md
 - **Scan:** the camera finds the page (live edges, taken by itself when steady, or by a tap),
   straightens it, and cleans it up (colour, greyscale, black and white; shadows and the
   background removed). Corners can be moved by hand.
+- **Import:** photos already on the phone (through the system photo picker, or shared to the app)
+  are found, straightened, cleaned and read the same way as a scan, and can be mixed with
+  camera pages in one document. A photo with no page found is kept whole.
 - **Document:** several pages into one PDF; pages added, reordered, rotated, retaken, removed.
 - **Text:** OCR on the phone, written into the PDF as an invisible text layer, so it is searched
   and its text can be copied wherever it ends up.
 - **Name:** by date and what it says (`2026-12-21 Wien Energie Rechnung.pdf`), from the text on
   the phone; the user can change it before saving.
 - **Save:** on the phone (iOS Files, an Android folder the user picks), the share sheet, or a
-  WebDAV folder: Nextcloud, a NAS, Allod (its `/dav/`, with an app password, into Documents).
+  WebDAV folder: Nextcloud, ownCloud, a NAS or any other WebDAV server (with an app password).
   Uploads wait in a queue while offline and are retried; a scan is kept until its upload is done.
 - **Standalone:** no account, no telemetry, nothing sent anywhere else.
 
 ## Borders
 
 - Not a document manager: finding, tagging and filing documents is the job of where they are
-  saved (Allod reads the text, a model there can file it).
+  saved (Nextcloud, Paperless, a folder).
 - No cloud OCR, no sync of our own, no server of ours.
 
 ## Platforms
@@ -43,16 +46,15 @@ a searchable PDF out, saved where the user chooses. Rules and layout: [AGENTS.md
 4. **Text:** OCR into the PDF's text layer; the languages to read chosen in the settings
    (German and English first).
 5. **Places to save:** WebDAV folders (address, user, app password, folder; checked once when
-   added), presets for Nextcloud and Allod, the upload queue.
+   added), presets for Nextcloud and ownCloud, the upload queue.
 6. **Names:** date and words from the text, a pattern the user can change.
 7. **Release:** App Store, Google Play, F-Droid; store texts and screenshots; the website.
 
 ## Later
 
-- Photos and PDFs already on the phone, cleaned up and read the same way.
+- PDFs already on the phone, cleaned up and read the same way.
 - Receipts, ID cards (both sides on one page), books (two pages at once).
 - A PDF/A option for archives.
-- Encrypted uploads to an Allod folder with a rule (Allod encrypts on arrival today).
 
 ## Open questions
 
