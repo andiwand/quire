@@ -96,6 +96,8 @@ import at.stefl.quire.R
 import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
 import at.stefl.quire.scan.PageFinder
+import at.stefl.quire.scan.PageQuality
+import at.stefl.quire.scan.PageRenderer
 import at.stefl.quire.scan.Scanner
 import java.io.File
 import java.util.UUID
@@ -251,6 +253,8 @@ private fun LiveCamera(
     var taking by remember { mutableStateOf(false) }
     // After a shot, the next one waits until the page moved (the next page is put down).
     var armed by remember { mutableStateOf(true) }
+    // When the page had been still long enough: from then on the shot waits for a sharp frame.
+    var readyAt by remember { mutableStateOf<Long?>(null) }
     // When the last photo was taken, for the word "Taken".
     var takenAt by remember { mutableStateOf<Long?>(null) }
     val whiteFlash = remember { Animatable(0f) }
@@ -262,6 +266,7 @@ private fun LiveCamera(
         if (taking) return
         taking = true
         armed = false
+        readyAt = null
         scope.launch {
             whiteFlash.snapTo(0.7f)
             whiteFlash.animateTo(0f, tween(260))
@@ -292,7 +297,8 @@ private fun LiveCamera(
     }
 
     DisposableEffect(controller) {
-        val finder = LiveFinder { found ->
+        lateinit var finder: LiveFinder
+        finder = LiveFinder { found, sharp ->
             // On the main thread: smooth the outline, follow how still it is, shoot when still.
             val previous = outline
             val now = SystemClock.uptimeMillis()
@@ -314,7 +320,15 @@ private fun LiveCamera(
             progress =
                 if (since == null || !armed) 0f
                 else ((now - since) / HOLD_MS.toFloat()).coerceIn(0f, 1f)
-            if (progress >= 1f && currentAutoShot && armed) shoot()
+            // Only a still page is looked at for its sharpness (spec/quality.md).
+            finder.measure = since != null && armed && currentAutoShot
+            if (progress >= 1f && currentAutoShot && armed) {
+                // A shake would end in a blurry page: up to 2 s more for a sharp frame.
+                val ready = readyAt ?: now.also { readyAt = it }
+                if (sharp == true || now - ready >= SHARP_WAIT_MS) shoot()
+            } else {
+                readyAt = null
+            }
         }
         controller.setImageAnalysisAnalyzer(executor, finder)
         try {
@@ -571,6 +585,9 @@ private const val TAKEN_MS = 1200L
 /** How long the page must be still for the shot, in ms (spec/flow.md: 1 s). */
 private const val HOLD_MS = 1000L
 
+/** How long the shot by itself waits for a sharp frame after the page was still, in ms. */
+private const val SHARP_WAIT_MS = 2000L
+
 /** Still: no corner moved more than this part of the diagonal since the last frame. */
 private const val STILL = 0.012f
 
@@ -586,9 +603,13 @@ private fun smooth(previous: Outline, next: Outline): Outline =
 /**
  * Finds the page in each frame of the analysis, on the camera thread. The camera controller gives
  * the transform from the frame to the preview ([updateTransform]), so the outline is in the
- * preview's pixels.
+ * preview's pixels. While [measure] is on, a frame with a page is also looked at for its sharpness
+ * (spec/quality.md, at the size of the page in the frame): true if sharp, null if not looked at.
  */
-private class LiveFinder(private val onResult: (Outline?) -> Unit) : ImageAnalysis.Analyzer {
+private class LiveFinder(private val onResult: (Outline?, Boolean?) -> Unit) :
+    ImageAnalysis.Analyzer {
+    @Volatile var measure = false
+
     private var transform: Matrix? = null
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -600,6 +621,7 @@ private class LiveFinder(private val onResult: (Outline?) -> Unit) : ImageAnalys
 
     override fun analyze(image: ImageProxy) {
         val matrix = transform
+        var sharp: Boolean? = null
         val result = image.use {
             if (matrix == null) return@use null
             val plane = image.planes[0]
@@ -613,7 +635,9 @@ private class LiveFinder(private val onResult: (Outline?) -> Unit) : ImageAnalys
                 )
             val quad =
                 try {
-                    PageFinder.find(grey)
+                    PageFinder.find(grey).also {
+                        if (it != null && measure) sharp = isSharp(grey, it)
+                    }
                 } finally {
                     grey.release()
                 }
@@ -626,7 +650,15 @@ private class LiveFinder(private val onResult: (Outline?) -> Unit) : ImageAnalys
                 order(List(4) { i -> Offset(points[i * 2], points[i * 2 + 1]) })
             }
         }
-        main.post { onResult(result) }
+        main.post { onResult(result, sharp) }
+    }
+
+    /** True if the page [quad] in the frame [grey] is sharp by the measure of the pages. */
+    private fun isSharp(grey: Mat, quad: at.stefl.quire.scan.Quad): Boolean {
+        val page = PageRenderer.greyPage(grey, quad)
+        val side = maxOf(page.width, page.height).coerceAtMost(PageQuality.SIDE)
+        return PageQuality.sharpness(page.pixels, page.width, page.height, side) >=
+            PageQuality.BLURRY
     }
 
     /** The corners in the order top left, top right, bottom right, bottom left of the screen. */

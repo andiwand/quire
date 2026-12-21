@@ -165,7 +165,7 @@ struct ImportView: View {
 
     private func add() {
         flow.draft.pages.append(contentsOf: batch.photos.map(\.page))
-        flow.draft.readText()
+        flow.draft.pagesChanged()
         flow.importing = nil
     }
 

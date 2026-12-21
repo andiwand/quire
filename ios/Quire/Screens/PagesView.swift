@@ -92,7 +92,8 @@ struct PagesView: View {
     }
 
     private func tile(_ page: DraftPage, number: Int) -> some View {
-        Button {
+        let mark = draft.mark(of: page)
+        return Button {
             flow.path.append(page.id)
         } label: {
             // Each cell has the shape of a page; the page fits in it, whatever its own shape.
@@ -115,9 +116,23 @@ struct PagesView: View {
                         .padding(6)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
+                .overlay(alignment: .topTrailing) {
+                    if mark != nil {
+                        // The label of the tile says it for VoiceOver.
+                        Image(systemName: "exclamationmark")
+                            .font(.system(size: 12, weight: .heavy))
+                            .foregroundStyle(Color.amberInk)
+                            .frame(width: 24, height: 24)
+                            .background(Color.amberGround, in: Circle())
+                            .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                            .padding(6)
+                            .accessibilityHidden(true)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Page \(number)"))
+        .accessibilityValue(Text(verbatim: mark?.text ?? ""))
         .accessibilityHint(Text("Opens the page. Move it with the actions."))
         .accessibilityAction(named: Text("Move earlier")) { withAnimation(.snappy) { draft.move(page.id, by: -1) } }
         .accessibilityAction(named: Text("Move later")) { withAnimation(.snappy) { draft.move(page.id, by: 1) } }

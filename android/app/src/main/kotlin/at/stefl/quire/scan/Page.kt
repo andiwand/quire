@@ -72,5 +72,9 @@ data class Page(
     val textKey: String
         get() = "$id|$quad|$rotation"
 
+    /** What its look (spec/quality.md) depends on: done again when the corners change. */
+    val qualityKey: String
+        get() = "$id|$quad"
+
     fun lookIn(documentLook: Look): Look = look ?: documentLook
 }

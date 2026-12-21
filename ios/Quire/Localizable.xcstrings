@@ -465,6 +465,9 @@
     "Saves where you choose" : {
 
     },
+    "Same as page %lld?" : {
+
+    },
     "Scan" : {
 
     },
@@ -562,6 +565,9 @@
 
     },
     "This is the only page. Without it, nothing is left to save." : {
+
+    },
+    "This page may be blurry." : {
 
     },
     "This phone" : {

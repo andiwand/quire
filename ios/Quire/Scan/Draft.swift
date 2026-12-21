@@ -16,6 +16,10 @@ final class Draft {
     /// The text read on each page, by what the text depends on.
     private(set) var lines: [PageGeometry: [TextLine]] = [:]
     @ObservationIgnored private var reader: Task<Void, Never>?
+    /// Each page looked at for blur and its print (spec/quality.md), by its photo and corners; nil
+    /// when it could not be drawn.
+    private(set) var checks: [PageGeometry: PageQuality?] = [:]
+    @ObservationIgnored private var checker: Task<Void, Never>?
     @ObservationIgnored private let languages: [String]
 
     /// The folders of all drafts.
@@ -62,7 +66,7 @@ final class Draft {
             replace(id, with: added)
         } else {
             pages.append(contentsOf: added)
-            readText()
+            pagesChanged()
         }
     }
 
@@ -72,7 +76,7 @@ final class Draft {
         guard !added.isEmpty else { return }
         guard let index = pages.firstIndex(where: { $0.id == id }) else {
             pages.append(contentsOf: added)
-            readText()
+            pagesChanged()
             return
         }
         let look = pages[index].look
@@ -82,7 +86,7 @@ final class Draft {
             return page
         }
         pages.replaceSubrange(index...index, with: new)
-        readText()
+        pagesChanged()
     }
 
     // MARK: - Editing
@@ -105,7 +109,7 @@ final class Draft {
     func update(_ id: UUID, change: (inout DraftPage) -> Void) {
         guard let index = pages.firstIndex(where: { $0.id == id }) else { return }
         change(&pages[index])
-        readText()
+        pagesChanged()
     }
 
     @discardableResult
@@ -121,7 +125,54 @@ final class Draft {
     /// Removes the photos. The draft is not used after this.
     func discard() {
         reader?.cancel()
+        checker?.cancel()
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Pages added or changed: their text is read and they are looked at.
+    func pagesChanged() {
+        readText()
+        checkPages()
+    }
+
+    // MARK: - Blurry and double pages
+
+    /// What a page is checked by: the photo and the corners, not the turn.
+    private static func checked(_ page: DraftPage) -> PageGeometry {
+        PageGeometry(source: page.source, quad: page.quad, rotation: 0)
+    }
+
+    /// Looks at the pages not looked at yet, one after another, off the main thread. A page kept as
+    /// is (a photo without a page) is not looked at.
+    func checkPages() {
+        guard checker == nil else { return }
+        checker = Task {
+            while !Task.isCancelled,
+                let page = pages.first(where: { !$0.keptWhole && checks[Self.checked($0)] == nil })
+            {
+                let geometry = Self.checked(page)
+                // Twice the side measured at, so that the area average makes the 1000 px.
+                let request = RenderRequest(geometry: geometry, look: nil, keptWhole: false, maxSide: PageQuality.side * 2)
+                let quality = await Task.detached(priority: .utility) { () -> PageQuality? in
+                    autoreleasepool { PageImaging.render(request).flatMap(PageQuality.init(image:)) }
+                }.value
+                checks.updateValue(quality, forKey: geometry)
+            }
+            checker = nil
+        }
+    }
+
+    /// The mark of a page: the same as the page before (Delete) comes before blurry (Retake).
+    func mark(of page: DraftPage) -> PageMark? {
+        guard !page.keptWhole, let index = pages.firstIndex(where: { $0.id == page.id }),
+            let quality = checks[Self.checked(page)] ?? nil
+        else { return nil }
+        if index > 0, !pages[index - 1].keptWhole, let before = checks[Self.checked(pages[index - 1])] ?? nil,
+            PageQuality.isSame(quality, before)
+        {
+            return .same(as: index)
+        }
+        return quality.isBlurry ? .blurry : nil
     }
 
     // MARK: - Text

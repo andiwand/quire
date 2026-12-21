@@ -385,6 +385,7 @@ private fun Screen(
                 pages = model.pages,
                 look = model.documentLook,
                 textRead = model.textRead,
+                mark = model::mark,
                 onLook = { model.documentLook = it },
                 onOpen = { model.push(Screen.OnePage(it.id)) },
                 onMove = model::movePage,
@@ -404,6 +405,7 @@ private fun Screen(
                 pages = model.pages,
                 pageId = screen.pageId,
                 documentLook = model.documentLook,
+                mark = model::mark,
                 onBack = model::back,
                 onShown = { model.screens[model.screens.lastIndex] = Screen.OnePage(it) },
                 onRotate = { page ->

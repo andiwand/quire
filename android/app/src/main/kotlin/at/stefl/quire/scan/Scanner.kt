@@ -86,6 +86,19 @@ class Scanner(context: Context, private val workDir: File) {
         }
     }
 
+    /**
+     * How sharp [page] is and its print (spec/quality.md); null for a photo kept as is, which is
+     * not marked.
+     */
+    suspend fun measure(page: Page): PageQuality.Measure? {
+        val quad = page.quad ?: return null
+        val source = source(page)
+        return withContext(Dispatchers.Default) {
+            val grey = PageRenderer.greyPage(source, quad)
+            PageQuality.measure(grey.pixels, grey.width, grey.height)
+        }
+    }
+
     /** The text of [page], read in [languages]. */
     suspend fun readText(page: Page, languages: Set<String>): List<TextLine> {
         val source = source(page)

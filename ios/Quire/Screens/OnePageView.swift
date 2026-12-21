@@ -40,6 +40,7 @@ struct OnePageView: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             UndoToast(flow: flow) { id in current = id }
+            markLine
             tools
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -94,9 +95,7 @@ struct OnePageView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Look"))
             .accessibilityShowsLargeContentViewer { Label("Look", systemImage: "camera.filters") }
-            tool("Retake", symbol: "camera") {
-                if VisionKitCamera.isAvailable { flow.camera = .retake(current) } else { cameraMissing = true }
-            }
+            tool("Retake", symbol: "camera") { retake() }
             tool("Delete", symbol: "trash", color: .danger) { delete() }
         }
         .padding(.vertical, 10)
@@ -130,6 +129,39 @@ struct OnePageView: View {
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, minHeight: 44)
         .contentShape(Rectangle())
+    }
+
+    /// A page that may be blurry or the same as the page before (spec/quality.md): the hint and the
+    /// tool that helps.
+    @ViewBuilder private var markLine: some View {
+        if let page, let mark = draft.mark(of: page) {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 15, weight: .medium))
+                    .accessibilityHidden(true)
+                Text(mark.text)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(mark == .blurry ? "Retake" : "Delete") {
+                    if mark == .blurry { retake() } else { delete() }
+                }
+                .font(.subheadline.weight(.bold))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .foregroundStyle(Color.amberInk)
+            .padding(.leading, 14)
+            .padding(.trailing, 2)
+            .padding(.vertical, 2)
+            .background(Color.amberGround, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private func retake() {
+        if VisionKitCamera.isAvailable { flow.camera = .retake(current) } else { cameraMissing = true }
     }
 
     /// The only page is not removed without a question: the scan would be gone.

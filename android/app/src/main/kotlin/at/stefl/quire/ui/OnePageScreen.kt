@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -61,12 +62,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import at.stefl.quire.R
 import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
+import at.stefl.quire.scan.PageQuality
 import at.stefl.quire.scan.Scanner
 
 /**
@@ -79,6 +82,8 @@ fun OnePageScreen(
     pages: List<Page>,
     pageId: String,
     documentLook: Look,
+    /** The mark of the page at an index (spec/quality.md). */
+    mark: (Int) -> PageQuality.Mark?,
     onBack: () -> Unit,
     onShown: (String) -> Unit,
     onRotate: (Page) -> Unit,
@@ -137,6 +142,25 @@ fun OnePageScreen(
                             .shadow(12.dp, RoundedCornerShape(4.dp))
                             .clip(RoundedCornerShape(4.dp)),
                 )
+            }
+        }
+        val currentMark = current?.let { mark(pager.currentPage) }
+        if (current != null && currentMark != null) {
+            MarkLine(
+                markText(currentMark),
+                stringResource(
+                    if (currentMark == PageQuality.Mark.Blurry) R.string.retake else R.string.delete
+                ),
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                    .widthIn(max = MAX_WIDTH)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally),
+            ) {
+                when {
+                    currentMark == PageQuality.Mark.Blurry -> onRetake(current)
+                    pages.size == 1 -> askDiscard = true
+                    else -> onDelete(current)
+                }
             }
         }
         if (current != null) {
@@ -213,6 +237,37 @@ fun OnePageScreen(
         )
     }
 }
+
+/**
+ * A mark of the page (spec/quality.md): what it may be, in amber as on the white bar, and the help
+ * for it (Retake or Delete).
+ */
+@Composable
+private fun MarkLine(text: String, action: String, modifier: Modifier, onAction: () -> Unit) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(AMBER)
+            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.PriorityHigh, null, tint = ON_AMBER, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(
+            text,
+            style = Type.caption.copy(fontWeight = FontWeight.SemiBold),
+            color = ON_AMBER,
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+        )
+        TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(action, style = Type.bodyStrong, color = ON_AMBER)
+        }
+    }
+}
+
+/** Amber of the light colours (spec/flow.md): the bar below is white in both modes. */
+private val AMBER = Color(0xFFFFF4DD)
+private val ON_AMBER = Color(0xFF7A5200)
 
 /** The zoom of a page: 1 is the whole page; [offset] moves the zoomed page, in pixels. */
 @Stable

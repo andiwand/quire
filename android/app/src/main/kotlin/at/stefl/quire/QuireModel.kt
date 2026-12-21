@@ -25,6 +25,7 @@ import at.stefl.quire.places.ShareReceiver
 import at.stefl.quire.places.WebDav
 import at.stefl.quire.places.WebDavUrls
 import at.stefl.quire.scan.Page
+import at.stefl.quire.scan.PageQuality
 import at.stefl.quire.scan.Scanner
 import at.stefl.quire.store.Recent
 import at.stefl.quire.store.Secrets
@@ -132,6 +133,12 @@ class QuireModel(
 
     val imports = mutableStateListOf<ImportItem>()
 
+    /**
+     * The look at each page (spec/quality.md) by [Page.qualityKey]; not kept with the draft, so it
+     * is done again after the app was ended.
+     */
+    val measures = mutableStateMapOf<String, PageQuality.Measure>()
+
     var saveSheet by mutableStateOf(state[SHEET] ?: false)
 
     /** The name typed in the sheet (null: the suggestion), kept while the sheet is closed. */
@@ -205,6 +212,7 @@ class QuireModel(
                     }
             }
             viewModelScope.launch { readTexts() }
+            viewModelScope.launch { measurePages() }
         }
     }
 
@@ -438,7 +446,10 @@ class QuireModel(
         deleted?.second?.let(scanner::delete)
         deleted = null
         pages.removeAll(done.toSet())
-        done.forEach { texts.remove(it.textKey) }
+        done.forEach {
+            texts.remove(it.textKey)
+            measures.remove(it.qualityKey)
+        }
         saveSheet = false
         typedName = null
         sharing = null
@@ -463,6 +474,35 @@ class QuireModel(
                     texts[page.textKey] = lines
                 }
             }
+    }
+
+    /** Looks at each page with corners once (spec/quality.md), as pages come and change. */
+    private suspend fun measurePages() {
+        snapshotFlow { pages.toList() }
+            .collect { list ->
+                for (page in list) {
+                    if (page.quad == null || page.qualityKey in measures) continue
+                    val measure =
+                        try {
+                            scanner.measure(page)
+                        } catch (e: Exception) {
+                            // Without a look the page is just not marked.
+                            null
+                        } ?: continue
+                    measures[page.qualityKey] = measure
+                }
+            }
+    }
+
+    /** The mark of the page at [index] (spec/quality.md), or null. */
+    fun mark(index: Int): PageQuality.Mark? {
+        val page = pages.getOrNull(index)?.takeIf { it.quad != null } ?: return null
+        val before = pages.getOrNull(index - 1)?.takeIf { it.quad != null }
+        return PageQuality.mark(
+            measures[page.qualityKey],
+            before?.let { measures[it.qualityKey] },
+            index,
+        )
     }
 
     /** The day of the scan in the phone's time zone. */

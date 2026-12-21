@@ -88,6 +88,8 @@
     <string name="finding_pages">Finding the pages…</string>
     <string name="page_found">Page found</string>
     <string name="kept_as_is">Kept as is</string>
+    <string name="mark_blurry">This page may be blurry.</string>
+    <string name="mark_same">Same as page %1$d?</string>
     <string name="more">More</string>
     <plurals name="add_pages">
         <item quantity="one">Add %d page</item>

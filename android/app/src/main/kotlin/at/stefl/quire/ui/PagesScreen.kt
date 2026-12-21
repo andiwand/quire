@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,6 +65,7 @@ import androidx.compose.ui.zIndex
 import at.stefl.quire.R
 import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
+import at.stefl.quire.scan.PageQuality
 import at.stefl.quire.scan.Scanner
 
 /**
@@ -76,6 +78,8 @@ fun PagesScreen(
     pages: List<Page>,
     look: Look,
     textRead: Boolean,
+    /** The mark of the page at an index (spec/quality.md). */
+    mark: (Int) -> PageQuality.Mark?,
     onLook: (Look) -> Unit,
     onOpen: (Page) -> Unit,
     onMove: (Int, Int) -> Unit,
@@ -190,6 +194,7 @@ fun PagesScreen(
                 val earlier = stringResource(R.string.move_earlier)
                 val later = stringResource(R.string.move_later)
                 val open = stringResource(R.string.open)
+                val marked = mark(index)?.let { markText(it) }
                 Box(
                     Modifier.then(if (isDragged) Modifier.zIndex(1f) else Modifier.animateItem())
                         .graphicsLayer {
@@ -204,7 +209,8 @@ fun PagesScreen(
                 ) {
                     val semantics = Modifier.semantics {
                         contentDescription =
-                            if (page.found) description else "$description, $keptAsIs"
+                            listOfNotNull(description, keptAsIs.takeUnless { page.found }, marked)
+                                .joinToString(", ")
                         // Moving without dragging, for TalkBack and switches.
                         customActions = buildList {
                             if (index > 0) {
@@ -238,6 +244,30 @@ fun PagesScreen(
                                 .clickable(onClickLabel = open) { onOpen(page) }
                                 .then(semantics),
                     )
+                    // A hint, read with the page: it may be blurry or the page before again.
+                    if (marked != null) {
+                        Box(
+                            Modifier.align(Alignment.TopEnd)
+                                .padding(8.dp)
+                                .size(24.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.amber)
+                                .border(
+                                    1.dp,
+                                    colors.onAmber.copy(alpha = 0.25f),
+                                    RoundedCornerShape(50),
+                                )
+                                .clearAndSetSemantics {},
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.PriorityHigh,
+                                null,
+                                tint = colors.onAmber,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                     Row(
                         Modifier.align(Alignment.BottomStart).padding(8.dp).clearAndSetSemantics {},
                         verticalAlignment = Alignment.CenterVertically,
@@ -299,6 +329,14 @@ fun PagesScreen(
         )
     }
 }
+
+/** What a mark says (spec/quality.md). */
+@Composable
+fun markText(mark: PageQuality.Mark): String =
+    when (mark) {
+        PageQuality.Mark.Blurry -> stringResource(R.string.mark_blurry)
+        is PageQuality.Mark.Same -> stringResource(R.string.mark_same, mark.number)
+    }
 
 /** "Text read", or a spinner while the text is being read. */
 @Composable

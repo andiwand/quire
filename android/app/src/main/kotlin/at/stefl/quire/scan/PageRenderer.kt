@@ -80,6 +80,48 @@ object PageRenderer {
     /** The straightened page in grey, for OCR. */
     fun greyForText(source: Bitmap, page: Page): Bitmap = bitmap(source, page, Look.GREY, TEXT_SIDE)
 
+    /**
+     * The straightened page in grey (0..255) for its look (spec/quality.md), from [grey], a
+     * one-channel picture: area-averaged to at most [side] pixels on the long side.
+     */
+    fun greyPage(grey: Mat, quad: Quad, side: Int = PageQuality.SIDE): GreyPage {
+        val warped = warp(grey, quad, side * 2)
+        val long = max(warped.cols(), warped.rows())
+        if (long > side) {
+            val scale = side.toDouble() / long
+            Imgproc.resize(
+                warped,
+                warped,
+                Size(
+                    (warped.cols() * scale).roundToInt().coerceAtLeast(1).toDouble(),
+                    (warped.rows() * scale).roundToInt().coerceAtLeast(1).toDouble(),
+                ),
+                0.0,
+                0.0,
+                Imgproc.INTER_AREA,
+            )
+        }
+        val floats = Mat()
+        warped.convertTo(floats, CvType.CV_32F)
+        val pixels = FloatArray(floats.cols() * floats.rows())
+        floats.get(0, 0, pixels)
+        return GreyPage(pixels, floats.cols(), floats.rows()).also {
+            warped.release()
+            floats.release()
+        }
+    }
+
+    /** The straightened page of [source] in grey, for its look (spec/quality.md). */
+    fun greyPage(source: Bitmap, quad: Quad): GreyPage {
+        val grey = Mat()
+        Utils.bitmapToMat(source, grey)
+        Imgproc.cvtColor(grey, grey, Imgproc.COLOR_RGBA2GRAY)
+        return greyPage(grey, quad).also { grey.release() }
+    }
+
+    /** A page in grey: one float (0..255) per pixel, row by row. */
+    class GreyPage(val pixels: FloatArray, val width: Int, val height: Int)
+
     /** An image of a page for the PDF: [bytes] as [kind] says. */
     class Image(val bytes: ByteArray, val width: Int, val height: Int, val kind: PdfImage)
 
