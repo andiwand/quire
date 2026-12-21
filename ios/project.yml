@@ -1,0 +1,54 @@
+# The Xcode project of the iOS app, for XcodeGen: `xcodegen generate` writes Quire.xcodeproj.
+name: Quire
+options:
+  bundleIdPrefix: at.stefl
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+targets:
+  Quire:
+    type: application
+    platform: iOS
+    sources:
+      - path: Quire
+    settings:
+      base:
+        PRODUCT_NAME: Quire
+        PRODUCT_BUNDLE_IDENTIFIER: at.stefl.quire
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+    scheme:
+      testTargets: [QuireTests]
+    info:
+      path: Quire/Info.plist
+      properties:
+        CFBundleDisplayName: Open Scanner
+        # Without these, XcodeGen writes the fixed version 1.0 (1).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The app uses only the HTTPS of the system.
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: Open Scanner uses the camera to scan your documents.
+  QuireTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [QuireTests]
+    dependencies:
+      - target: Quire
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "6.0"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Quire.app/Quire"
+        BUNDLE_LOADER: "$(TEST_HOST)"
