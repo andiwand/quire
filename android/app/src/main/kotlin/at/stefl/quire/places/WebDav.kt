@@ -18,6 +18,11 @@ enum class CheckResult {
     AUTH,
     /** No answer: "No server answers at this address." */
     NO_ANSWER,
+    /**
+     * A redirect (3xx), not followed: "The server sends this address elsewhere. Check it; it may
+     * need https://."
+     */
+    MOVED,
     /** "This folder does not exist and could not be made." */
     FOLDER,
 }
@@ -51,6 +56,7 @@ class WebDav(private val client: OkHttpClient = DEFAULT_CLIENT) {
             200 -> CheckResult.OK
             401,
             403 -> CheckResult.AUTH
+            in 300..399 -> CheckResult.MOVED
             404 -> makeFolder(root, folder, auth)
             else -> CheckResult.FOLDER
         }

@@ -171,6 +171,7 @@
     <string name="hint_webdav">The address of the WebDAV folder, for example of a NAS. The password is kept encrypted on this phone.</string>
     <string name="error_auth">The server did not accept the user or the password.</string>
     <string name="error_no_answer">No server answers at this address.</string>
+    <string name="error_moved">The server sends this address elsewhere. Check it; it may need https://.</string>
     <string name="error_folder">This folder does not exist and could not be made.</string>
     <string name="error_address">This is not a web address.</string>
     <string name="error_http">The address must start with https://. Plain http:// is only for a server at home.</string>

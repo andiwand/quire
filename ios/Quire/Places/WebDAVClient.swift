@@ -10,6 +10,8 @@ struct WebDAVClient: Sendable {
         case noAnswer
         /// The folder does not exist and could not be made.
         case folder
+        /// A redirect (3xx), which is not followed: the address is not the one the server uses.
+        case moved
         /// Any other answer of the server.
         case status(Int)
     }
@@ -100,6 +102,7 @@ struct WebDAVClient: Sendable {
         switch status {
         case 200, 201, 204: return fileName
         case 401, 403: throw .auth
+        case 300..<400: throw .moved
         default: throw .status(status)
         }
     }
@@ -125,11 +128,14 @@ struct WebDAVClient: Sendable {
     }
 
     private func send(_ request: URLRequest) async throws(Failure) -> Int {
+        let status: Int
         do {
             let (_, response) = try await session.data(for: request, delegate: Self.noRedirects)
-            return (response as? HTTPURLResponse)?.statusCode ?? 0
+            status = (response as? HTTPURLResponse)?.statusCode ?? 0
         } catch {
             throw .noAnswer
         }
+        if (300..<400).contains(status) { throw .moved }
+        return status
     }
 }

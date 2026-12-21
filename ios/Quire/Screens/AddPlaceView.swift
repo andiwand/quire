@@ -134,6 +134,7 @@ struct AddPlaceView: View {
                 switch error {
                 case .auth: problem = String(localized: "The server did not accept the user or the password.")
                 case .noAnswer, .status: problem = String(localized: "No server answers at this address.")
+                case .moved: problem = String(localized: "The server sends this address elsewhere. Check it; it may need https://.")
                 case .folder: problem = String(localized: "This folder does not exist and could not be made.")
                 }
             }

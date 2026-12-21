@@ -76,6 +76,7 @@ enum class PlaceCheck {
     OK,
     AUTH,
     NO_ANSWER,
+    MOVED,
     FOLDER,
     ADDRESS,
     HTTP_REFUSED,
@@ -637,6 +638,7 @@ class QuireModel(application: Application, private val scene: ScreenshotScene?) 
             return when (result) {
                 CheckResult.AUTH -> PlaceCheck.AUTH
                 CheckResult.NO_ANSWER -> PlaceCheck.NO_ANSWER
+                CheckResult.MOVED -> PlaceCheck.MOVED
                 else -> PlaceCheck.FOLDER
             }
         }

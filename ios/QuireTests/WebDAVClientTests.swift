@@ -102,7 +102,7 @@ final class WebDAVClientTests: XCTestCase {
             try await client().prepare(folder: ["moved"])
             XCTFail("The check passed")
         } catch {
-            XCTAssertEqual(error, .folder)
+            XCTAssertEqual(error, .moved)
         }
         // The password never went to the other host.
         XCTAssertEqual(FakeDAV.requests, ["PROPFIND \(base)/moved/"])

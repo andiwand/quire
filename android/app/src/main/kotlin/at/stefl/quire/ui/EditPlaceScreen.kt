@@ -258,6 +258,7 @@ private fun ErrorBox(error: PlaceCheck) {
         when (error) {
             PlaceCheck.AUTH -> R.string.error_auth
             PlaceCheck.NO_ANSWER -> R.string.error_no_answer
+            PlaceCheck.MOVED -> R.string.error_moved
             PlaceCheck.FOLDER -> R.string.error_folder
             PlaceCheck.HTTP_REFUSED -> R.string.error_http
             else -> R.string.error_address

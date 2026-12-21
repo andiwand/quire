@@ -42,7 +42,7 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
 11. **Add a place**: the kind (**Nextcloud**, **ownCloud**, **WebDAV**), then the address, the user,
     the app password, the folder; **Check and add** (see places.md). Errors in plain words:
     "The server did not accept the user or the password.", "No server answers at this address.",
-    "This folder does not exist and could not be made."
+    "The server sends this address elsewhere. Check it; it may need https://." (a redirect, which is never followed), "This folder does not exist and could not be made."
 
 ## Words
 
