@@ -1,0 +1,13 @@
+# spec
+
+Behaviour that the iOS app and the Android app share. One file per topic. A change here is made in
+both apps, in the same pull request where possible. The look (screens, colours, words) is in
+[`design/2026-12-21-open-scanner-design-soft.html`](../design/2026-12-21-open-scanner-design-soft.html).
+
+| File | What |
+|---|---|
+| [`flow.md`](flow.md) | The screens, the way between them, and the words. |
+| [`names.md`](names.md) | The file name of a document. |
+| [`pdf.md`](pdf.md) | The PDF that is written. |
+| [`places.md`](places.md) | The places to save: the phone, the share sheet, WebDAV; the upload queue. |
+| [`screenshots.md`](screenshots.md) | The demo mode for the store screenshots. |
