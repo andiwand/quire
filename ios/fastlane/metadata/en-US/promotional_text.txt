@@ -1,0 +1,1 @@
+Scan paper into searchable PDFs on your phone, and save them where you choose: on the phone, to Nextcloud, or to any WebDAV folder.

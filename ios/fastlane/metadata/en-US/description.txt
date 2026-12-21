@@ -1,0 +1,22 @@
+Point your phone at a page. Open Scanner finds it, straightens it, cleans it up and reads the text. Several pages become one PDF, named by its date and what it says, and saved where you choose.
+
+THE PAGE, FOUND
+The camera finds the edges of the page by itself and takes the photo when you hold still. Move a corner by hand if you like. Photos you took before work too: pick them, and Open Scanner finds the pages in them.
+
+TEXT YOU CAN SEARCH
+The text is read on your phone and written into the PDF as an invisible layer. Search it, copy it, and find it again wherever the file ends up. Open Scanner reads English and German.
+
+A NAME THAT SAYS WHAT IT IS
+"2026-12-21 Wien Energie Rechnung.pdf": the date and the words of the heading. Change the name before you save, if you like.
+
+SAVED WHERE YOU CHOOSE
+On the phone, to any app through the share sheet, or straight into a folder on Nextcloud, ownCloud, a NAS or any other WebDAV server. No signal? The scan waits on the phone and uploads by itself later.
+
+PLAIN PDFS
+Open Scanner is not a document manager. It makes a good PDF and puts it where you keep your files. Nothing is locked into the app.
+
+PRIVATE
+No account, no ads, no analytics, and no server of ours. Everything runs on the phone. A scan leaves it only for the place you chose.
+
+Open Scanner is open source (MIT licence): https://github.com/andiwand/quire
+It uses the document camera and the text recognition of iOS.

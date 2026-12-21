@@ -1,0 +1,245 @@
+# The lanes of the iOS app: the store screenshots (screenshots/README.md), the store texts, and
+# their upload to App Store Connect.
+#
+#   bundle exec fastlane screenshots                      the iPhone and the iPad set, framed
+#   QUIRE_SCREENSHOT_DEVICE=ipad bundle exec fastlane screenshots   one device only
+#   ASC_KEY_ID=... ASC_ISSUER_ID=... ASC_KEY_CONTENT=... bundle exec fastlane upload_listing
+#   ASC_KEY_ID=... ... bundle exec fastlane listing version:0.1.0   the texts of metadata/
+require "base64"
+require "fileutils"
+require "shellwords"
+require "tmpdir"
+
+# deliver, which upload_to_app_store uses.
+require "deliver"
+
+# deliver uploads a screenshot again if App Store Connect does not list it yet, so a slow listing
+# gives each screenshot two times. The patch waits for the listing and does not send again. It is
+# the patch of OpenDocument.ios. class_eval is necessary, because fastlane evaluates this file in
+# its own namespace.
+LOOKS = 7
+LOOK_AGAIN_AFTER = 30
+WAITS_AT_MOST = (LOOKS - 1) * LOOK_AGAIN_AFTER
+
+unless ::Deliver::UploadScreenshots.instance_method(:retry_upload_screenshots_if_needed).arity == 7
+  FastlaneCore::UI.user_error!("deliver changed the screenshot retry that this file patches: each screenshot would go up two times")
+end
+
+# Locals for the block below: a constant in the block is looked up in the scope of this file.
+looks = LOOKS
+look_again_after = LOOK_AGAIN_AFTER
+waits_at_most = WAITS_AT_MOST
+
+::Deliver::UploadScreenshots.class_eval do
+  define_method(:retry_upload_screenshots_if_needed) do |_iterator, states, _count, _tries, _timeout, localizations, screenshots_per_language|
+    failed = states.fetch("FAILED", 0)
+    FastlaneCore::UI.user_error!("App Store Connect could not process #{failed} screenshot(s)") if failed > 0
+    return if screenshots_per_language.empty?
+
+    looks.times do |look|
+      # A new iterator each time: the old one keeps the answer from before the last upload.
+      return if verify_local_screenshots_are_uploaded(::Deliver::AppScreenshotIterator.new(localizations), screenshots_per_language)
+      break if look == looks - 1
+
+      FastlaneCore::UI.message("App Store Connect does not list all screenshots yet - looking again in #{look_again_after}s")
+      sleep(look_again_after)
+    end
+
+    FastlaneCore::UI.user_error!("App Store Connect does not list all screenshots #{waits_at_most}s after the upload. Nothing went up two times, but the set can be incomplete: look at it before you submit.")
+  end
+end
+
+# The patch fails silently if it does not apply, so check that the method comes from this file now.
+patched_from, = ::Deliver::UploadScreenshots.instance_method(:retry_upload_screenshots_if_needed).source_location
+unless patched_from.to_s.end_with?("Fastfile")
+  FastlaneCore::UI.user_error!("the deliver patch did not apply (the retry comes from #{patched_from}): screenshots would go up two times")
+end
+
+default_platform(:ios)
+
+# Fastlane evaluates this file in ios/fastlane, but runs actions in ios/. Absolute paths work in both.
+IOS_DIR = File.expand_path("..").freeze
+REPO_DIR = File.expand_path("../..").freeze
+PROJECT = File.join(IOS_DIR, "Quire.xcodeproj").freeze
+BUNDLE_ID = "at.stefl.quire".freeze
+SCREENSHOT_SCHEME = "Quire Screenshots".freeze
+
+DESIGN = File.join(REPO_DIR, "screenshots", "frames", "quire.json").freeze
+STORE_SCREENSHOTS = File.join(REPO_DIR, "scripts", "screenshots", "store.py").freeze
+SCREENSHOT_DIR = File.join(IOS_DIR, "fastlane", "screenshots").freeze
+FRAMED_DIR = File.join(IOS_DIR, "fastlane", "framed").freeze
+METADATA_DIR = File.join(IOS_DIR, "fastlane", "metadata").freeze
+# One build for all devices.
+SCREENSHOT_BUILD_DIR = File.join(IOS_DIR, "build", "screenshots").freeze
+
+# The candidates of each device, the newest first. The lane takes the newest runtime that has one.
+SCREENSHOT_DEVICES = {
+  "iphone" => ["iPhone 18 Pro Max", "iPhone 17 Pro Max", "iPhone 16 Pro Max"],
+  "ipad" => ["iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M4)"],
+}.freeze
+
+# The Python of the repository (.venv, with storeframe), else python3.
+def python
+  venv = File.join(REPO_DIR, ".venv", "bin", "python")
+  File.executable?(venv) ? venv : "python3"
+end
+
+# The available simulators, grouped by the version of their iOS runtime.
+def simulators_by_ios
+  runtime = nil
+  `xcrun simctl list devices available`.lines.each_with_object({}) do |line, found|
+    if (version = line[/^-- iOS ([0-9.]+) --/, 1])
+      runtime = version
+      found[runtime] ||= []
+    elsif runtime && (name = line[/^\s+(.+?) \([0-9A-F-]{36}\)/, 1])
+      found[runtime] << name
+    end
+  end
+end
+
+# The device kinds of this run: both, unless QUIRE_SCREENSHOT_DEVICE names one.
+def screenshot_kinds
+  given = ENV["QUIRE_SCREENSHOT_DEVICE"].to_s.strip.downcase
+  return SCREENSHOT_DEVICES.keys if given.empty?
+
+  UI.user_error!("no device #{given}: use one of #{SCREENSHOT_DEVICES.keys.join(', ')}") unless SCREENSHOT_DEVICES.key?(given)
+  [given]
+end
+
+# The pairs (device, iOS version) to capture: for each kind, the newest runtime with a candidate.
+def screenshot_targets
+  runtimes = simulators_by_ios.sort_by { |version, _| Gem::Version.new(version) }.reverse
+  screenshot_kinds.map do |kind|
+    names = SCREENSHOT_DEVICES.fetch(kind)
+    found = runtimes.lazy.map { |version, available| [names.find { |name| available.include?(name) }, version] }.find(&:first)
+    found || UI.user_error!("no simulator #{names.join(' or ')}: create one")
+  end
+end
+
+def api_key_file
+  path = File.join(Dir.mktmpdir("asc-api-key"), "AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8")
+  File.write(path, Base64.decode64(ENV.fetch("ASC_KEY_CONTENT")))
+  File.chmod(0o600, path)
+  path
+end
+
+platform :ios do
+  private_lane :asc_key do |options|
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: options[:path],
+      in_house: false
+    )
+  end
+
+  desc "Take the App Store screenshots of the iPhone and the iPad, and frame them"
+  lane :screenshots do
+    targets = screenshot_targets
+    UI.message("screenshots of #{targets.map { |name, ios| "#{name} (iOS #{ios})" }.join(' and ')}")
+    sh("cd #{IOS_DIR.shellescape} && xcodegen generate")
+
+    scan(
+      project: PROJECT,
+      scheme: SCREENSHOT_SCHEME,
+      destination: "generic/platform=iOS Simulator",
+      derived_data_path: SCREENSHOT_BUILD_DIR,
+      build_for_testing: true,
+      skip_detect_devices: true
+    )
+
+    # A run replaces the captures of its devices; the captures of the other device stay.
+    targets.each { |device, _| FileUtils.rm_f(Dir.glob(File.join(SCREENSHOT_DIR, "*", "#{device}-*.png"))) }
+
+    targets.each do |device, ios|
+      # snapshot collects every file of its handoff cache, so the cache is cleared first.
+      FileUtils.rm_rf(File.expand_path("~/Library/Caches/tools.fastlane/screenshots"))
+      capture_ios_screenshots(
+        project: PROJECT,
+        scheme: SCREENSHOT_SCHEME,
+        devices: [device],
+        ios_version: ios,
+        languages: ["en-US"],
+        output_directory: SCREENSHOT_DIR,
+        override_status_bar: true,
+        override_status_bar_arguments:
+          "--time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 " \
+          "--cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100",
+        clear_previous_screenshots: false,
+        # Snapshots.swift does the handoff; there is no SnapshotHelper.swift to check.
+        skip_helper_version_check: true,
+        skip_open_summary: true,
+        stop_after_first_error: true,
+        concurrent_simulators: false,
+        derived_data_path: SCREENSHOT_BUILD_DIR,
+        test_without_building: true,
+        localize_simulator: true,
+        xcargs: "-collect-test-diagnostics never"
+      )
+    end
+
+    # The framing is a separate step, so a change of the design needs no new captures.
+    sh(python, "-m", "storeframe", "frame", DESIGN, "--platform", "ios",
+       "--captured", SCREENSHOT_DIR, "--out", FRAMED_DIR, "--locale", "en-US")
+
+    if ENV["QUIRE_SCREENSHOT_DEVICE"].to_s.strip.empty?
+      sh(python, STORE_SCREENSHOTS, "--platform", "ios", "--screenshots", FRAMED_DIR)
+    else
+      UI.important("one device is not a complete set, so the lane does not check it")
+    end
+  end
+
+  desc "Upload the framed screenshots to App Store Connect (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_CONTENT)"
+  lane :upload_listing do |options|
+    UI.user_error!("no screenshots in #{FRAMED_DIR}: run the lane screenshots first") if Dir.glob(File.join(FRAMED_DIR, "*", "*.png")).empty?
+
+    shots_dir = Dir.mktmpdir("quire-screenshots")
+    key_path = nil
+    begin
+      sh(python, STORE_SCREENSHOTS, "--platform", "ios", "--screenshots", FRAMED_DIR, "--stage", shots_dir)
+      key_path = api_key_file
+      version = options[:version].to_s
+      settings = {
+        api_key: asc_key(path: key_path),
+        app_identifier: BUNDLE_ID,
+        screenshots_path: shots_dir,
+        metadata_path: METADATA_DIR,
+        skip_binary_upload: true,
+        skip_metadata: true,
+        skip_app_version_update: version.empty?,
+        overwrite_screenshots: true,
+        force: true,
+        run_precheck_before_submit: false,
+        submit_for_review: false,
+      }
+      settings[:app_version] = version unless version.empty?
+      upload_to_app_store(settings)
+    ensure
+      FileUtils.remove_entry(File.dirname(key_path), true) if key_path
+      FileUtils.remove_entry(shots_dir, true)
+    end
+  end
+
+  desc "Upload the texts of metadata/ to App Store Connect (version:)"
+  lane :listing do |options|
+    version = options[:version].to_s
+    UI.user_error!("version is necessary") if version.empty?
+
+    key_path = api_key_file
+    begin
+      upload_to_app_store(
+        api_key: asc_key(path: key_path),
+        app_identifier: BUNDLE_ID,
+        app_version: version,
+        metadata_path: METADATA_DIR,
+        skip_binary_upload: true,
+        skip_screenshots: true,
+        force: true,
+        run_precheck_before_submit: false,
+        submit_for_review: false
+      )
+    ensure
+      FileUtils.remove_entry(File.dirname(key_path), true)
+    end
+  end
+end

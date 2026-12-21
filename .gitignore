@@ -21,3 +21,16 @@
 
 # Claude Code worktrees and local settings
 .claude/
+
+# Python (storeframe for the store screenshots)
+/.venv/
+__pycache__/
+
+# fastlane: the captures, the framed set and the reports are made again, never committed
+/android/fastlane/screenshots/
+/android/fastlane/framed/
+/android/fastlane/report.xml
+/ios/fastlane/screenshots/
+/ios/fastlane/framed/
+/ios/fastlane/report.xml
+/ios/fastlane/test_output/

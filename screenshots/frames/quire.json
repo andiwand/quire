@@ -1,0 +1,104 @@
+{
+  "_comment": [
+    "The store pictures of Open Scanner: the background and the headline of each screen.",
+    "storeframe draws them (https://github.com/andiwand/storeframe). One entry per screen, in the",
+    "order of the store, with the names that the UI tests write (spec/screenshots.md). `headline`",
+    "has two lines: the first is light, the second bold. The backgrounds are the teal of the logo,",
+    "from light to deep across the gallery."
+  ],
+  "style": "plain",
+  "font": "Nunito[wght].ttf",
+  "backgrounds": {
+    "mint": [
+      "#4CC2B2",
+      "#16A393"
+    ],
+    "teal": [
+      "#16A393",
+      "#0D7F72"
+    ],
+    "deep": [
+      "#0F8C7E",
+      "#0A5E55"
+    ],
+    "night": [
+      "#0D6B61",
+      "#06352F"
+    ]
+  },
+  "brand": {
+    "name": "Open Scanner",
+    "logo": "icon.png",
+    "line": {
+      "en-US": "Paper in. Searchable PDF out."
+    }
+  },
+  "banner": {
+    "screens": [
+      "01-home",
+      "03-pages"
+    ],
+    "background": "teal",
+    "drawing": "pdf",
+    "line": {
+      "en-US": "Paper in. Searchable PDF out."
+    }
+  },
+  "screens": [
+    {
+      "name": "01-home",
+      "background": "mint",
+      "drawing": "pdf",
+      "headline": {
+        "en-US": [
+          "Paper in.",
+          "Searchable PDF out."
+        ]
+      }
+    },
+    {
+      "name": "02-corners",
+      "background": "teal",
+      "drawing": "edit",
+      "headline": {
+        "en-US": [
+          "Finds the page,",
+          "straightens it."
+        ]
+      }
+    },
+    {
+      "name": "03-pages",
+      "background": "teal",
+      "drawing": "office",
+      "headline": {
+        "en-US": [
+          "Many pages,",
+          "one document."
+        ]
+      }
+    },
+    {
+      "name": "04-save",
+      "background": "deep",
+      "drawing": "search",
+      "headline": {
+        "en-US": [
+          "Named by its text,",
+          "saved where you choose."
+        ]
+      }
+    },
+    {
+      "name": "05-import",
+      "background": "night",
+      "drawing": "new",
+      "headline": {
+        "en-US": [
+          "Photos you took?",
+          "They work too."
+        ]
+      }
+    }
+  ]
+}
