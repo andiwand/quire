@@ -23,7 +23,7 @@ final class Settings {
     init(defaults: UserDefaults) {
         self.defaults = defaults
         welcomeSeen = defaults.bool(forKey: "welcomeSeen")
-        look = defaults.string(forKey: "look").flatMap(Look.init(rawValue:)) ?? .colour
+        look = defaults.string(forKey: "look").flatMap(Look.init(rawValue:)) ?? .auto
         fileSize = defaults.string(forKey: "fileSize").flatMap(FileSize.init(rawValue:)) ?? .standard
         languages = defaults.stringArray(forKey: "languages") ?? Self.defaultLanguages()
         nameFromText = defaults.object(forKey: "nameFromText") as? Bool ?? true

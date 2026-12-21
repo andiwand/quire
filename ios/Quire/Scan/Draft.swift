@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import Observation
 import PhotosUI
@@ -33,10 +34,28 @@ final class Draft {
         self.created = created
     }
 
+    /// What Auto chose for each page (spec/looks.md, Auto), by its photo and corners.
+    private(set) var autoLooks: [PageGeometry: Look] = [:]
+
+    /// The look of a page as set: its own, or the document's; may be Auto.
     func look(of page: DraftPage) -> Look { page.look ?? look }
 
+    /// What Auto chose for a page that follows Auto; nil for another look or before it has chosen.
+    /// A page kept as is is Colour.
+    func autoChoice(of page: DraftPage) -> Look? {
+        guard look(of: page) == .auto else { return nil }
+        return page.keptWhole ? .colour : autoLooks[Self.checked(page)]
+    }
+
+    /// The look the page is drawn with: Auto as it chose. Before it has chosen, Auto, which the
+    /// drawing picks by itself.
+    func drawnLook(of page: DraftPage) -> Look {
+        let look = look(of: page)
+        return look == .auto ? autoChoice(of: page) ?? .auto : look
+    }
+
     func render(_ page: DraftPage, maxSide: Int) -> RenderRequest {
-        RenderRequest(geometry: page.geometry, look: look(of: page), keptWhole: page.keptWhole, maxSide: maxSide)
+        RenderRequest(geometry: page.geometry, look: drawnLook(of: page), keptWhole: page.keptWhole, maxSide: maxSide)
     }
 
     // MARK: - Pages in
@@ -142,8 +161,8 @@ final class Draft {
         PageGeometry(source: page.source, quad: page.quad, rotation: 0)
     }
 
-    /// Looks at the pages not looked at yet, one after another, off the main thread. A page kept as
-    /// is (a photo without a page) is not looked at.
+    /// Looks at the pages not looked at yet, one after another, off the main thread: for blur, its
+    /// print and the look Auto picks. A page kept as is (a photo without a page) is not looked at.
     func checkPages() {
         guard checker == nil else { return }
         checker = Task {
@@ -153,9 +172,13 @@ final class Draft {
                 let geometry = Self.checked(page)
                 // Twice the side measured at, so that the area average makes the 1000 px.
                 let request = RenderRequest(geometry: geometry, look: nil, keptWhole: false, maxSide: PageQuality.side * 2)
-                let quality = await Task.detached(priority: .utility) { () -> PageQuality? in
-                    autoreleasepool { PageImaging.render(request).flatMap(PageQuality.init(image:)) }
+                let (quality, auto) = await Task.detached(priority: .utility) { () -> (PageQuality?, Look?) in
+                    autoreleasepool {
+                        guard let image = PageImaging.render(request) else { return (nil, nil) }
+                        return (PageQuality(image: image), PageImaging.autoLook(CIImage(cgImage: image), keptWhole: false))
+                    }
                 }.value
+                if let auto { autoLooks[geometry] = auto }
                 checks.updateValue(quality, forKey: geometry)
             }
             checker = nil
@@ -223,9 +246,9 @@ final class Draft {
             let inputs = jobs.compactMap { request, lines in
                 // One page's pixels at a time.
                 autoreleasepool { () -> PDFPageInput? in
-                    guard let image = PageImaging.render(request) else { return nil }
+                    guard let (image, look) = PageImaging.renderPage(request) else { return nil }
                     // A B&W page has two colours only: one bit a pixel, not a JPEG.
-                    if request.look == .bw, let bits = PDFPageInput.Bits(image) {
+                    if look == .bw, let bits = PDFPageInput.Bits(image) {
                         return PDFPageInput(image: .bits(bits), lines: lines)
                     }
                     guard let jpeg = PageImaging.jpeg(image, quality: size.jpegQuality) else { return nil }

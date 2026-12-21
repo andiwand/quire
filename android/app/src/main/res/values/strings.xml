@@ -11,6 +11,9 @@
     <string name="scan">Scan</string>
     <string name="import_photos">Import</string>
     <string name="settings">Settings</string>
+    <string name="look_auto">Auto</string>
+    <!-- The look Auto chose for a page, e.g. "Auto · B&W". -->
+    <string name="look_auto_chose">Auto · %1$s</string>
     <string name="look_colour">Colour</string>
     <string name="look_grey">Grey</string>
     <string name="look_bw">B&amp;W</string>

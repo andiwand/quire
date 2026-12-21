@@ -30,7 +30,7 @@ object PageRenderer {
 
     /** The page as a bitmap at most [maxSide] pixels long. */
     fun bitmap(source: Bitmap, page: Page, look: Look, maxSide: Int): Bitmap {
-        val mat = render(source, page, look, maxSide)
+        val mat = render(source, page, resolve(source, page, look), maxSide)
         val bitmap = createBitmap(mat.cols(), mat.rows())
         Utils.matToBitmap(mat, bitmap)
         mat.release()
@@ -41,7 +41,8 @@ object PageRenderer {
      * The page as an image for the PDF, as long and as good as [size] says: Colour a JPEG, Grey a
      * greyscale JPEG, B&W the 1-bit pixels of the threshold ([PdfWriter.packBits]).
      */
-    fun image(source: Bitmap, page: Page, look: Look, size: FileSize): Image {
+    fun image(source: Bitmap, page: Page, chosen: Look, size: FileSize): Image {
+        val look = resolve(source, page, chosen)
         val mat = render(source, page, look, size.side)
         if (look == Look.BW) {
             val grey = ByteArray(mat.cols() * mat.rows())
@@ -76,6 +77,25 @@ object PageRenderer {
         bytes.release()
         return image
     }
+
+    /**
+     * The look Auto picks for [page] (spec/looks.md, Auto), from the small copy of the straightened
+     * page that [PaperLight] looks at; a photo kept as is is Colour.
+     */
+    fun autoLook(source: Bitmap, page: Page): Look {
+        val quad = page.quad ?: return Look.COLOUR
+        val rgba = Mat()
+        Utils.bitmapToMat(source, rgba)
+        val warped = warp(rgba, quad, PaperLight.SIDE * 2)
+        rgba.release()
+        val (rgb, width, height) = small(warped)
+        warped.release()
+        return AutoLook.of(rgb, width, height)
+    }
+
+    /** [look], or for Auto the look it picks (a caller that knows it passes it instead). */
+    private fun resolve(source: Bitmap, page: Page, look: Look): Look =
+        if (look == Look.AUTO) autoLook(source, page) else look
 
     /** The straightened page in grey, for OCR. */
     fun greyForText(source: Bitmap, page: Page): Bitmap = bitmap(source, page, Look.GREY, TEXT_SIDE)
@@ -193,7 +213,7 @@ object PageRenderer {
      */
     private fun applyLook(rgba: Mat, look: Look, cleanUp: Boolean): Mat {
         val colour = if (cleanUp) whiten(rgba) else rgba
-        if (look == Look.COLOUR) return colour
+        if (look == Look.COLOUR || look == Look.AUTO) return colour
         val grey = Mat()
         Imgproc.cvtColor(colour, grey, Imgproc.COLOR_RGBA2GRAY)
         if (colour !== rgba) colour.release()
@@ -246,6 +266,12 @@ object PageRenderer {
 
     /** The light on the paper, from a small copy of the page. */
     private fun light(rgba: Mat): PaperLight {
+        val (rgb, width, height) = small(rgba)
+        return PaperLight.of(rgb, width, height)
+    }
+
+    /** The small copy of a page that is looked at: at most [PaperLight.SIDE] long, rgb 0..1. */
+    private fun small(rgba: Mat): Triple<FloatArray, Int, Int> {
         val scale = minOf(1.0, PaperLight.SIDE.toDouble() / max(rgba.cols(), rgba.rows()))
         val small = Mat()
         Imgproc.resize(
@@ -260,6 +286,6 @@ object PageRenderer {
         small.convertTo(small, CvType.CV_32FC3, 1 / 255.0)
         val rgb = FloatArray(small.cols() * small.rows() * 3)
         small.get(0, 0, rgb)
-        return PaperLight.of(rgb, small.cols(), small.rows()).also { small.release() }
+        return Triple(rgb, small.cols(), small.rows()).also { small.release() }
     }
 }

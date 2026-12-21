@@ -62,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -82,6 +83,8 @@ fun OnePageScreen(
     pages: List<Page>,
     pageId: String,
     documentLook: Look,
+    /** The look of a page as it is made (Auto picked); null while Auto looks at it. */
+    lookOf: (Page) -> Look?,
     /** The mark of the page at an index (spec/quality.md). */
     mark: (Int) -> PageQuality.Mark?,
     onBack: () -> Unit,
@@ -107,13 +110,28 @@ fun OnePageScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BackButton(onBack, dark = true)
-            Text(
-                stringResource(R.string.page_of, pager.currentPage + 1, pages.size),
-                style = Type.headline,
-                color = Color.White,
-                modifier = Modifier.weight(1f).padding(end = 48.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            Column(
+                Modifier.weight(1f).padding(end = 48.dp).semantics(mergeDescendants = true) {},
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(R.string.page_of, pager.currentPage + 1, pages.size),
+                    style = Type.headline,
+                    color = Color.White,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                // What Auto picked for this page ("Auto · B&W").
+                val chosen = current?.lookIn(documentLook)
+                val picked = current?.let(lookOf)
+                if (current?.found == true && chosen == Look.AUTO && picked != null) {
+                    Text(
+                        lookLabel(Look.AUTO, picked),
+                        style = Type.caption,
+                        color = Color.White.copy(alpha = 0.7f),
+                        maxLines = 1,
+                    )
+                }
+            }
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { pages[it].id }) { index
             ->
@@ -130,7 +148,7 @@ fun OnePageScreen(
                 PagePicture(
                     scanner,
                     page,
-                    page.lookIn(documentLook),
+                    lookOf(page),
                     side = 1600,
                     modifier =
                         Modifier.graphicsLayer {

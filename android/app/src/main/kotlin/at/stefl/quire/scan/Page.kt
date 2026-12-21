@@ -4,6 +4,8 @@ import java.io.File
 
 /** The look of a page (spec/flow.md): the clean-up applied to it. */
 enum class Look {
+    /** Colour, Grey or B&W for each page by what is on it (spec/looks.md, Auto). */
+    AUTO,
     COLOUR,
     GREY,
     BW,
@@ -77,4 +79,8 @@ data class Page(
         get() = "$id|$quad"
 
     fun lookIn(documentLook: Look): Look = look ?: documentLook
+
+    /** What its look Auto depends on: chosen again when the corners change. */
+    val autoKey: String
+        get() = qualityKey
 }

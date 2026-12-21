@@ -24,6 +24,7 @@ import at.stefl.quire.places.Share
 import at.stefl.quire.places.ShareReceiver
 import at.stefl.quire.places.WebDav
 import at.stefl.quire.places.WebDavUrls
+import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
 import at.stefl.quire.scan.PageQuality
 import at.stefl.quire.scan.Scanner
@@ -139,6 +140,12 @@ class QuireModel(
      */
     val measures = mutableStateMapOf<String, PageQuality.Measure>()
 
+    /**
+     * The look Auto picked for each page (spec/looks.md) by [Page.autoKey]; not kept with the
+     * draft, so it is picked again after the app was ended.
+     */
+    val autoLooks = mutableStateMapOf<String, Look>()
+
     var saveSheet by mutableStateOf(state[SHEET] ?: false)
 
     /** The name typed in the sheet (null: the suggestion), kept while the sheet is closed. */
@@ -214,6 +221,7 @@ class QuireModel(
             viewModelScope.launch { readTexts() }
             viewModelScope.launch { measurePages() }
         }
+        viewModelScope.launch { pickAutoLooks() }
     }
 
     /**
@@ -449,6 +457,7 @@ class QuireModel(
         done.forEach {
             texts.remove(it.textKey)
             measures.remove(it.qualityKey)
+            autoLooks.remove(it.autoKey)
         }
         saveSheet = false
         typedName = null
@@ -493,6 +502,30 @@ class QuireModel(
                 }
             }
     }
+
+    /** Picks the look of each page in Auto once (spec/looks.md), as pages and looks change. */
+    private suspend fun pickAutoLooks() {
+        snapshotFlow { pages.filter { it.lookIn(documentLook) == Look.AUTO } }
+            .collect { list ->
+                for (page in list) {
+                    if (page.autoKey in autoLooks) continue
+                    autoLooks[page.autoKey] =
+                        try {
+                            scanner.autoLook(page)
+                        } catch (e: Exception) {
+                            // A page that cannot be looked at keeps its colours.
+                            Look.COLOUR
+                        }
+                }
+            }
+    }
+
+    /** The look of [page] as it is made (Auto picked); null while Auto still looks at it. */
+    fun lookOf(page: Page): Look? =
+        when (val look = page.lookIn(documentLook)) {
+            Look.AUTO -> if (page.quad == null) Look.COLOUR else autoLooks[page.autoKey]
+            else -> look
+        }
 
     /** The mark of the page at [index] (spec/quality.md), or null. */
     fun mark(index: Int): PageQuality.Mark? {
@@ -553,13 +586,16 @@ class QuireModel(
         viewModelScope.launch {
             try {
                 // The PDF has the text of every page, so it waits for the text still being read.
-                snapshotFlow { document.all { it.textKey in texts } }.first { it }
+                // And for the look Auto picks for each page.
+                snapshotFlow { document.all { it.textKey in texts && lookOf(it) != null } }
+                    .first { it }
+                val looks = document.map { lookOf(it) ?: Look.COLOUR }
                 withContext(Dispatchers.IO) {
                     pdf.parentFile!!.mkdirs()
                     pdf.outputStream().use { out ->
                         scanner.writePdf(
                             document,
-                            documentLook,
+                            looks,
                             settings.value.fileSize,
                             texts.toMap(),
                             PdfInfo(name, BuildConfig.VERSION_NAME, ZonedDateTime.now(clock)),

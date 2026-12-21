@@ -47,7 +47,8 @@ data class Recent(
 /** The settings and the small lists of the app, kept in DataStore as one JSON document. */
 data class Settings(
     val welcomed: Boolean = false,
-    val look: Look = Look.COLOUR,
+    /** The look of new scans: Auto unless the user chose another (a stored choice stays). */
+    val look: Look = Look.AUTO,
     /** The size of the PDF: the long side and the JPEG quality of a page (spec/pdf.md). */
     val fileSize: FileSize = FileSize.STANDARD,
     val autoShot: Boolean = true,

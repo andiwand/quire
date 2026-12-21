@@ -43,24 +43,36 @@ enum PageImaging {
     // MARK: - Drawing a page
 
     /// The page straightened by its corners, turned, cleaned with its look, and scaled down.
-    static func render(_ request: RenderRequest) -> CGImage? {
+    static func render(_ request: RenderRequest) -> CGImage? { renderPage(request)?.image }
+
+    /// The page drawn, with the look it was drawn with: Auto as it chose (nil without a look).
+    static func renderPage(_ request: RenderRequest) -> (image: CGImage, look: Look?)? {
         // Straightening throws away the area around the page, so load more pixels than are drawn.
         guard let photo = load(request.geometry.source, maxSide: min(request.maxSide * 2, 4096)) else { return nil }
         var image = CIImage(cgImage: photo)
         if let quad = request.geometry.quad { image = straighten(image, quad) }
         image = image.oriented(orientation(quarterTurns: request.geometry.rotation))
         image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
-        if let look = request.look { image = apply(look, to: image, keptWhole: request.keptWhole) }
+        var look = request.look
+        if look == .auto { look = autoLook(image, keptWhole: request.keptWhole) }
+        if let look { image = apply(look, to: image, keptWhole: request.keptWhole) }
         let longSide = max(image.extent.width, image.extent.height)
         if longSide > CGFloat(request.maxSide) {
             let scale = CGFloat(request.maxSide) / longSide
             image = image.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
         }
         let extent = image.extent.integral
-        if request.look == .bw {
-            return context.createCGImage(image, from: extent, format: .L8, colorSpace: CGColorSpaceCreateDeviceGray())
-        }
-        return context.createCGImage(image, from: extent)
+        let drawn =
+            look == .bw
+            ? context.createCGImage(image, from: extent, format: .L8, colorSpace: CGColorSpaceCreateDeviceGray())
+            : context.createCGImage(image, from: extent)
+        return drawn.map { ($0, look) }
+    }
+
+    /// The look Auto picks for a straightened page (spec/looks.md, Auto); a photo kept as is is Colour.
+    static func autoLook(_ image: CIImage, keptWhole: Bool) -> Look {
+        guard !keptWhole, let small = smallRGB(image) else { return .colour }
+        return AutoLook.look(rgb: small.rgb, width: small.width, height: small.height)
     }
 
     /// The page cut out of the photo along its corners and made a rectangle.
@@ -89,6 +101,7 @@ enum PageImaging {
     /// The looks (spec/looks.md): Colour makes the paper the same white everywhere and keeps the
     /// colours, Grey does the same without colour, B&W divides out the shadows and keeps only the ink.
     static func apply(_ look: Look, to image: CIImage, keptWhole: Bool) -> CIImage {
+        let look = look == .auto ? autoLook(image, keptWhole: keptWhole) : look
         // A photo without a page is a picture, not paper: Colour leaves it as it is.
         let evened = keptWhole ? image : even(image)
         if look == .colour { return evened }
@@ -112,21 +125,9 @@ enum PageImaging {
     /// black, the paper white. Pages under any light come out with the same white paper.
     static func even(_ image: CIImage) -> CIImage {
         let extent = image.extent
-        guard extent.width >= 8, extent.height >= 8 else { return image }
-        let scale = min(1, CGFloat(PaperLight.side) / max(extent.width, extent.height))
-        let width = max(1, Int(extent.width * scale)), height = max(1, Int(extent.height * scale))
-        let small = image.transformed(by: CGAffineTransform(scaleX: CGFloat(width) / extent.width, y: CGFloat(height) / extent.height))
+        guard let small = smallRGB(image) else { return image }
         let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
-        var bytes = [UInt8](repeating: 0, count: width * height * 4)
-        context.render(
-            small, toBitmap: &bytes, rowBytes: width * 4,
-            bounds: CGRect(x: small.extent.minX, y: small.extent.minY, width: CGFloat(width), height: CGFloat(height)),
-            format: .RGBA8, colorSpace: sRGB)
-        var rgb = [Float](repeating: 0, count: width * height * 3)
-        for i in 0..<width * height {
-            for k in 0..<3 { rgb[i * 3 + k] = Float(bytes[i * 4 + k]) / 255 }
-        }
-        let light = PaperLight(rgb: rgb, width: width, height: height)
+        let light = PaperLight(rgb: small.rgb, width: small.width, height: small.height)
         // The paper as an image of one pixel per cell, stretched over the page.
         var grid = [Float](repeating: 1, count: light.columns * light.rows * 4)
         for i in 0..<light.columns * light.rows {
@@ -152,6 +153,26 @@ enum PageImaging {
         levels.biasVector = CIVector(x: offset, y: offset, z: offset, w: 0)
         let clamped = (levels.outputImage ?? divided).applyingFilter("CIColorClamp")
         return clamped.applyingFilter("CISRGBToneCurveToLinear").cropped(to: extent)
+    }
+
+    /// The small copy PaperLight looks at: at most PaperLight.side pixels on the long side, three
+    /// sRGB floats (0...1) a pixel. Nil for an image smaller than 8 pixels.
+    static func smallRGB(_ image: CIImage) -> (rgb: [Float], width: Int, height: Int)? {
+        let extent = image.extent
+        guard extent.width >= 8, extent.height >= 8 else { return nil }
+        let scale = min(1, CGFloat(PaperLight.side) / max(extent.width, extent.height))
+        let width = max(1, Int(extent.width * scale)), height = max(1, Int(extent.height * scale))
+        let small = image.transformed(by: CGAffineTransform(scaleX: CGFloat(width) / extent.width, y: CGFloat(height) / extent.height))
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        context.render(
+            small, toBitmap: &bytes, rowBytes: width * 4,
+            bounds: CGRect(x: small.extent.minX, y: small.extent.minY, width: CGFloat(width), height: CGFloat(height)),
+            format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+        var rgb = [Float](repeating: 0, count: width * height * 3)
+        for i in 0..<width * height {
+            for k in 0..<3 { rgb[i * 3 + k] = Float(bytes[i * 4 + k]) / 255 }
+        }
+        return (rgb, width, height)
     }
 
     // MARK: - Finding the page

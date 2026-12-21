@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import at.stefl.quire.places.Place
 import at.stefl.quire.places.PlaceKind
+import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
 import at.stefl.quire.scan.Point
 import at.stefl.quire.scan.Quad
@@ -56,6 +57,8 @@ object ScreenshotMode {
     private val SETTINGS =
         Settings(
             welcomed = true,
+            // The store screenshots show the pages in Colour, as before Auto.
+            look = Look.COLOUR,
             places = listOf(NEXTCLOUD, NAS),
             phoneFolderName = "Documents",
             lastPlace = NEXTCLOUD.id,

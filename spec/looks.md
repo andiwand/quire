@@ -32,6 +32,24 @@ After dividing, the paper is about 1. The levels then make the grey 0.94 and abo
 darkest 1 % of the page (at most 0.25, so a page with little ink is not stretched more than one
 with much) black, the same for all three channels so that grey stays grey.
 
+## Auto
+
+**Auto** is a fourth look, first in the list, and the look for new scans unless the user chose
+another in Settings. It picks Colour, Grey or B&W for each page by itself, from the small evened
+copy of the page (the one `PaperLight` looks at, divided and levelled):
+
+- **Colour** if more than **0.2 %** of its pixels are coloured: `max(r, g, b) − min(r, g, b)`
+  above **0.15** (a logo, a stamp, a highlighter, a photo in colour).
+- Else **B&W** if less than **1 %** of its pixels are mid-grey: the grey of the pixel and of all
+  its 8 neighbours between **0.25** and **0.75** (so the soft edges of letters do not count, a
+  flat grey area does; the pixels on the edge of the copy never count, but are in the total): only
+  ink on paper.
+- Else **Grey** (a grey photo, pencil, a faint print).
+
+A photo kept as is (no page found) is Colour. The page's own look, when set, wins as before.
+Pages and One page show what Auto chose ("Auto · B&W"). Both apps use the same numbers,
+checked with pages drawn in the tests.
+
 ## The looks
 
 - **Colour:** the page divided and levelled.

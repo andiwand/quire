@@ -21,9 +21,18 @@ struct OnePageView: View {
             HStack {
                 RoundIconButton(symbol: "chevron.left", label: String(localized: "Back")) { dismiss() }
                 Spacer()
-                Text("Page \(index + 1) of \(draft.pages.count)")
-                    .font(.headline)
-                    .foregroundStyle(.white)
+                VStack(spacing: 2) {
+                    Text("Page \(index + 1) of \(draft.pages.count)")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    // What Auto chose for this page.
+                    if let auto = page.flatMap(draft.autoChoice(of:)) {
+                        Text(Look.autoTitle(auto))
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color(white: 0.7))
+                    }
+                }
+                .accessibilityElement(children: .combine)
                 Spacer()
                 Color.clear.frame(width: 44, height: 44)
             }

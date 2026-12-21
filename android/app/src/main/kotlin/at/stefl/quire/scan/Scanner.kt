@@ -74,6 +74,13 @@ class Scanner(context: Context, private val workDir: File) {
     /** Finds the page in the photo of [page] again (Adjust corners, Detect again). */
     suspend fun detect(page: Page): Quad? = withContext(Dispatchers.Default) { find(load(page)) }
 
+    /** The look Auto picks for [page] (spec/looks.md); Colour for a photo kept as is. */
+    suspend fun autoLook(page: Page): Look {
+        if (page.quad == null) return Look.COLOUR
+        val source = source(page)
+        return withContext(Dispatchers.Default) { PageRenderer.autoLook(source, page) }
+    }
+
     /** The page as it will be in the PDF, at most [side] pixels long. */
     suspend fun picture(page: Page, look: Look, side: Int): Bitmap {
         val key = "${page.id}|${page.quad}|${page.rotation}|$look|$side"
@@ -109,12 +116,13 @@ class Scanner(context: Context, private val workDir: File) {
     }
 
     /**
-     * Writes the PDF of [pages]; [texts] has the text of each page by [Page.textKey]. One page is
-     * made at a time, so a long document does not hold all its pictures.
+     * Writes the PDF of [pages] in [looks], the look of each (Auto already picked); [texts] has the
+     * text of each page by [Page.textKey]. One page is made at a time, so a long document does not
+     * hold all its pictures.
      */
     fun writePdf(
         pages: List<Page>,
-        documentLook: Look,
+        looks: List<Look>,
         size: FileSize,
         texts: Map<String, List<TextLine>>,
         info: PdfInfo,
@@ -122,7 +130,7 @@ class Scanner(context: Context, private val workDir: File) {
     ) =
         PdfWriter.write(pages.size, info, out) { i ->
             val page = pages[i]
-            val image = PageRenderer.image(load(page), page, page.lookIn(documentLook), size)
+            val image = PageRenderer.image(load(page), page, looks[i], size)
             val (width, height) = PdfWriter.pageSize(image.width, image.height)
             PdfPage(
                 image.bytes,

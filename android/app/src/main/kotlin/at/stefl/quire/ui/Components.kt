@@ -366,11 +366,24 @@ fun <T> Segmented(
 fun lookName(look: Look): String =
     stringResource(
         when (look) {
+            Look.AUTO -> R.string.look_auto
             Look.COLOUR -> R.string.look_colour
             Look.GREY -> R.string.look_grey
             Look.BW -> R.string.look_bw
         }
     )
+
+/**
+ * The look of a page as the screens say it: [chosen], and for Auto what it [picked] ("Auto · B&W")
+ * once it is known.
+ */
+@Composable
+fun lookLabel(chosen: Look, picked: Look?): String =
+    if (chosen == Look.AUTO && picked != null && picked != Look.AUTO) {
+        stringResource(R.string.look_auto_chose, lookName(picked))
+    } else {
+        lookName(chosen)
+    }
 
 /** The name of a file size, from the string resources. */
 @Composable
@@ -383,18 +396,19 @@ fun fileSizeName(size: FileSize): String =
         }
     )
 
-/** A page as it will be in the PDF, drawn when it is ready. */
+/** A page as it will be in the PDF, drawn when it is ready ([look] null: not known yet). */
 @Composable
 fun PagePicture(
     scanner: Scanner,
     page: Page,
-    look: Look,
+    look: Look?,
     side: Int,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
 ) {
     val bitmap by
         produceState<Bitmap?>(null, page.id, page.quad, page.rotation, look, side) {
+            if (look == null) return@produceState
             // A page deleted while it is drawn has no photo any more: it stays empty.
             value = runCatching { scanner.picture(page, look, side) }.getOrNull()
         }

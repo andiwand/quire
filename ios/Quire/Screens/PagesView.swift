@@ -93,6 +93,7 @@ struct PagesView: View {
 
     private func tile(_ page: DraftPage, number: Int) -> some View {
         let mark = draft.mark(of: page)
+        let auto = draft.autoChoice(of: page).map(Look.autoTitle)
         return Button {
             flow.path.append(page.id)
         } label: {
@@ -116,6 +117,24 @@ struct PagesView: View {
                         .padding(6)
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    // What Auto chose for the page; the label of the tile says it for VoiceOver.
+                    if let auto {
+                        Text(auto)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .frame(minHeight: 22)
+                            .background(Color(white: 0.11).opacity(0.8), in: Capsule())
+                            .padding(6)
+                            .padding(.leading, 34)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     if mark != nil {
                         // The label of the tile says it for VoiceOver.
@@ -132,7 +151,7 @@ struct PagesView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Page \(number)"))
-        .accessibilityValue(Text(verbatim: mark?.text ?? ""))
+        .accessibilityValue(Text(verbatim: [auto, mark?.text].compactMap { $0 }.joined(separator: ", ")))
         .accessibilityHint(Text("Opens the page. Move it with the actions."))
         .accessibilityAction(named: Text("Move earlier")) { withAnimation(.snappy) { draft.move(page.id, by: -1) } }
         .accessibilityAction(named: Text("Move later")) { withAnimation(.snappy) { draft.move(page.id, by: 1) } }

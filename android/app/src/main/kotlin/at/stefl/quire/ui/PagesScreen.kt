@@ -77,6 +77,8 @@ fun PagesScreen(
     scanner: Scanner,
     pages: List<Page>,
     look: Look,
+    /** The look of a page as it is made (Auto picked); null while Auto looks at it. */
+    lookOf: (Page) -> Look?,
     textRead: Boolean,
     /** The mark of the page at an index (spec/quality.md). */
     mark: (Int) -> PageQuality.Mark?,
@@ -195,6 +197,14 @@ fun PagesScreen(
                 val later = stringResource(R.string.move_later)
                 val open = stringResource(R.string.open)
                 val marked = mark(index)?.let { markText(it) }
+                val picked = lookOf(page)
+                // What Auto picked, on the pages it picks for (a photo kept as is stays Colour).
+                val auto =
+                    if (page.found && page.lookIn(look) == Look.AUTO && picked != null) {
+                        lookLabel(Look.AUTO, picked)
+                    } else {
+                        null
+                    }
                 Box(
                     Modifier.then(if (isDragged) Modifier.zIndex(1f) else Modifier.animateItem())
                         .graphicsLayer {
@@ -209,7 +219,12 @@ fun PagesScreen(
                 ) {
                     val semantics = Modifier.semantics {
                         contentDescription =
-                            listOfNotNull(description, keptAsIs.takeUnless { page.found }, marked)
+                            listOfNotNull(
+                                    description,
+                                    keptAsIs.takeUnless { page.found },
+                                    auto,
+                                    marked,
+                                )
                                 .joinToString(", ")
                         // Moving without dragging, for TalkBack and switches.
                         customActions = buildList {
@@ -234,7 +249,7 @@ fun PagesScreen(
                     PagePicture(
                         scanner,
                         page,
-                        page.lookIn(look),
+                        picked,
                         side = 640,
                         modifier =
                             Modifier.fillMaxSize()
@@ -274,10 +289,11 @@ fun PagesScreen(
                     ) {
                         NumberBadge("${index + 1}", Color(0xCC3A3A3C), Color.White)
                         // A photo with no page found is kept whole, as on Import.
-                        if (!page.found) {
+                        val chip = if (page.found) auto else keptAsIs
+                        if (chip != null) {
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                keptAsIs,
+                                chip,
                                 style = Type.label.copy(fontSize = Type.label.fontSize * 0.92f),
                                 color = Color.White,
                                 maxLines = 1,

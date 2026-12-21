@@ -119,7 +119,8 @@ private typealias Outline = List<Offset>
 fun CameraScreen(
     scanner: Scanner,
     pages: List<Page>,
-    documentLook: Look,
+    /** The look of a page as it is made (Auto picked); null while Auto looks at it. */
+    lookOf: (Page) -> Look?,
     autoShot: Boolean,
     retake: Boolean,
     onPhoto: (File) -> Unit,
@@ -165,7 +166,7 @@ fun CameraScreen(
                 LiveCamera(
                     scanner,
                     pages,
-                    documentLook,
+                    lookOf,
                     autoShot,
                     retake,
                     onPhoto,
@@ -226,7 +227,8 @@ private fun NoCamera(onAllow: (() -> Unit)?, onClose: () -> Unit, onPhotos: () -
 private fun LiveCamera(
     scanner: Scanner,
     pages: List<Page>,
-    documentLook: Look,
+    /** The look of a page as it is made (Auto picked); null while Auto looks at it. */
+    lookOf: (Page) -> Look?,
     autoShot: Boolean,
     retake: Boolean,
     onPhoto: (File) -> Unit,
@@ -428,7 +430,7 @@ private fun LiveCamera(
                             PagePicture(
                                 scanner,
                                 last,
-                                last.lookIn(documentLook),
+                                lookOf(last),
                                 side = 240,
                                 modifier =
                                     Modifier.padding(top = 8.dp, end = 8.dp)
