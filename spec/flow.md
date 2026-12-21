@@ -17,11 +17,14 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
 3. **Camera**: iOS uses VisionKit's document camera. Android has its own: live edges (teal
    `#3FD1BF` outline), "Hold still…" and an automatic shot when the page is still for 1 s, or a
    tap on the shutter; the thumbnail of the last page with the count; **Done**; a **Photos**
-   button (import from here too); the flash. Both return the pages found to **Pages**.
+   button (import from here too); the flash. Both return the pages found to **Pages**. Without a
+   camera (a simulator, an emulator), Scan says "The camera is not available here." and offers
+   **Import photos**.
 4. **Import**: the system photo picker (several photos). Each photo: find the page, straighten
-   and clean it. A photo with no page found is kept whole (marked "Kept as is"). Then **Pages**.
+   and clean it. A photo with no page found is kept whole (marked "Kept as is"); with the look
+   Colour it keeps its colours. The button counts every photo ("Add 4 pages"). Then **Pages**.
 5. **Adjust corners**: four round handles on the photo, a loupe while dragging; **Reset**, **Done**.
-6. **Pages**: the document being made. A grid of pages (2 columns), drag to reorder; a tap opens
+6. **Pages**: the document being made. A grid of pages (2 columns, 3 on a tablet), drag to reorder; a tap opens
    **One page**. The look for all pages: **Colour**, **Grey**, **B&W** (segmented). The buttons:
    **Scan more**, **From photos**, and the primary **Save**. Close asks "Discard this scan?".
 7. **One page**: the page large; **Rotate**, **Corners** (Adjust corners), **Retake** (camera, then
@@ -33,7 +36,8 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
 9. **Saved**: the check pops, "Saved" and "to Nextcloud › Scans" (or "Waiting for Nextcloud" in
    amber when offline), the file row; **Scan another**, **Done**.
 10. **Settings**: Places (each place, **Add a place**), Scanning (Look for new scans: Colour /
-    Grey / B&W; Take the photo by itself: on), Text (Languages: English, German), Names (Name from
+    Grey / B&W; Take the photo by itself: on, Android only, because the camera of iOS has its own
+    switch), Text (Languages: English, German), Names (Name from
     the text: on), About (the version, Help → the website, Privacy, Source code, MIT licence).
 11. **Add a place**: the kind (**Nextcloud**, **ownCloud**, **WebDAV**), then the address, the user,
     the app password, the folder; **Check and add** (see places.md). Errors in plain words:
