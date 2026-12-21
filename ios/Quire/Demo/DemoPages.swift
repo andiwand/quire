@@ -42,24 +42,24 @@
                 case .invoice:
                     // No logo: Vision reads a mark beside the name as part of that line, and the line then
                     // looks too tall for the heading below it to join the name.
-                    text("Wien Energie", bold(72), 100, 104)
-                    for (i, line) in ["Wien Energie GmbH", "Thomas-Klestil-Platz 14", "1030 Wien"].enumerated() {
-                        text(line, regular(22), 860, 110 + CGFloat(i) * 30, grey)
-                    }
-                    text("Rechnung", bold(60), 100, 236)
-                    for (i, line) in ["Maria Muster", "Beispielgasse 12/3", "1070 Wien"].enumerated() {
+                    text("Brightline Energy", bold(72), 100, 104)
+                    text("Invoice", bold(60), 100, 236)
+                    for (i, line) in ["Alex Morgan", "12 Maple Lane", "Riverton"].enumerated() {
                         text(line, regular(28), 100, 370 + CGFloat(i) * 38)
                     }
-                    text("Rechnungsnummer 4711-2026-118 · 21.12.2026", regular(22), 100, 530, grey)
+                    for (i, line) in ["Brightline Energy", "Customer service", "help@brightline.example"].enumerated() {
+                        text(line, regular(22), 820, 374 + CGFloat(i) * 30, grey)
+                    }
+                    text("Invoice no. 2026-118 · 2026-12-21", regular(22), 100, 530, grey)
                     UIColor(white: 0.93, alpha: 1).setFill()
                     context.fill(CGRect(x: 100, y: 600, width: 1040, height: 60))
-                    text("Leistung", bold(24), 120, 614)
-                    text("Menge", bold(24), 700, 614)
-                    text("Betrag", bold(24), 990, 614)
+                    text("Item", bold(24), 120, 614)
+                    text("Quantity", bold(24), 700, 614)
+                    text("Amount", bold(24), 990, 614)
                     let rows = [
-                        ("Grundpreis Strom", "12 Monate", "€ 41,88"), ("Energiepreis", "2.140 kWh", "€ 96,30"),
-                        ("Netzentgelt", "2.140 kWh", "€ 31,46"), ("Elektrizitätsabgabe", "2.140 kWh", "€ 3,21"),
-                        ("Ökostrompauschale", "12 Monate", "€ 14,57"),
+                        ("Standing charge", "12 months", "41.88"), ("Electricity", "2140 kWh", "96.30"),
+                        ("Network", "2140 kWh", "31.46"), ("Metering", "12 months", "3.21"),
+                        ("Green energy", "12 months", "14.57"),
                     ]
                     for (i, row) in rows.enumerated() {
                         let y = 676 + CGFloat(i) * 64
@@ -69,40 +69,38 @@
                         UIColor(white: 0.88, alpha: 1).setFill()
                         context.fill(CGRect(x: 100, y: y + 50, width: 1040, height: 2))
                     }
-                    text("Gesamtbetrag", bold(32), 120, 1020)
-                    text("€ 187,42", bold(32), 990, 1020)
-                    text("Bitte überweisen Sie den Betrag bis 10.01.2027.", regular(24), 100, 1140, grey)
+                    text("Total", bold(32), 120, 1020)
+                    text("187.42", bold(32), 990, 1020)
+                    text("Please pay by 2027-01-10.", regular(24), 100, 1140, grey)
                     bars(1240, count: 3)
                     bars(1560, count: 2, width: 700)
                 case .letter:
-                    // A fictional crest: a shield with a band.
-                    let shield = UIBezierPath()
-                    shield.move(to: CGPoint(x: 100, y: 100))
-                    shield.addLine(to: CGPoint(x: 184, y: 100))
-                    shield.addLine(to: CGPoint(x: 184, y: 160))
-                    shield.addQuadCurve(to: CGPoint(x: 142, y: 206), controlPoint: CGPoint(x: 184, y: 194))
-                    shield.addQuadCurve(to: CGPoint(x: 100, y: 160), controlPoint: CGPoint(x: 100, y: 194))
-                    shield.close()
-                    UIColor(red: 0.78, green: 0.2, blue: 0.2, alpha: 1).setFill()
-                    shield.fill()
+                    // A fictional mark: a copper circle with a leaf.
+                    UIColor(red: 0.72, green: 0.45, blue: 0.27, alpha: 1).setFill()
+                    UIBezierPath(ovalIn: CGRect(x: 100, y: 100, width: 96, height: 96)).fill()
+                    let leaf = UIBezierPath()
+                    leaf.move(to: CGPoint(x: 124, y: 172))
+                    leaf.addQuadCurve(to: CGPoint(x: 172, y: 124), controlPoint: CGPoint(x: 122, y: 122))
+                    leaf.addQuadCurve(to: CGPoint(x: 124, y: 172), controlPoint: CGPoint(x: 174, y: 174))
+                    leaf.close()
                     UIColor.white.setFill()
-                    context.fill(CGRect(x: 100, y: 136, width: 84, height: 26))
-                    text("Finanzamt Österreich", bold(48), 214, 122)
-                    text("Dienststelle Wien", regular(24), 214, 182, grey)
-                    for (i, line) in ["Maria Muster", "Beispielgasse 12/3", "1070 Wien"].enumerated() {
+                    leaf.fill()
+                    text("Copperleaf Insurance", bold(48), 220, 112)
+                    text("Home and contents", regular(24), 220, 172, grey)
+                    for (i, line) in ["Alex Morgan", "12 Maple Lane", "Riverton"].enumerated() {
                         text(line, regular(28), 100, 290 + CGFloat(i) * 38)
                     }
-                    text("Bescheid", bold(60), 100, 470)
-                    text("über die Einkommensteuer 2025", regular(28), 100, 548, grey)
+                    text("Policy Renewal", bold(60), 100, 470)
+                    text("Your cover for the year 2027", regular(28), 100, 548, grey)
                     bars(640, count: 6)
                     bars(890, count: 5)
                     bars(1100, count: 6)
                     bars(1350, count: 4)
                     bars(1560, count: 2, width: 500)
                 case .contract:
-                    text("Mietvertrag", bold(64), 100, 130)
-                    text("abgeschlossen zwischen den unten genannten Parteien", regular(26), 100, 222, grey)
-                    let sections = ["§ 1 Mietgegenstand", "§ 2 Mietdauer", "§ 3 Mietzins", "§ 4 Kaution", "§ 5 Erhaltung"]
+                    text("Lease Agreement", bold(64), 100, 130)
+                    text("between the parties named below", regular(26), 100, 222, grey)
+                    let sections = ["1. The home", "2. The term", "3. The rent", "4. The deposit", "5. Repairs"]
                     for (i, section) in sections.enumerated() {
                         let y = 320 + CGFloat(i) * 270
                         text(section, bold(30), 100, y)

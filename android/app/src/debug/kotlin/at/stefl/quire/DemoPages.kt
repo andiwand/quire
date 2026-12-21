@@ -25,7 +25,6 @@ object DemoPages {
     const val WIDTH = 1240
     const val HEIGHT = 1754
 
-    private const val TEAL = 0xFF0F8C7E.toInt()
     private const val INK = 0xFF1C1C1E.toInt()
     private const val GREY = 0xFFB8BCC4.toInt()
 
@@ -68,37 +67,34 @@ object DemoPages {
         return top
     }
 
-    /** `invoice`: Wien Energie, an address, "Rechnung", a table of 5 lines, a total. */
+    /** `invoice`: Brightline Energy, an address, "Invoice", a table of 5 lines, a total. */
     fun invoice(): Bitmap = page {
-        fill.color = TEAL
-        drawRoundRect(RectF(110f, 110f, 210f, 210f), 18f, 18f, fill)
-        drawText("Wien Energie", 240f, 192f, text(72f, bold = true))
+        // No logo beside the name: the text reader would take it as part of the name's line.
+        drawText("Brightline Energy", 110f, 192f, text(72f, bold = true))
+        drawText("Invoice", 110f, 300f, text(60f, bold = true))
         val small = text(26f, color = 0xFF6E6E73.toInt())
-        drawText("Kundenservice · Postfach 1 · 1000 Wien", 110f, 262f, small)
         val address = text(30f)
-        listOf("Anna Beispiel", "Musterweg 12/3", "1234 Beispielstadt").forEachIndexed { i, line ->
-            drawText(line, 110f, 380f + i * 42f, address)
+        listOf("Alex Morgan", "12 Maple Lane", "Riverton").forEachIndexed { i, line ->
+            drawText(line, 110f, 420f + i * 42f, address)
         }
-        drawText(
-            "21. Dezember 2026",
-            WIDTH - 110f - text(28f).measureText("21. Dezember 2026"),
-            380f,
-            text(28f),
-        )
-        drawText("Rechnung", 110f, 620f, text(56f, bold = true))
-        drawText("Rechnungsnummer 2026-004711 · Kundennummer 900123", 110f, 672f, small)
+        listOf("Brightline Energy", "Customer service", "help@brightline.example").forEachIndexed {
+            i,
+            line ->
+            drawText(line, WIDTH - 110f - small.measureText(line), 420f + i * 36f, small)
+        }
+        drawText("Invoice no. 2026-118 · 2026-12-21", 110f, 672f, small)
         fill.color = 0xFFF2F2F4.toInt()
         drawRect(110f, 730f, WIDTH - 110f, 790f, fill)
         val head = text(28f, bold = true)
-        drawText("Leistung", 130f, 770f, head)
-        drawText("Betrag", WIDTH - 130f - head.measureText("Betrag"), 770f, head)
+        drawText("Item", 130f, 770f, head)
+        drawText("Amount", WIDTH - 130f - head.measureText("Amount"), 770f, head)
         val rows =
             listOf(
-                "Energie Strom, 01.01.–31.12." to "512,40 €",
-                "Netznutzung" to "238,15 €",
-                "Messleistung" to "28,80 €",
-                "Abgaben und Steuern" to "96,32 €",
-                "Gutschrift Teilbeträge" to "−720,00 €",
+                "Standing charge, 12 months" to "41.88",
+                "Electricity, 2140 kWh" to "96.30",
+                "Network, 2140 kWh" to "31.46",
+                "Metering, 12 months" to "3.21",
+                "Green energy, 12 months" to "14.57",
             )
         val row = text(28f)
         fill.color = 0xFFE5E5EA.toInt()
@@ -109,51 +105,50 @@ object DemoPages {
             drawRect(110f, y + 22f, WIDTH - 110f, y + 24f, fill)
         }
         val total = text(34f, bold = true)
-        drawText("Summe", 130f, 1210f, total)
-        drawText("155,67 €", WIDTH - 130f - total.measureText("155,67 €"), 1210f, total)
-        lines(110f, 1330f, 4, WIDTH - 220f, seed = 1)
+        drawText("Total", 130f, 1210f, total)
+        drawText("187.42", WIDTH - 130f - total.measureText("187.42"), 1210f, total)
+        drawText("Please pay by 2027-01-10.", 110f, 1290f, small)
+        lines(110f, 1360f, 4, WIDTH - 220f, seed = 1)
         lines(110f, 1560f, 2, 520f, seed = 2)
     }
 
-    /** `letter`: a crest, "Finanzamt Österreich", "Bescheid", paragraphs as grey lines. */
+    /** `letter`: a mark, "Copperleaf Insurance", "Policy Renewal", paragraphs as grey lines. */
     fun letter(): Bitmap = page {
-        val crest =
+        fill.color = 0xFFB87345.toInt()
+        drawCircle(158f, 158f, 48f, fill)
+        val leaf =
             Path().apply {
-                moveTo(110f, 110f)
-                lineTo(200f, 110f)
-                lineTo(200f, 170f)
-                quadTo(200f, 215f, 155f, 232f)
-                quadTo(110f, 215f, 110f, 170f)
+                moveTo(134f, 182f)
+                quadTo(132f, 132f, 182f, 134f)
+                quadTo(184f, 184f, 134f, 182f)
                 close()
             }
-        fill.color = 0xFFC8102E.toInt()
-        drawPath(crest, fill)
         fill.color = Color.WHITE
-        drawRect(110f, 150f, 200f, 172f, fill)
-        drawText("Finanzamt Österreich", 230f, 172f, text(52f, bold = true))
-        drawText("Dienststelle Beispielstadt", 230f, 216f, text(28f, color = 0xFF6E6E73.toInt()))
-        listOf("Anna Beispiel", "Musterweg 12/3", "1234 Beispielstadt").forEachIndexed { i, line ->
+        drawPath(leaf, fill)
+        drawText("Copperleaf Insurance", 230f, 172f, text(52f, bold = true))
+        drawText("Home and contents", 230f, 216f, text(28f, color = 0xFF6E6E73.toInt()))
+        listOf("Alex Morgan", "12 Maple Lane", "Riverton").forEachIndexed { i, line ->
             drawText(line, 110f, 380f + i * 42f, text(30f))
         }
-        drawText("Bescheid", 110f, 620f, text(56f, bold = true))
-        drawText("über die Einkommensteuer 2025", 110f, 672f, text(30f))
+        drawText("Policy Renewal", 110f, 620f, text(56f, bold = true))
+        drawText("Your cover for the year 2027", 110f, 672f, text(30f))
         var y = lines(110f, 760f, 6, WIDTH - 220f, seed = 3)
         y = lines(110f, y + 40f, 5, WIDTH - 220f, seed = 4)
         lines(110f, y + 40f, 7, WIDTH - 220f, seed = 5)
     }
 
-    /** `table`: a contract page, "Mietvertrag", numbered paragraphs as lines. */
+    /** `table`: a contract page, "Lease Agreement", numbered paragraphs as lines. */
     fun table(): Bitmap = page {
-        drawText("Mietvertrag", 110f, 220f, text(64f, bold = true))
+        drawText("Lease Agreement", 110f, 220f, text(64f, bold = true))
         drawText(
-            "über eine Wohnung in Beispielstadt",
+            "between the parties named below",
             110f,
             276f,
             text(30f, color = 0xFF6E6E73.toInt()),
         )
         var y = 380f
         for (n in 1..6) {
-            drawText("§ $n", 110f, y + 10f, text(30f, bold = true))
+            drawText("$n.", 110f, y + 10f, text(30f, bold = true))
             y = lines(190f, y - 8f, 3 + n % 3, WIDTH - 300f, seed = 10 + n) + 36f
         }
     }

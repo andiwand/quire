@@ -64,7 +64,7 @@ struct SettingsView: View {
             } header: {
                 Text("Names")
             } footer: {
-                Text("Like “2026-12-21 Wien Energie Rechnung”. Without it, the name is the date and “Scan”.")
+                Text("Like “2026-12-21 Brightline Energy Invoice”. Without it, the name is the date and “Scan”.")
             }
             .listRowBackground(Color.card)
 

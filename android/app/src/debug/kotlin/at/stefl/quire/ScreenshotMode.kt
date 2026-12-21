@@ -12,7 +12,7 @@ import at.stefl.quire.store.Recent
 import at.stefl.quire.store.Settings
 import java.io.File
 import java.time.Clock
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 /**
@@ -23,14 +23,14 @@ import java.time.ZonedDateTime
 object ScreenshotMode {
     const val EXTRA = "quire.screenshot"
 
-    private val VIENNA: ZoneId = ZoneId.of("Europe/Vienna")
+    private val ZONE: ZoneOffset = ZoneOffset.UTC
 
-    /** 2026-12-21 18:30 in Vienna. */
-    private val NOW = ZonedDateTime.of(2026, 12, 21, 18, 30, 0, 0, VIENNA)
-    private val CLOCK: Clock = Clock.fixed(NOW.toInstant(), VIENNA)
+    /** 2026-12-21 18:30 in UTC. */
+    private val NOW = ZonedDateTime.of(2026, 12, 21, 18, 30, 0, 0, ZONE)
+    private val CLOCK: Clock = Clock.fixed(NOW.toInstant(), ZONE)
 
     private fun at(day: Int, hour: Int) =
-        ZonedDateTime.of(2026, 12, day, hour, 0, 0, 0, VIENNA).toInstant().toEpochMilli()
+        ZonedDateTime.of(2026, 12, day, hour, 0, 0, 0, ZONE).toInstant().toEpochMilli()
 
     private val NEXTCLOUD =
         Place(
@@ -38,7 +38,7 @@ object ScreenshotMode {
             PlaceKind.NEXTCLOUD,
             "Nextcloud",
             "https://cloud.example.com",
-            "anna",
+            "alex",
             "Scans",
             "",
         )
@@ -48,7 +48,7 @@ object ScreenshotMode {
             PlaceKind.WEBDAV,
             "NAS",
             "https://nas.example.net/dav",
-            "anna",
+            "alex",
             "Documents",
             "",
         )
@@ -63,7 +63,7 @@ object ScreenshotMode {
                 listOf(
                     Recent(
                         "r1",
-                        "2026-12-21 Wien Energie Rechnung.pdf",
+                        "2026-12-21 Brightline Energy Invoice.pdf",
                         3,
                         NEXTCLOUD.id,
                         "Nextcloud",
@@ -72,7 +72,7 @@ object ScreenshotMode {
                     ),
                     Recent(
                         "r2",
-                        "2026-12-19 Finanzamt Bescheid.pdf",
+                        "2026-12-19 Copperleaf Policy Renewal.pdf",
                         2,
                         NAS.id,
                         "NAS",
@@ -81,7 +81,7 @@ object ScreenshotMode {
                     ),
                     Recent(
                         "r3",
-                        "2026-12-12 Mietvertrag.pdf",
+                        "2026-12-12 Lease Agreement.pdf",
                         8,
                         Settings.PHONE,
                         "This phone",
@@ -93,13 +93,13 @@ object ScreenshotMode {
         )
 
     /**
-     * The text of the invoice for the name: the example of spec/names.md ("Wien Energie" with
-     * "Rechnung" below it), so the sheet of 04-save shows its name.
+     * The text of the invoice for the name ("Brightline Energy" with "Invoice" below it), so the
+     * sheet of 04-save shows its name.
      */
     private val INVOICE_TEXT =
         listOf(
-            TextLine("Wien Energie", 0.19f, 0.07f, 0.55f, 0.045f),
-            TextLine("Rechnung", 0.09f, 0.14f, 0.3f, 0.03f),
+            TextLine("Brightline Energy", 0.09f, 0.07f, 0.6f, 0.045f),
+            TextLine("Invoice", 0.09f, 0.135f, 0.25f, 0.035f),
         )
 
     /** Writes a drawn picture as the photo of a page. */
@@ -243,7 +243,7 @@ object ScreenshotMode {
                     listOf(Screen.Home, Screen.Saved),
                     saved =
                         SavedResult(
-                            "2026-12-21 Wien Energie Rechnung.pdf",
+                            "2026-12-21 Brightline Energy Invoice.pdf",
                             3,
                             1_240_000,
                             NEXTCLOUD.where,
@@ -259,7 +259,7 @@ object ScreenshotMode {
                     listOf(Screen.Home, Screen.Saved),
                     saved =
                         SavedResult(
-                            "2026-12-21 Wien Energie Rechnung.pdf",
+                            "2026-12-21 Brightline Energy Invoice.pdf",
                             3,
                             1_240_000,
                             NEXTCLOUD.where,

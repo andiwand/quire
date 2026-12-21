@@ -6,14 +6,14 @@ final class SaveFlowTests: XCTestCase {
     @MainActor
     func testReadsNamesAndSavesOnThePhone() throws {
         let app = XCUIApplication()
-        app.launchEnvironment["TZ"] = "Europe/Vienna"
+        app.launchEnvironment["TZ"] = "UTC"
         app.launchArguments = ["-QuireScreenshot", "read"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Text read"].waitForExistence(timeout: 60))
         app.buttons["Save"].tap()
         let name = app.textViews["name"].exists ? app.textViews["name"] : app.textFields["name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        XCTAssertEqual(name.value as? String, "2026-12-21 Wien Energie Rechnung")
+        XCTAssertEqual(name.value as? String, "2026-12-21 Brightline Energy Invoice")
         app.buttons["place-phone"].tap()
         app.buttons["Save · 3 pages"].tap()
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 60))

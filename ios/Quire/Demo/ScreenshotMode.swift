@@ -21,10 +21,10 @@
             UserDefaults.standard.string(forKey: "QuireScreenshot").flatMap(ScreenshotScene.init(rawValue:))
         }
 
-        /// 2026-12-21 18:30 in Vienna.
+        /// 2026-12-21 18:30 in UTC.
         static let calendar: Calendar = {
             var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+            calendar.timeZone = TimeZone(identifier: "UTC")!
             return calendar
         }()
         static let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 18, minute: 30))!
@@ -35,23 +35,23 @@
             let defaults = UserDefaults(suiteName: suite)!
             defaults.removePersistentDomain(forName: suite)
 
-            let nextcloud = Place(kind: .nextcloud, name: "Nextcloud", address: "cloud.example.com", user: "maria", folder: "Scans")
-            let nas = Place(kind: .webdav, name: "NAS", address: "nas.local/webdav", user: "maria", folder: "Documents")
+            let nextcloud = Place(kind: .nextcloud, name: "Nextcloud", address: "cloud.example.com", user: "alex", folder: "Scans")
+            let nas = Place(kind: .webdav, name: "NAS", address: "nas.local/webdav", user: "alex", folder: "Documents")
             let places = PlaceStore(defaults: defaults, places: [nextcloud, nas])
             func day(_ d: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: d, hour: 9))! }
             let waiting = Recent(
-                name: "2026-12-21 Wien Energie Rechnung", pages: 3, destination: nextcloud.id.uuidString,
+                name: "2026-12-21 Brightline Energy Invoice", pages: 3, destination: nextcloud.id.uuidString,
                 placeName: nextcloud.name, state: .waiting, date: day(21))
             let recents = RecentStore(
                 defaults: defaults,
                 entries: [
                     waiting,
                     Recent(
-                        name: "2026-12-19 Finanzamt Bescheid", pages: 2, destination: nas.id.uuidString, placeName: nas.name,
+                        name: "2026-12-19 Copperleaf Policy Renewal", pages: 2, destination: nas.id.uuidString, placeName: nas.name,
                         state: .done, date: day(19)),
                     Recent(
-                        name: "2026-12-12 Mietvertrag", pages: 8, destination: Destination.phone.key,
-                        placeName: String(localized: "This phone"), state: .done, date: day(12), fileName: "2026-12-12 Mietvertrag.pdf"),
+                        name: "2026-12-12 Lease Agreement", pages: 8, destination: Destination.phone.key,
+                        placeName: String(localized: "This phone"), state: .done, date: day(12), fileName: "2026-12-12 Lease Agreement.pdf"),
                 ])
             let queue = UploadQueue(
                 directory: URL.temporaryDirectory.appending(path: "ScreenshotQueue", directoryHint: .isDirectory),
@@ -60,7 +60,7 @@
             let settings = Settings(defaults: defaults)
             settings.welcomeSeen = true
             settings.look = .colour
-            settings.languages = ["de-DE", "en-US"]
+            settings.languages = ["en-US"]
             settings.lastDestination = nextcloud.id.uuidString
             let model = AppModel(
                 settings: settings, places: places, recents: recents, queue: queue, now: { now }, calendar: calendar)
@@ -76,7 +76,7 @@
                 let flow = Flow(draft: model.newDraft())
                 for kind in [DemoPages.Kind.invoice, .letter, .contract] { add(kind, to: flow.draft, withText: scene != .read) }
                 model.flow = flow
-                let file = SaveOutcome.File(name: "2026-12-21 Wien Energie Rechnung", pages: 3, bytes: 1_240_000)
+                let file = SaveOutcome.File(name: "2026-12-21 Brightline Energy Invoice", pages: 3, bytes: 1_240_000)
                 switch scene {
                 case .save: later { flow.naming = true }
                 case .onePage: flow.path = [flow.draft.pages[1].id]

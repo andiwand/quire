@@ -23,10 +23,10 @@ fraction of the page height, top as a fraction from the top).
    heading.
 5. Clean the words: keep letters, digits, `-` and `&`; drop words of 1 character except
    digits; drop trailing punctuation; keep the case as written, but a word in all capitals
-   longer than 3 letters becomes Capitalised (`RECHNUNG` → `Rechnung`).
+   longer than 3 letters becomes Capitalised (`INVOICE` → `Invoice`).
 6. At most 5 words.
 
-Example: a letter whose largest text is "Wien Energie" with "Rechnung" below gives
-`2026-12-21 Wien Energie Rechnung.pdf`.
+Example: a letter whose largest text is "Brightline Energy" with "Invoice" below gives
+`2026-12-21 Brightline Energy Invoice.pdf`.
 
 Both apps have unit tests with the same cases (`names` in each test target).

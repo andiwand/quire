@@ -17,8 +17,8 @@ final class ScreenshotTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         Snapshots.prepare(app)
-        // The scenes are in the time zone of Vienna, also on a runner in UTC.
-        app.launchEnvironment["TZ"] = "Europe/Vienna"
+        // The scenes are in UTC, whatever the time zone of the runner.
+        app.launchEnvironment["TZ"] = "UTC"
         let arguments = app.launchArguments
         for scene in Self.scenes {
             app.launchArguments = arguments + ["-QuireScreenshot", scene]

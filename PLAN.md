@@ -14,7 +14,7 @@ a searchable PDF out, saved where the user chooses. Rules and layout: [AGENTS.md
 - **Document:** several pages into one PDF; pages added, reordered, rotated, retaken, removed.
 - **Text:** OCR on the phone, written into the PDF as an invisible text layer, so it is searched
   and its text can be copied wherever it ends up.
-- **Name:** by date and what it says (`2026-12-21 Wien Energie Rechnung.pdf`), from the text on
+- **Name:** by date and what it says (`2026-12-21 Brightline Energy Invoice.pdf`), from the text on
   the phone; the user can change it before saving.
 - **Save:** on the phone (iOS Files, an Android folder the user picks), the share sheet, or a
   WebDAV folder: Nextcloud, ownCloud, a NAS or any other WebDAV server (with an app password).
