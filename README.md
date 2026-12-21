@@ -13,7 +13,8 @@ the phone. Save it on the phone or to any WebDAV folder (Nextcloud, ownCloud, a 
 - **Plain PDFs.** Readable anywhere, with the text in them so they can be searched.
 - **Works offline.** Saving to a server waits until the server is reachable.
 
-Quire is early: nothing is released yet. What comes next: [PLAN.md](PLAN.md). What changed:
+Website: [andiwand.github.io/quire](https://andiwand.github.io/quire/). Quire is early: nothing is
+released yet. What comes next: [PLAN.md](PLAN.md). What changed:
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Build

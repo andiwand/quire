@@ -31,14 +31,21 @@ a searchable PDF out, saved where the user chooses. Rules and layout: [AGENTS.md
 
 - **iOS** (Swift, SwiftUI, iOS 17+): VisionKit's document camera finds, straightens and cleans
   pages; Vision reads the text; PDFKit writes the PDF. Most of the scanning comes with the system.
-- **Android** (Kotlin, Compose): the camera through CameraX; page detection, clean-up and OCR
-  depend on the open question below.
+- **Android** (Kotlin, Compose): the open way, so the app can be on F-Droid and on phones
+  without Google Play services: CameraX for the camera, OpenCV for the page, the straightening and
+  the looks, Tesseract (tessdata_fast, English and German, downloaded at build time) for the text,
+  our own small PDF writer, OkHttp for WebDAV, WorkManager for the upload queue.
 - No PWA: the camera, edge detection and OCR in a browser are too weak, and a scanner should
   not need a server to load its code from.
 
 ## Next
 
 1. **Scaffolding** (done): the repository, empty apps that build on both platforms, CI.
+
+Steps 2 to 6 are done in a first version on both platforms (December 2026); the shared rules are
+in `spec/`. What is left of them: a share extension on iOS (photos shared to the app), tested
+auto-capture on an Android phone, self-signed certificates for a NAS.
+
 2. **Capture:** one page found, straightened, cleaned, the corners adjustable; iOS through
    VisionKit, Android through the chosen engine.
 3. **Documents:** several pages, the page editor, filters, the PDF written, saved on the phone
@@ -48,7 +55,9 @@ a searchable PDF out, saved where the user chooses. Rules and layout: [AGENTS.md
 5. **Places to save:** WebDAV folders (address, user, app password, folder; checked once when
    added), presets for Nextcloud and ownCloud, the upload queue.
 6. **Names:** date and words from the text, a pattern the user can change.
-7. **Release:** App Store, Google Play, F-Droid; store texts and screenshots; the website.
+7. **Release:** App Store, Google Play, F-Droid. Done: the website (`website/`, GitHub Pages),
+   the store texts and the screenshots (`screenshots/`, fastlane in each app). Left: signing,
+   the release workflows, the store entries, the F-Droid metadata.
 
 ## Later
 
@@ -58,11 +67,6 @@ a searchable PDF out, saved where the user chooses. Rules and layout: [AGENTS.md
 
 ## Open questions
 
-- **Android engine:** Google's ML Kit (the Document Scanner and text recognition) is good and
-  quick to build, but needs Google Play services or ships proprietary models, so it can't be on
-  F-Droid or on de-Googled phones (GrapheneOS without Play). The open way: CameraX plus our own
-  page detection (OpenCV or a small model) and Tesseract or PaddleOCR (Apache 2.0). Leaning:
-  the open way as the app, maybe a Play flavour with ML Kit later.
 - **OCR on iOS:** Vision is built in and good; is a second open engine needed for the same
   results on both platforms, or is "the best each system has" fine?
 - **PDF:** plain PDF 1.7 or PDF/A-2b by default; how much compression (JPEG quality, black and
