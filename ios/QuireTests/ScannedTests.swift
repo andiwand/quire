@@ -129,7 +129,8 @@ final class ScannedTests: XCTestCase {
         photo.source = try draft.store(white)
         draft.pages = [page, photo]
         draft.checkPages()
-        for _ in 0..<200 where draft.checks.count < 2 { try await Task.sleep(for: .milliseconds(50)) }
+        // Up to a minute: the checks run in a debug build, and CI machines are slow.
+        for _ in 0..<1200 where draft.checks.count < 2 { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertEqual(draft.checks.count, 2)
         XCTAssertNil(draft.mark(of: draft.pages[0]))
         // A photo of an empty page is blurry as before (and not the same: there is nothing to compare).
