@@ -31,11 +31,18 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,7 +84,10 @@ fun HomeScreen(
     draftPages: Int,
     onContinue: () -> Unit,
     onScan: () -> Unit,
+    /** Import: the photo picker. */
     onImport: () -> Unit,
+    /** Import: Files, PDFs and pictures (spec/scanned.md). */
+    onImportFiles: () -> Unit,
     onSettings: () -> Unit,
     onRetry: () -> Unit,
     onFix: (Recent) -> Unit,
@@ -111,7 +121,7 @@ fun HomeScreen(
                     ) {
                         list(Modifier.fillMaxHeight())
                     }
-                    Dock(onScan, onImport, onSettings, vertical = true)
+                    Dock(onScan, onImport, onImportFiles, onSettings, vertical = true)
                 }
             } else {
                 Column(
@@ -120,7 +130,7 @@ fun HomeScreen(
                 ) {
                     list(Modifier.weight(1f))
                     Box(Modifier.widthIn(max = MAX_WIDTH)) {
-                        Dock(onScan, onImport, onSettings, vertical = false)
+                        Dock(onScan, onImport, onImportFiles, onSettings, vertical = false)
                     }
                 }
             }
@@ -330,11 +340,15 @@ fun AppMark(sizeDp: Int) {
     }
 }
 
-/** Import, the big Scan button, Settings: in a row at the bottom, or [vertical] at the side. */
+/**
+ * Import, the big Scan button, Settings: in a row at the bottom, or [vertical] at the side. Import
+ * offers Photos and Files.
+ */
 @Composable
 private fun Dock(
     onScan: () -> Unit,
     onImport: () -> Unit,
+    onImportFiles: () -> Unit,
     onSettings: () -> Unit,
     vertical: Boolean,
 ) {
@@ -346,7 +360,7 @@ private fun Dock(
             verticalArrangement = Arrangement.SpaceEvenly,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            DockButton(Icons.Rounded.PhotoLibrary, stringResource(R.string.import_photos), onImport)
+            ImportButton(onImport, onImportFiles)
             ScanButton(onScan)
             DockButton(Icons.Rounded.Tune, stringResource(R.string.settings), onSettings)
         }
@@ -357,18 +371,60 @@ private fun Dock(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
-        DockButton(
-            Icons.Rounded.PhotoLibrary,
-            stringResource(R.string.import_photos),
-            onImport,
-            Modifier.padding(bottom = 22.dp),
-        )
+        ImportButton(onImport, onImportFiles, Modifier.padding(bottom = 22.dp))
         ScanButton(onScan)
         DockButton(
             Icons.Rounded.Tune,
             stringResource(R.string.settings),
             onSettings,
             Modifier.padding(bottom = 22.dp),
+        )
+    }
+}
+
+/** The Import button of the dock: a menu of Photos and Files. */
+@Composable
+private fun ImportButton(onPhotos: () -> Unit, onFiles: () -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        DockButton(
+            Icons.Rounded.PhotoLibrary,
+            stringResource(R.string.import_photos),
+            { open = true },
+        )
+        ImportMenu(open, { open = false }, onPhotos, onFiles)
+    }
+}
+
+/** The menu of Import: Photos (the photo picker) or Files (PDFs and pictures). */
+@Composable
+fun ImportMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onPhotos: () -> Unit,
+    onFiles: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        containerColor = colors.card,
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.photos), style = Type.body, color = colors.ink) },
+            leadingIcon = { Icon(Icons.Rounded.PhotoLibrary, null, tint = colors.ink) },
+            onClick = {
+                onDismiss()
+                onPhotos()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.files), style = Type.body, color = colors.ink) },
+            leadingIcon = { Icon(Icons.Rounded.Folder, null, tint = colors.ink) },
+            onClick = {
+                onDismiss()
+                onFiles()
+            },
         )
     }
 }

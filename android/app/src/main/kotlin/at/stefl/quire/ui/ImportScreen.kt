@@ -26,6 +26,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,13 +42,18 @@ import at.stefl.quire.ImportItem
 import at.stefl.quire.R
 import at.stefl.quire.scan.Scanner
 
-/** The photos picked, with the pages found in them (spec/flow.md, 4). */
+/**
+ * The photos and files picked, with the pages found in them or drawn from a PDF (spec/flow.md, 4;
+ * spec/scanned.md).
+ */
 @Composable
 fun ImportScreen(
     scanner: Scanner,
     items: List<ImportItem>,
     onBack: () -> Unit,
     onMore: () -> Unit,
+    /** More from Files: PDFs and pictures (spec/scanned.md). */
+    onMoreFiles: () -> Unit,
     onCorners: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
@@ -58,20 +67,29 @@ fun ImportScreen(
         ) {
             BackButton(onBack)
             Spacer(Modifier.weight(1f))
-            Row(
-                Modifier.clip(RoundedCornerShape(50))
-                    .background(colors.card)
-                    .clickable(role = Role.Button, onClick = onMore)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Add, null, tint = colors.ink, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    stringResource(R.string.more),
-                    style = Type.label.copy(fontSize = Type.caption.fontSize),
-                    color = colors.ink,
-                )
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(colors.card)
+                        .clickable(role = Role.Button, onClick = { menu = true })
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        null,
+                        tint = colors.ink,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        stringResource(R.string.more),
+                        style = Type.label.copy(fontSize = Type.caption.fontSize),
+                        color = colors.ink,
+                    )
+                }
+                ImportMenu(menu, { menu = false }, onMore, onMoreFiles)
             }
         }
         Column(Modifier.padding(horizontal = 18.dp)) {
@@ -81,8 +99,20 @@ fun ImportScreen(
                 style = Type.largeTitle.copy(fontSize = Type.title.fontSize * 1.25f),
                 color = colors.ink,
             )
+            val files = items.map { it.origin }.distinct().size
             Text(
-                pluralStringResource(R.plurals.in_photos, items.size, items.size),
+                when {
+                    // A PDF is drawn page by page: how far it is.
+                    busy && items.any { it.pdf } ->
+                        pluralStringResource(
+                            R.plurals.import_ready,
+                            items.size,
+                            ready.size,
+                            items.size,
+                        )
+                    items.any { it.pdf } -> pluralStringResource(R.plurals.from_files, files, files)
+                    else -> pluralStringResource(R.plurals.in_photos, items.size, items.size)
+                },
                 style = Type.caption,
                 color = colors.secondary,
             )
@@ -114,11 +144,14 @@ fun ImportScreen(
                         )
                     } else {
                         PhotoQuad(scanner, page, Modifier.fillMaxSize().padding(6.dp)) { _, fit ->
-                            page.quad?.let { quad ->
-                                Canvas(Modifier.fillMaxSize()) {
-                                    drawQuad(quad.inside(fit), EDGE, 2.dp.toPx(), fill = 0.25f)
+                            // A page of a PDF is already straight: no corners to show.
+                            page.quad
+                                ?.takeUnless { item.pdf }
+                                ?.let { quad ->
+                                    Canvas(Modifier.fillMaxSize()) {
+                                        drawQuad(quad.inside(fit), EDGE, 2.dp.toPx(), fill = 0.25f)
+                                    }
                                 }
-                            }
                         }
                         Mark(page.found, Modifier.align(Alignment.BottomStart).padding(8.dp))
                     }

@@ -1,6 +1,7 @@
 package at.stefl.quire.pdf
 
 import at.stefl.quire.TextLine
+import at.stefl.quire.scan.ScannedLook
 import java.awt.Color
 import java.awt.Font
 import java.awt.image.BufferedImage
@@ -179,6 +180,47 @@ class PdfWriterTest {
         }
         writer.dispose()
         return out.toByteArray()
+    }
+
+    /**
+     * A black and white page with the look of a scanner (spec/scanned.md) is still 1-bit: the
+     * numbers of the look (toner, paper, grain, the shadow of the edge) keep the paper white and
+     * the ink black once it is made black or white again.
+     */
+    @Test
+    fun aScannedBlackAndWhitePageIsStillOneBit() {
+        val width = 400
+        val height = 566
+        // Ink in a box near the middle, paper elsewhere.
+        fun ink(x: Int, y: Int) = x in 100 until 300 && y in 200 until 240
+        val random = java.util.Random(ScannedLook.seed("page"))
+        val short = minOf(width, height)
+        val grey = ByteArray(width * height)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                var value = ScannedLook.tone(if (ink(x, y)) 0.0 else 1.0)
+                // Grain only on paper; three standard deviations at most.
+                if (!ink(x, y)) {
+                    value += (random.nextGaussian() * ScannedLook.GRAIN).coerceIn(-0.045, 0.045)
+                }
+                val d = minOf(x + 0.5, y + 0.5, width - x - 0.5, height - y - 0.5)
+                value *= ScannedLook.edge(d, short)
+                grey[y * width + x] = (value * 255).toInt().coerceIn(0, 255).toByte()
+            }
+        }
+        val bits = PdfWriter.packBits(grey, width, height)
+        val (w, h) = PdfWriter.pageSize(width, height)
+        Loader.loadPDF(pdf(PdfPage(bits, width, height, PdfImage.BITS, w, h, emptyList()))).use {
+            document ->
+            val resources = document.getPage(0).resources
+            val image = resources.getXObject(resources.xObjectNames.first()) as PDImageXObject
+            assertEquals(1, image.bitsPerComponent)
+            val read = image.image
+            for ((x, y) in listOf(0 to 0, width - 1 to height - 1, 50 to 50, 150 to 220)) {
+                val expected = if (ink(x, y)) 0 else 255
+                assertEquals("pixel $x, $y", expected, read.getRGB(x, y) and 0xff)
+            }
+        }
     }
 
     @Test

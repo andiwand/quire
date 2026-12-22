@@ -52,6 +52,8 @@ data class Settings(
     /** The size of the PDF: the long side and the JPEG quality of a page (spec/pdf.md). */
     val fileSize: FileSize = FileSize.STANDARD,
     val autoShot: Boolean = true,
+    /** Look scanned in Name & save (spec/scanned.md): the PDF looks as if from a scanner. */
+    val lookScanned: Boolean = false,
     val languages: Set<String> = setOf("eng", "deu"),
     val nameFromText: Boolean = true,
     val places: List<Place> = emptyList(),
@@ -70,6 +72,7 @@ data class Settings(
             .put("look", look.name)
             .put("fileSize", fileSize.name)
             .put("autoShot", autoShot)
+            .put("lookScanned", lookScanned)
             .put("languages", JSONArray(languages.toList()))
             .put("nameFromText", nameFromText)
             .put("places", JSONArray(places.map(::placeJson)))
@@ -96,6 +99,7 @@ data class Settings(
                     FileSize.entries.firstOrNull { it.name == o.optString("fileSize") }
                         ?: defaults.fileSize,
                 autoShot = o.optBoolean("autoShot", defaults.autoShot),
+                lookScanned = o.optBoolean("lookScanned", defaults.lookScanned),
                 languages =
                     o.optJSONArray("languages")?.let { a ->
                         List(a.length()) { a.getString(it) }.toSet()

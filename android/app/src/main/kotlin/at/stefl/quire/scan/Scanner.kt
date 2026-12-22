@@ -46,6 +46,50 @@ class Scanner(context: Context, private val workDir: File) {
     suspend fun addPhoto(file: File): Page =
         withContext(Dispatchers.Default) { addPhoto(Photos.decode(file)).also { file.delete() } }
 
+    /**
+     * The pages of the PDF at [uri] (spec/scanned.md), one at a time: each page is drawn by
+     * [PdfImport] and kept like a photo, with its corners on the whole picture. [taken] is told how
+     * many pages are taken before the first is drawn; [added] gets each page. Either returns false
+     * to stop. Throws [PdfImport.LockedException] for a PDF with a password.
+     */
+    suspend fun addPdf(
+        uri: Uri,
+        context: Context,
+        taken: (PdfImport.Count) -> Boolean,
+        added: (Int, Page) -> Boolean,
+    ) {
+        val copy = File(context.cacheDir, "import/${UUID.randomUUID()}.pdf")
+        try {
+            withContext(Dispatchers.IO) { PdfImport.copy(context, uri, copy) }
+            val pdf = withContext(Dispatchers.IO) { PdfImport.open(copy) }
+            try {
+                if (!taken(pdf.count)) return
+                for (i in 0 until pdf.count.taken) {
+                    val page =
+                        withContext(Dispatchers.Default) {
+                            val picture = pdf.render(i)
+                            val id = UUID.randomUUID().toString()
+                            val file = File(workDir, "$id.jpg")
+                            Photos.save(picture, file)
+                            sources.put(file.path, picture)
+                            // Already straight: the corners on the whole page, which is paper, so
+                            // the looks and Auto apply (found).
+                            Page(id = id, source = file, quad = Quad.WHOLE, found = true)
+                        }
+                    if (!added(i, page)) return
+                }
+            } finally {
+                withContext(Dispatchers.IO) { pdf.close() }
+            }
+        } finally {
+            copy.delete()
+        }
+    }
+
+    /** True if [uri] is a PDF: by its type, or by its first bytes. */
+    suspend fun isPdf(uri: Uri, context: Context): Boolean =
+        withContext(Dispatchers.IO) { PdfImport.isPdf(context, uri) }
+
     /** Keeps [photo] in the work folder and finds the page in it. */
     fun addPhoto(photo: Bitmap): Page {
         val id = UUID.randomUUID().toString()
@@ -158,8 +202,9 @@ class Scanner(context: Context, private val workDir: File) {
 
     /**
      * Writes the PDF of [pages] in [looks], the look of each (Auto already picked); [texts] has the
-     * text of each page by [Page.textKey]. One page is made at a time, so a long document does not
-     * hold all its pictures.
+     * text of each page by [Page.textKey]; [scanned]: the look of a scanner on each page
+     * (spec/scanned.md). One page is made at a time, so a long document does not hold all its
+     * pictures.
      */
     fun writePdf(
         pages: List<Page>,
@@ -168,11 +213,19 @@ class Scanner(context: Context, private val workDir: File) {
         texts: Map<String, List<TextLine>>,
         info: PdfInfo,
         out: OutputStream,
+        scanned: Boolean = false,
     ) =
         PdfWriter.write(pages.size, info, out) { i ->
             val page = pages[i]
             val image =
-                PageRenderer.image(load(page), page, looks[i], size, page.under?.let(::load))
+                PageRenderer.image(
+                    load(page),
+                    page,
+                    looks[i],
+                    size,
+                    page.under?.let(::load),
+                    scanned,
+                )
             val (width, height) = PdfWriter.pageSize(image.width, image.height)
             PdfPage(
                 image.bytes,

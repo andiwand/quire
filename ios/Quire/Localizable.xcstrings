@@ -113,6 +113,9 @@
     "App password" : {
 
     },
+    "As if it came out of a scanner: slightly tilted, with toner and paper grain." : {
+
+    },
     "As the document" : {
 
     },
@@ -203,6 +206,9 @@
     "File size" : {
 
     },
+    "Files" : {
+
+    },
     "Files › Open Scanner" : {
 
     },
@@ -216,6 +222,9 @@
 
     },
     "Folder “%@” made." : {
+
+    },
+    "from PDFs" : {
 
     },
     "From photos" : {
@@ -254,6 +263,9 @@
     "in 1 photo" : {
 
     },
+    "in photos and PDFs" : {
+
+    },
     "Kept as is" : {
 
     },
@@ -269,6 +281,9 @@
     "Look for new scans" : {
 
     },
+    "Look scanned" : {
+
+    },
     "Make an app password in Nextcloud under Settings › Security. It is kept in the keychain." : {
 
     },
@@ -281,7 +296,7 @@
     "More" : {
 
     },
-    "More photos" : {
+    "More photos or files" : {
 
     },
     "Move down" : {
@@ -323,10 +338,16 @@
     "Not uploaded yet" : {
 
     },
+    "Only the first %lld pages were taken." : {
+
+    },
     "Opens the page. Move it with the actions." : {
 
     },
     "Opens the PDF" : {
+
+    },
+    "Page %lld, from a PDF" : {
 
     },
     "Page removed. Undo is at the bottom." : {
@@ -344,6 +365,12 @@
     "Photo %lld, page found" : {
 
     },
+    "Photos" : {
+
+    },
+    "Photos, or PDFs and pictures from Files." : {
+
+    },
     "Put the next page under this one" : {
 
     },
@@ -354,6 +381,9 @@
 
     },
     "Tap a photo to adjust its corners." : {
+
+    },
+    "Tap Scan to make your first PDF, or Import photos and PDFs you already have." : {
 
     },
     "Tap to change the password." : {
@@ -534,9 +564,6 @@
     "Straightens it and cleans it up by itself." : {
 
     },
-    "Tap Scan to make your first PDF, or Import photos you already took." : {
-
-    },
     "Text" : {
 
     },
@@ -582,6 +609,9 @@
     "This address is not encrypted." : {
 
     },
+    "This file could not be opened." : {
+
+    },
     "This file is no longer on this phone." : {
 
     },
@@ -595,6 +625,9 @@
 
     },
     "This page may be blurry." : {
+
+    },
+    "This PDF is locked." : {
 
     },
     "This phone" : {

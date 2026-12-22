@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
         handleShare(intent)
     }
 
-    /** Pictures shared to the app are imported like photos from the picker. */
+    /** Pictures and PDFs shared to the app are imported like files from Files. */
     private fun handleShare(intent: Intent?) {
         if (intent == null || model.demo) return
         val uris =
@@ -147,10 +147,16 @@ private fun QuireRoot(model: QuireModel) {
     val pickPhotos =
         rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris
             ->
-            model.importPhotos(uris)
+            model.importFiles(uris)
         }
     fun pickPhotos() =
         pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    // Files: PDFs and pictures (spec/scanned.md).
+    val pickFiles =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            model.importFiles(uris)
+        }
+    fun pickFiles() = pickFiles.launch(arrayOf("application/pdf", "image/*"))
     val pickOne =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             val id = retakeFor
@@ -232,6 +238,7 @@ private fun QuireRoot(model: QuireModel) {
                     askDiscard,
                     { askDiscard = it },
                     ::pickPhotos,
+                    ::pickFiles,
                     { id ->
                         retakeFor = id
                         pickOne.launch(
@@ -274,6 +281,7 @@ private fun QuireRoot(model: QuireModel) {
                 initialTarget = model.lastTarget(settings),
                 pageCount = model.pages.size,
                 saving = model.saving,
+                onLookScanned = { on -> model.updateSettings { it.copy(lookScanned = on) } },
                 onDismiss = { model.saveSheet = false },
                 onSave = { name, target ->
                     if (target == Target.Phone && model.needsPhoneFolder()) {
@@ -319,6 +327,7 @@ private fun Screen(
     askDiscard: Boolean,
     onAskDiscard: (Boolean) -> Unit,
     pickPhotos: () -> Unit,
+    pickFiles: () -> Unit,
     pickPhotoFor: (String) -> Unit,
     pickFolder: () -> Unit,
     start: (Intent) -> Unit,
@@ -335,6 +344,7 @@ private fun Screen(
                 onContinue = model::continueScan,
                 onScan = model::scan,
                 onImport = pickPhotos,
+                onImportFiles = pickFiles,
                 onSettings = { model.push(Screen.Settings) },
                 onRetry = { model.retryUploads() },
                 onFix = model::fixUpload,
@@ -359,6 +369,7 @@ private fun Screen(
                 items = model.imports,
                 onBack = model::cancelImport,
                 onMore = pickPhotos,
+                onMoreFiles = pickFiles,
                 onCorners = { model.push(Screen.Corners(it)) },
                 onAdd = model::addImports,
             )

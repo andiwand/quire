@@ -14,6 +14,8 @@ final class Settings {
     var nameFromText: Bool { didSet { defaults.set(nameFromText, forKey: "nameFromText") } }
     /// `Destination.key` of the place used last.
     var lastDestination: String { didSet { defaults.set(lastDestination, forKey: "lastDestination") } }
+    /// The switch Look scanned of Name & save (spec/scanned.md).
+    var lookScanned: Bool { didSet { defaults.set(lookScanned, forKey: "lookScanned") } }
 
     /// The languages offered, with their names.
     static let readableLanguages: [(code: String, name: String)] = [
@@ -28,6 +30,7 @@ final class Settings {
         languages = defaults.stringArray(forKey: "languages") ?? Self.defaultLanguages()
         nameFromText = defaults.object(forKey: "nameFromText") as? Bool ?? true
         lastDestination = defaults.string(forKey: "lastDestination") ?? Destination.phone.key
+        lookScanned = defaults.bool(forKey: "lookScanned")
     }
 
     /// German and English, the phone's language first.

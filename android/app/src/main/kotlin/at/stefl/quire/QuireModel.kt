@@ -27,6 +27,7 @@ import at.stefl.quire.places.WebDavUrls
 import at.stefl.quire.scan.Look
 import at.stefl.quire.scan.Page
 import at.stefl.quire.scan.PageQuality
+import at.stefl.quire.scan.PdfImport
 import at.stefl.quire.scan.Scanner
 import at.stefl.quire.scan.Sheet
 import at.stefl.quire.store.Recent
@@ -81,8 +82,16 @@ data class SavedResult(
     val searchable: Boolean = true,
 )
 
-/** A photo of an import: [page] is null while its page is being found. */
-data class ImportItem(val id: String, val page: Page?)
+/**
+ * A photo of an import, or a page of a PDF ([pdf]): [page] is null while its page is being found or
+ * drawn. [origin] is the file it came from (the pages of one PDF share it).
+ */
+data class ImportItem(
+    val id: String,
+    val page: Page?,
+    val pdf: Boolean = false,
+    val origin: String = id,
+)
 
 /** A short message for the snackbar: a string resource with an optional argument. */
 data class Message(val text: Int, val arg: String? = null, val undo: Boolean = false)
@@ -371,11 +380,14 @@ class QuireModel(
             screens.clear()
             screens += Screen.Home
         }
-        importPhotos(uris)
+        importFiles(uris)
     }
 
-    /** Photos from the photo picker or a share: their pages are found on the Import screen. */
-    fun importPhotos(uris: List<Uri>) {
+    /**
+     * Photos from the photo picker, or PDFs and pictures from Files or a share (spec/scanned.md):
+     * their pages are found (or drawn, for a PDF) on the Import screen, one file after the other.
+     */
+    fun importFiles(uris: List<Uri>) {
         if (uris.isEmpty()) return
         if (pages.isEmpty()) documentLook = settings.value.look
         val items = uris.map { ImportItem(UUID.randomUUID().toString(), null) }
@@ -383,20 +395,88 @@ class QuireModel(
         if (screen != Screen.Import) push(Screen.Import)
         viewModelScope.launch {
             for ((item, uri) in items.zip(uris)) {
-                val page =
-                    try {
-                        scanner.addPhoto(uri, context)
-                    } catch (e: Exception) {
-                        // A file that is not a picture (or is gone) is left out.
-                        imports.removeAll { it.id == item.id }
-                        if (imports.isEmpty() && screen == Screen.Import) back()
-                        messageChannel.send(Message(R.string.photo_unreadable))
-                        continue
-                    }
-                val index = imports.indexOfFirst { it.id == item.id }
-                if (index >= 0) imports[index] = item.copy(page = page) else scanner.delete(page)
+                // Left out meanwhile (the import was cancelled).
+                if (imports.none { it.id == item.id }) continue
+                val pdf = runCatching { scanner.isPdf(uri, context) }.getOrDefault(false)
+                if (pdf) importPdf(item, uri) else importPhoto(item, uri)
             }
         }
+    }
+
+    /** The photo [uri] of the import [item]. */
+    private suspend fun importPhoto(item: ImportItem, uri: Uri) {
+        val page =
+            try {
+                scanner.addPhoto(uri, context)
+            } catch (e: Exception) {
+                // A file that is not a picture (or is gone) is left out.
+                dropImport(item.id, R.string.photo_unreadable)
+                return
+            }
+        val index = imports.indexOfFirst { it.id == item.id }
+        if (index >= 0) imports[index] = item.copy(page = page) else scanner.delete(page)
+    }
+
+    /**
+     * The PDF [uri] of the import [item]: [item] becomes one item for each page taken, and each
+     * gets its page as it is drawn. Stops when the import is left.
+     */
+    private suspend fun importPdf(item: ImportItem, uri: Uri) {
+        var ids = emptyList<String>()
+        try {
+            scanner.addPdf(
+                uri,
+                context,
+                taken = { count ->
+                    val index = imports.indexOfFirst { it.id == item.id }
+                    if (index < 0 || count.taken == 0) {
+                        if (count.taken == 0) dropImport(item.id, R.string.pdf_unreadable)
+                        return@addPdf false
+                    }
+                    val items =
+                        List(count.taken) {
+                            ImportItem(
+                                if (it == 0) item.id else UUID.randomUUID().toString(),
+                                null,
+                                pdf = true,
+                                origin = item.id,
+                            )
+                        }
+                    imports.removeAt(index)
+                    imports.addAll(index, items)
+                    ids = items.map { it.id }
+                    if (count.cut) say(R.string.pdf_cut)
+                    true
+                },
+                added = { i, page ->
+                    val index = imports.indexOfFirst { it.id == ids[i] }
+                    if (index >= 0) {
+                        imports[index] = imports[index].copy(page = page)
+                        true
+                    } else {
+                        scanner.delete(page)
+                        // Go on only while pages of this PDF are still in the import.
+                        imports.any { it.origin == item.id }
+                    }
+                },
+            )
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // The pages drawn so far stay; the others go.
+            val locked = e is PdfImport.LockedException
+            val left = imports.filter { it.origin == item.id && it.page == null }
+            if (left.isEmpty() && ids.isNotEmpty()) return
+            left.forEach { dropImport(it.id, null) }
+            if (ids.isEmpty()) dropImport(item.id, null)
+            say(if (locked) R.string.pdf_locked else R.string.pdf_unreadable)
+        }
+    }
+
+    /** Leaves the item [id] out of the import, with the message [text]; none left: back. */
+    private fun dropImport(id: String, text: Int?) {
+        imports.removeAll { it.id == id }
+        if (imports.isEmpty() && screen == Screen.Import) back()
+        if (text != null) say(text)
     }
 
     /** Add the pages of the import to the document. */
@@ -709,6 +789,7 @@ class QuireModel(
                             texts.toMap(),
                             PdfInfo(name, BuildConfig.VERSION_NAME, ZonedDateTime.now(clock)),
                             out,
+                            scanned = settings.value.lookScanned,
                         )
                     }
                 }

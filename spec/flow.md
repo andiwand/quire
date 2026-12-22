@@ -23,7 +23,8 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
    shutter; each photo gives a short buzz and "Taken.". Back closes the camera like Done. Both
    return the pages found to **Pages**. Without a camera (a simulator, an emulator, or a camera
    that fails to start), Scan says "The camera is not available here." and offers **Import photos**.
-4. **Import**: the system photo picker (several photos). Each photo: find the page, straighten
+4. **Import**: the system photo picker (several photos), or **Files** (PDFs and pictures, see
+   scanned.md). Each photo: find the page, straighten
    and clean it. A photo with no page found is kept whole (marked "Kept as is"); with the look
    Colour it keeps its colours. A tap adjusts the corners; a photo can be removed. The button counts
    every photo ("Add 4 pages"). Then **Pages**. Leaving with photos asks "Discard these photos?".
@@ -41,7 +42,7 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
    cards) and **Split in two** (books), see pages.md.
 8. **Name & save** (a sheet): the name (suggested, see names.md, editable, ".pdf" shown after it),
    **Save to**: the places (the phone first, then each WebDAV place, then **Share…**), the last
-   used place selected; the button **Save**; **Cancel**. Return ends editing the name; an edited
+   used place selected; **Look scanned** (scanned.md); the button **Save**; **Cancel**. Return ends editing the name; an edited
    name is kept while the scan is. While the text is read, the field shows "Reading the text…"
    and the date-only name.
 9. **Saved**: the check pops, "Saved" and "to Nextcloud › Scans" (or "Waiting for Nextcloud" in

@@ -42,6 +42,11 @@ After a page is added (camera, import, retake), the app looks at it once and may
   pages with the same picture and other text 0.366; two pages with the same title and three other
   lines 0.380; three lines and the title only 0.025.
 
+## Not marked
+
+A page kept as is, a page from a PDF (never blurry; scanned.md) and two pages put on one page
+(pages.md) get no blurry mark.
+
 ## Words
 
 The marks are a small amber badge on the tile (VoiceOver and TalkBack read it) and a line on One

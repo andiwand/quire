@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import androidx.core.graphics.createBitmap
 import at.stefl.quire.pdf.PdfImage
 import at.stefl.quire.pdf.PdfWriter
+import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import org.opencv.android.Utils
 import org.opencv.core.Core
@@ -58,10 +60,19 @@ object PageRenderer {
         chosen: Look,
         size: FileSize,
         under: Bitmap? = null,
+        scanned: Boolean = false,
     ): Image {
         val look = resolve(source, under, page, chosen)
-        val mat = renderPage(source, under, page, look, size.side)
+        val rendered = renderPage(source, under, page, look, size.side)
+        val mat =
+            if (scanned) {
+                scanned(rendered, ScannedLook.seed(page.id)).also { rendered.release() }
+            } else {
+                rendered
+            }
         if (look == Look.BW) {
+            // Still black and white after the look of a scanner: packBits makes each pixel black
+            // or white again (spec/scanned.md).
             val grey = ByteArray(mat.cols() * mat.rows())
             mat.get(0, 0, grey)
             val image =
@@ -179,6 +190,128 @@ object PageRenderer {
         }
         if (look != Look.BW) return out
         return threshold(out).also { out.release() }
+    }
+
+    /**
+     * The look of a scanner on [page] (spec/scanned.md, Scanned), a picture made by [renderPage]:
+     * RGBA or one channel of 8 bits; the result has the same kind. The numbers are [ScannedLook],
+     * the noise is seeded with [seed].
+     */
+    private fun scanned(page: Mat, seed: Long): Mat {
+        val colour = page.channels() == 4
+        val value = Mat()
+        if (colour) {
+            Imgproc.cvtColor(page, value, Imgproc.COLOR_RGBA2RGB)
+            value.convertTo(value, CvType.CV_32FC3, 1 / 255.0)
+        } else {
+            page.convertTo(value, CvType.CV_32F, 1 / 255.0)
+        }
+        val white = Scalar.all(1.0)
+        val size = value.size()
+        // 1. Tilt, around the centre; the corners that come free are paper.
+        val turn =
+            Imgproc.getRotationMatrix2D(
+                CvPoint(size.width / 2, size.height / 2),
+                ScannedLook.angle(seed),
+                1.0,
+            )
+        Imgproc.warpAffine(
+            value,
+            value,
+            turn,
+            size,
+            Imgproc.INTER_LINEAR,
+            Core.BORDER_CONSTANT,
+            white,
+        )
+        turn.release()
+        // 2. Toner: a slight blur, then the contrast raised (clamped to 0..1).
+        val sigma = ScannedLook.blurSigma(max(value.cols(), value.rows()))
+        Imgproc.GaussianBlur(value, value, Size(0.0, 0.0), sigma)
+        value.convertTo(
+            value,
+            -1,
+            ScannedLook.CONTRAST,
+            0.5 - 0.5 * ScannedLook.CONTRAST,
+        )
+        Imgproc.threshold(value, value, 1.0, 1.0, Imgproc.THRESH_TRUNC)
+        Imgproc.threshold(value, value, 0.0, 0.0, Imgproc.THRESH_TOZERO)
+        // 3. Paper: not quite white, with grain in grey (the same in every channel); on a black and
+        // white page only where there is paper.
+        value.convertTo(value, -1, ScannedLook.PAPER)
+        val grain = Mat(value.rows(), value.cols(), CvType.CV_32F)
+        Core.setRNGSeed((seed xor (seed ushr 32)).toInt())
+        Core.randn(grain, 0.0, ScannedLook.GRAIN)
+        if (!colour) {
+            val ink = Mat()
+            Core.compare(value, Scalar(0.5 * ScannedLook.PAPER), ink, Core.CMP_LT)
+            grain.setTo(Scalar(0.0), ink)
+            ink.release()
+        }
+        if (colour) {
+            val grains = Mat()
+            Core.merge(listOf(grain, grain, grain), grains)
+            Core.add(value, grains, value)
+            grains.release()
+        } else {
+            Core.add(value, grain, value)
+        }
+        grain.release()
+        // 4. Edge: the shadow of the lid along the four edges.
+        shadeEdges(value)
+        val out = Mat()
+        value.convertTo(out, CvType.CV_8U, 255.0)
+        value.release()
+        if (colour) Imgproc.cvtColor(out, out, Imgproc.COLOR_RGB2RGBA)
+        return out
+    }
+
+    /**
+     * Darkens the strips along the edges of [value] (float, 1 or 3 channels) by
+     * [ScannedLook.edgeLight]: the top and the bottom strip over the whole width, the left and the
+     * right one between them, so no pixel is darkened twice.
+     */
+    private fun shadeEdges(value: Mat) {
+        val width = value.cols()
+        val height = value.rows()
+        val band = ceil(ScannedLook.edgeWidth(min(width, height))).toInt()
+        if (band <= 0) return
+        val top = min(band, height / 2)
+        val side = min(band, width / 2)
+        val strips =
+            listOf(
+                Rect(0, 0, width, top),
+                Rect(0, height - top, width, top),
+                Rect(0, top, side, height - 2 * top),
+                Rect(width - side, top, side, height - 2 * top),
+            )
+        for (strip in strips) {
+            if (strip.width <= 0 || strip.height <= 0) continue
+            val light = Mat(strip.height, strip.width, CvType.CV_32F)
+            light.put(
+                0,
+                0,
+                ScannedLook.edgeLight(
+                    width,
+                    height,
+                    strip.x,
+                    strip.y,
+                    strip.width,
+                    strip.height,
+                ),
+            )
+            val lights =
+                if (value.channels() == 1) {
+                    light
+                } else {
+                    Mat().also { Core.merge(List(value.channels()) { light }, it) }
+                }
+            val target = value.submat(strip)
+            Core.multiply(target, lights, target)
+            target.release()
+            if (lights !== light) lights.release()
+            light.release()
+        }
     }
 
     /** The straightened page in grey, for OCR. */

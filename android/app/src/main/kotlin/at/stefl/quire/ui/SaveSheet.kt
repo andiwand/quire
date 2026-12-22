@@ -41,8 +41,8 @@ import at.stefl.quire.places.PlaceKind
 import at.stefl.quire.store.Settings
 
 /**
- * Name & save (spec/flow.md, 8): the name (suggested, editable, ".pdf" after it), the places, and
- * Save. While the text is read, the field shows the date-only name.
+ * Name & save (spec/flow.md, 8): the name (suggested, editable, ".pdf" after it), the places, Look
+ * scanned and Save. While the text is read, the field shows the date-only name.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,6 +58,8 @@ fun SaveSheet(
     initialTarget: Target,
     pageCount: Int,
     saving: Boolean,
+    /** Look scanned (spec/scanned.md), kept in [settings]. */
+    onLookScanned: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onSave: (String, Target) -> Unit,
 ) {
@@ -159,6 +161,15 @@ fun SaveSheet(
                             )
                     }
                 }
+            }
+            Spacer(Modifier.height(14.dp))
+            QuireCard {
+                SwitchRow(
+                    stringResource(R.string.look_scanned),
+                    settings.lookScanned,
+                    onLookScanned,
+                    subtitle = stringResource(R.string.look_scanned_more),
+                )
             }
             Spacer(Modifier.height(18.dp))
             PrimaryButton(

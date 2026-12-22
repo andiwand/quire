@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A scan from the first page to Saved: the camera and the photo picker bring pages in, Pages
 /// shows them, Name & save sends them away.
@@ -38,9 +39,27 @@ struct ScanFlowView: View {
             pickerItems = []
             Task { await batch.load(items, into: flow.draft) }
         }
+        .fileImporter(isPresented: $flow.filing, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result, !urls.isEmpty else {
+                closeIfEmpty()
+                return
+            }
+            let batch = flow.importing ?? ImportBatch()
+            batch.expect(urls.count)
+            flow.importing = batch
+            Task { await batch.load(files: urls, into: flow.draft) }
+        }
         .onChange(of: flow.picking) { _, picking in
             guard !picking else { return }
             // The picker gives its items just after it closes.
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                closeIfEmpty()
+            }
+        }
+        .onChange(of: flow.filing) { _, filing in
+            guard !filing else { return }
+            // Cancelled in Files: nothing comes, so back to Home if there is nothing else.
             Task {
                 try? await Task.sleep(for: .milliseconds(400))
                 closeIfEmpty()
@@ -62,7 +81,9 @@ struct ScanFlowView: View {
 
     /// Nothing was scanned or picked: back to Home.
     private func closeIfEmpty() {
-        if flow.draft.pages.isEmpty && flow.importing == nil && flow.camera == nil && !flow.picking && flow.saved == nil {
+        if flow.draft.pages.isEmpty && flow.importing == nil && flow.camera == nil && !flow.picking && !flow.filing
+            && flow.saved == nil
+        {
             model.closeFlow()
         }
     }

@@ -76,6 +76,11 @@ final class AppModel {
         flow = Flow(draft: newDraft(), picking: true)
     }
 
+    /// PDFs and pictures from Files (spec/scanned.md).
+    func importFiles() {
+        flow = Flow(draft: newDraft(), filing: true)
+    }
+
     func closeFlow() {
         flow?.draft.discard()
         flow = nil
@@ -114,7 +119,7 @@ final class AppModel {
     func save(_ draft: Draft, name: String, to destination: Destination) async -> SaveOutcome {
         let cleaned = DocumentName.clean(name)
         let name = cleaned.isEmpty ? DocumentName.suggest(date: draft.created, lines: nil, calendar: calendar) : cleaned
-        let pdf = await draft.makePDF(title: name, version: Self.version, size: settings.fileSize)
+        let pdf = await draft.makePDF(title: name, version: Self.version, size: settings.fileSize, scanned: settings.lookScanned)
         let pages = draft.pages.count
         let searchable = draft.pages.contains { !(draft.text(of: $0) ?? []).isEmpty }
         switch destination {
@@ -235,6 +240,8 @@ final class Flow: Identifiable {
     let draft: Draft
     var camera: Camera?
     var picking: Bool
+    /// The document picker of Files is open.
+    var filing: Bool
     /// The Import screen, while photos are looked at.
     var importing: ImportBatch?
     var corners: Corners?
@@ -252,10 +259,11 @@ final class Flow: Identifiable {
         var halves: [UUID] = []
     }
 
-    init(draft: Draft, camera: Camera? = nil, picking: Bool = false, importing: ImportBatch? = nil) {
+    init(draft: Draft, camera: Camera? = nil, picking: Bool = false, filing: Bool = false, importing: ImportBatch? = nil) {
         self.draft = draft
         self.camera = camera
         self.picking = picking
+        self.filing = filing
         self.importing = importing
     }
 }

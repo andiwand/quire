@@ -149,7 +149,7 @@ struct HomeView: View {
             VStack(spacing: 10) {
                 Image(systemName: "doc.viewfinder").font(.system(size: 34, weight: .light)).foregroundStyle(Color.teal)
                 Text("Nothing scanned yet.").font(.headline).foregroundStyle(Color.ink)
-                Text("Tap Scan to make your first PDF, or Import photos you already took.")
+                Text("Tap Scan to make your first PDF, or Import photos and PDFs you already have.")
                     .font(.footnote)
                     .foregroundStyle(Color.secondaryInk)
                     .multilineTextAlignment(.center)
@@ -252,8 +252,19 @@ struct HomeView: View {
 
     private var dock: some View {
         HStack(alignment: .top, spacing: 0) {
-            dockButton("Import", symbol: "photo.on.rectangle") { model.importPhotos() }
-                .padding(.top, 10)
+            Menu {
+                Button("Photos", systemImage: "photo.on.rectangle") { model.importPhotos() }
+                Button("Files", systemImage: "folder") { model.importFiles() }
+            } label: {
+                dockLabel("Import", symbol: "photo.on.rectangle")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("import")
+            .accessibilityHint(Text("Photos, or PDFs and pictures from Files."))
+            .accessibilityShowsLargeContentViewer { Label("Import", systemImage: "photo.on.rectangle") }
+            .padding(.top, 10)
             Button { model.scan() } label: {
                 VStack(spacing: 8) {
                     Image(systemName: "viewfinder")
@@ -287,19 +298,21 @@ struct HomeView: View {
     }
 
     private func dockButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(Color.ink)
-                    .frame(width: 50, height: 50)
-                    .background(Color.card, in: Circle())
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ink).lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-        }
+        Button(action: action) { dockLabel(title, symbol: symbol) }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    }
+
+    private func dockLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(Color.ink)
+                .frame(width: 50, height: 50)
+                .background(Color.card, in: Circle())
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.ink).lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
     }
 }

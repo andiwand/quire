@@ -94,6 +94,19 @@
     <string name="mark_blurry">This page may be blurry.</string>
     <string name="mark_same">Same as page %1$d?</string>
     <string name="more">More</string>
+    <string name="files">Files</string>
+    <plurals name="from_files">
+        <item quantity="one">from %d file</item>
+        <item quantity="other">from %d files</item>
+    </plurals>
+    <!-- While the pages of an import are found or drawn, e.g. "3 of 12 ready". -->
+    <plurals name="import_ready">
+        <item quantity="one">%1$d of %2$d ready</item>
+        <item quantity="other">%1$d of %2$d ready</item>
+    </plurals>
+    <string name="pdf_locked">This PDF is locked.</string>
+    <string name="pdf_cut">Only the first 100 pages were taken.</string>
+    <string name="pdf_unreadable">A PDF could not be read.</string>
     <plurals name="add_pages">
         <item quantity="one">Add %d page</item>
         <item quantity="other">Add %d pages</item>
@@ -147,6 +160,8 @@
     <string name="pick_folder_title">Choose a folder</string>
     <string name="pick_folder_text">Choose where on this phone the scans go, for example Documents › Open Scanner. The app asks only once; Settings can change it.</string>
     <string name="pick_folder_go">Choose</string>
+    <string name="look_scanned">Look scanned</string>
+    <string name="look_scanned_more">As if it came out of a scanner: slightly tilted, with toner and paper grain.</string>
     <string name="no_folder_picked">No folder was chosen. The scan is not saved yet.</string>
     <plurals name="save_pages">
         <item quantity="one">Save · %d page</item>

@@ -4,6 +4,7 @@ import Observation
 import PhotosUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// The document being made (the Pages screen). Its photos live in a folder of the app's own
 /// storage until the document is saved or discarded.
@@ -81,7 +82,13 @@ final class Draft {
     /// Loads a picked photo into the draft's folder and finds its page; a photo without one is
     /// kept whole.
     func page(from item: PhotosPickerItem) async -> DraftPage? {
-        guard let data = try? await item.loadTransferable(type: Data.self), let url = try? store(data) else { return nil }
+        guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
+        return await page(from: data)
+    }
+
+    /// A photo (from the picker or from Files) kept in the draft's folder, with its page found.
+    func page(from data: Data) async -> DraftPage? {
+        guard let url = try? store(data) else { return nil }
         let quad = await Task.detached(priority: .userInitiated) { () -> Quad? in
             guard let image = PageImaging.load(url, maxSide: 1600) else { return nil }
             return PageImaging.detect(in: image)
@@ -340,15 +347,18 @@ final class Draft {
     // MARK: - The PDF
 
     /// The text is read at 2480 px whatever the size; only the page images follow it.
-    func makePDF(title: String, version: String, size: FileSize) async -> Data {
+    /// With `scanned`, each page gets the look of a scanner (ScannedLook) on top of its own.
+    func makePDF(title: String, version: String, size: FileSize, scanned: Bool = false) async -> Data {
         await waitForText()
-        let jobs = pages.map { page in (render(page, maxSide: size.maxSide), text(of: page) ?? []) }
+        let jobs = pages.map { page in (render(page, maxSide: size.maxSide), text(of: page) ?? [], scanned ? page.id : nil) }
         let created = created
         return await Task.detached(priority: .userInitiated) {
-            let inputs = jobs.compactMap { request, lines in
+            let inputs = jobs.compactMap { request, lines, scanned in
                 // One page's pixels at a time.
                 autoreleasepool { () -> PDFPageInput? in
-                    guard let (image, look) = PageImaging.renderPage(request) else { return nil }
+                    guard var (image, look) = PageImaging.renderPage(request) else { return nil }
+                    // The text stays where it is on the straight page.
+                    if let scanned, let tilted = ScannedLook.apply(to: image, id: scanned) { image = tilted }
                     // A B&W page has two colours only: one bit a pixel, not a JPEG.
                     if look == .bw, let bits = PDFPageInput.Bits(image) {
                         return PDFPageInput(image: .bits(bits), lines: lines)
@@ -367,12 +377,16 @@ final class Draft {
 final class ImportBatch {
     struct Photo: Identifiable {
         var page: DraftPage
+        /// A page of a PDF, not a photo.
+        var fromPDF = false
         var found: Bool { !page.keptWhole }
         var id: UUID { page.id }
     }
 
     private(set) var photos: [Photo]
     private(set) var loading = 0
+    /// What went wrong with a file, said once each ("This PDF is locked.").
+    private(set) var notices: [String] = []
 
     /// `photos` for the demo mode: photos already looked at.
     init(photos: [Photo] = []) { self.photos = photos }
@@ -388,6 +402,60 @@ final class ImportBatch {
             defer { loading -= 1 }
             if let page = await draft.page(from: item) { photos.append(Photo(page: page)) }
         }
+    }
+
+    /// Loads files from Files: a PDF gives its pages, a picture is a photo like one from the
+    /// photo picker. Each file was expected with `expect(1)`.
+    func load(files urls: [URL], into draft: Draft, pageLimit: Int = PDFImport.pageLimit) async {
+        for url in urls {
+            defer { loading -= 1 }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)
+            if type?.conforms(to: .pdf) == true {
+                await loadPDF(url, into: draft, pageLimit: pageLimit)
+            } else {
+                let data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url) }.value
+                if let data, let page = await draft.page(from: data) { photos.append(Photo(page: page)) }
+            }
+        }
+    }
+
+    /// Each page of a PDF, one after another off the main thread: drawn at 2480 px, with its
+    /// corners on the whole page (it is straight), so its look and Auto apply as for any page.
+    private func loadPDF(_ url: URL, into draft: Draft, pageLimit: Int) async {
+        let opened = await Task.detached(priority: .userInitiated) { () -> Result<PDFImport, Error> in
+            Result { try PDFImport(url: url) }
+        }.value
+        let pdf: PDFImport
+        switch opened {
+        case .success(let document): pdf = document
+        case .failure(PDFImport.Failure.locked):
+            say(String(localized: "This PDF is locked."))
+            return
+        case .failure:
+            say(String(localized: "This file could not be opened."))
+            return
+        }
+        let count = min(pdf.pageCount, pageLimit)
+        if pdf.pageCount > pageLimit { say(String(localized: "Only the first \(pageLimit) pages were taken.")) }
+        guard count > 0 else { return }
+        // The file was expected as one; now each page is (the last one is the file's).
+        loading += count - 1
+        let folder = draft.folder
+        for index in 0..<count {
+            let url = await Task.detached(priority: .userInitiated) { () -> URL? in
+                guard let jpeg = pdf.jpeg(at: index) else { return nil }
+                let url = folder.appending(path: "\(UUID().uuidString).jpg")
+                return (try? jpeg.write(to: url, options: .atomic)) == nil ? nil : url
+            }.value
+            if let url { photos.append(Photo(page: DraftPage(source: url, quad: .whole, detected: .whole), fromPDF: true)) }
+            if index < count - 1 { loading -= 1 }
+        }
+    }
+
+    private func say(_ notice: String) {
+        if !notices.contains(notice) { notices.append(notice) }
     }
 
     /// New corners; without any, the photo is kept whole, as when no page was found.

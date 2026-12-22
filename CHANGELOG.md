@@ -5,6 +5,8 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- Import PDFs and pictures from Files; each page is cleaned and read like a scan (iOS and Android).
+- Look scanned: the PDF looks as if it came out of a scanner, slightly tilted, with toner and paper grain (iOS and Android).
 - The website explains how the app works: the docs.
 - ID cards and books: put the next page under this one (both sides of a card on one A4 page, at the real size), or split a two-page spread in two (iOS and Android).
 - The look Auto, the new default: each page becomes Colour, Grey or B&W by what is on it (iOS and Android).

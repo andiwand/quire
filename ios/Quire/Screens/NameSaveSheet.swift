@@ -16,6 +16,9 @@ struct NameSaveSheet: View {
     @FocusState private var focused: Bool
 
     private var draft: Draft { flow.draft }
+    private var lookScanned: Binding<Bool> {
+        Binding(get: { model.settings.lookScanned }, set: { model.settings.lookScanned = $0 })
+    }
     private var reading: Bool { model.settings.nameFromText && !draft.textRead }
 
     var body: some View {
@@ -46,6 +49,21 @@ struct NameSaveSheet: View {
                         row(place)
                     }
                 }
+                Card {
+                    Toggle(isOn: lookScanned) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Look scanned").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                            Text("As if it came out of a scanner: slightly tilted, with toner and paper grain.")
+                                .font(.caption)
+                                .foregroundStyle(Color.secondaryInk)
+                        }
+                    }
+                    .tint(Color.teal)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .accessibilityIdentifier("look-scanned")
+                }
+                .padding(.top, 12)
                 if let failure {
                     Text(failure).font(.footnote).foregroundStyle(Color.danger).padding(.top, 12)
                 }

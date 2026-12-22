@@ -13,4 +13,5 @@ both apps, in the same pull request where possible. The look (screens, colours, 
 | [`pdf.md`](pdf.md) | The PDF that is written. |
 | [`quality.md`](quality.md) | Pages marked as blurry or double. |
 | [`places.md`](places.md) | The places to save: the phone, the share sheet, WebDAV; the upload queue. |
+| [`scanned.md`](scanned.md) | PDFs and files imported; the look of a scanner. |
 | [`screenshots.md`](screenshots.md) | The demo mode for the store screenshots. |

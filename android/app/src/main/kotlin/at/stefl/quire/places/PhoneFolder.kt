@@ -1,6 +1,7 @@
 package at.stefl.quire.places
 
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +10,7 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import at.stefl.quire.DocumentName
+import at.stefl.quire.MainActivity
 import java.io.File
 
 /** Saving on the phone: a folder the user picked once (Storage Access Framework). */
@@ -70,7 +72,12 @@ object Share {
             }
         send.type = "application/pdf"
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (!tellChosen) return Intent.createChooser(send, null)
+        // Not to this app itself: it takes PDFs shared to it (spec/scanned.md).
+        val notHere = arrayOf(ComponentName(context, MainActivity::class.java))
+        if (!tellChosen) {
+            return Intent.createChooser(send, null)
+                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, notHere)
+        }
         // Mutable: the share sheet adds the app that was picked.
         val flags =
             PendingIntent.FLAG_UPDATE_CURRENT or
@@ -83,5 +90,6 @@ object Share {
                 flags,
             )
         return Intent.createChooser(send, null, callback.intentSender)
+            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, notHere)
     }
 }

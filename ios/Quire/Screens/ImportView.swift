@@ -19,7 +19,10 @@ struct ImportView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // Before the first page, going back closes the scan.
                     FlowTopBar(closes: flow.draft.pages.isEmpty, back: back) {
-                        Button { flow.picking = true } label: {
+                        Menu {
+                            Button("Photos", systemImage: "photo.on.rectangle") { flow.picking = true }
+                            Button("Files", systemImage: "folder") { flow.filing = true }
+                        } label: {
                             Label("More", systemImage: "plus")
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Color.ink)
@@ -29,7 +32,9 @@ struct ImportView: View {
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                         }
-                        .accessibilityLabel(Text("More photos"))
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("More photos or files"))
                     }
                     Text(foundText)
                         .font(.largeTitleSoft)
@@ -38,6 +43,15 @@ struct ImportView: View {
                     Text(photosText)
                         .font(.subheadline)
                         .foregroundStyle(Color.secondaryInk)
+                    ForEach(batch.notices, id: \.self) { notice in
+                        Label(notice, systemImage: "exclamationmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(Color.amberInk)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Color.amberGround, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .padding(.top, 8)
+                    }
                     if !batch.photos.isEmpty {
                         Label("Tap a photo to adjust its corners.", systemImage: "crop")
                             .font(.footnote)
@@ -86,7 +100,12 @@ struct ImportView: View {
     }
 
     private var photosText: String {
-        let count = batch.photos.count + batch.loading
+        let pdfPages = batch.photos.filter(\.fromPDF).count
+        let photos = batch.photos.count - pdfPages
+        if pdfPages > 0 {
+            return photos > 0 ? String(localized: "in photos and PDFs") : String(localized: "from PDFs")
+        }
+        let count = photos + batch.loading
         return count == 1 ? String(localized: "in 1 photo") : String(localized: "in \(count) photos")
     }
 
@@ -116,7 +135,7 @@ struct ImportView: View {
                 .frame(maxWidth: .infinity)
                 .aspectRatio(0.75, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(alignment: .bottomLeading) { badge(found: photo.found) }
+                .overlay(alignment: .bottomLeading) { badge(found: photo.found, pdf: photo.fromPDF) }
         }
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
@@ -133,7 +152,10 @@ struct ImportView: View {
             .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(photo.found ? Text("Photo \(number), page found") : Text("Photo \(number), kept as is"))
+        .accessibilityLabel(
+            photo.fromPDF
+                ? Text("Page \(number), from a PDF")
+                : photo.found ? Text("Photo \(number), page found") : Text("Photo \(number), kept as is"))
         .accessibilityHint(Text("Adjusts the corners."))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { flow.corners = .photo(photo.id) }
@@ -145,10 +167,15 @@ struct ImportView: View {
         }
     }
 
-    private func badge(found: Bool) -> some View {
+    private func badge(found: Bool, pdf: Bool) -> some View {
         HStack(spacing: 4) {
-            if found { Image(systemName: "checkmark") }
-            Text(found ? "Page found" : "Kept as is")
+            if pdf {
+                Image(systemName: "doc")
+                Text(verbatim: "PDF")
+            } else {
+                if found { Image(systemName: "checkmark") }
+                Text(found ? "Page found" : "Kept as is")
+            }
         }
         .font(.caption2.weight(.bold))
         .lineLimit(1)
