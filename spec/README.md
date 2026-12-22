@@ -6,6 +6,7 @@ both apps, in the same pull request where possible. The look (screens, colours, 
 
 | File | What |
 |---|---|
+| [`fast.md`](fast.md) | Save without asking; shortcuts, intents, the tile. |
 | [`flow.md`](flow.md) | The screens, the way between them, and the words. |
 | [`looks.md`](looks.md) | How a page is cleaned up: the light divided out, the paper made white. |
 | [`names.md`](names.md) | The file name of a document. |

@@ -186,6 +186,10 @@ class QuireModel(
     private val messageChannel = Channel<Message>(Channel.BUFFERED)
     val messages = messageChannel.receiveAsFlow()
 
+    /** Asks the activity for the photo picker (the way in Import). */
+    private val pickChannel = Channel<Unit>(Channel.CONFLATED)
+    val photoPicks = pickChannel.receiveAsFlow()
+
     /** Intents the activity starts: the share sheet, opening a file. */
     private val intentChannel = Channel<Intent>(Channel.BUFFERED)
     val intents = intentChannel.receiveAsFlow()
@@ -371,6 +375,27 @@ class QuireModel(
             screens.removeAll { it == Screen.Import || it is Screen.Camera }
             screens += Screen.Pages
         }
+    }
+
+    /**
+     * A way in (spec/fast.md): a shortcut or the tile. Scan opens the camera, Import the photo
+     * picker; an unfinished scan is kept and added to, an import going on is returned to.
+     */
+    fun wayIn(way: WayIn) {
+        // Saved comes in a moment.
+        if (saving) return
+        if (screens.firstOrNull() == Screen.Welcome) {
+            viewModelScope.launch { store.update { it.copy(welcomed = true) } }
+        }
+        saveSheet = false
+        if (imports.isNotEmpty() && Screen.Import in screens) {
+            backTo(Screen.Import)
+        } else {
+            if (pages.isEmpty()) documentLook = settings.value.look
+            screens.clear()
+            screens += WayIn.screens(way, unfinished = pages.isNotEmpty())
+        }
+        if (way == WayIn.IMPORT) pickChannel.trySend(Unit)
     }
 
     /** Pictures shared to the app: imported like photos (the welcome screen is skipped). */
@@ -754,8 +779,8 @@ class QuireModel(
         }
 
     /** True if saving to the phone needs a folder to be picked first. */
-    fun needsPhoneFolder(): Boolean {
-        val folder = settings.value.phoneFolder ?: return true
+    fun needsPhoneFolder(settings: Settings = this.settings.value): Boolean {
+        val folder = settings.phoneFolder ?: return true
         return !demo && !PhoneFolder.usable(context, folder)
     }
 
@@ -766,9 +791,19 @@ class QuireModel(
         }
     }
 
-    fun save(typedName: String, target: Target) {
+    /** Where Pages saves at once (spec/fast.md, Save without asking), or null: Name & save. */
+    fun fastTarget(settings: Settings = this.settings.value): Target? =
+        FastSave.target(settings, phoneFolderUsable = !needsPhoneFolder(settings))
+
+    /** The primary button of Pages: saves at once (Save without asking), else Name & save. */
+    fun saveOrAsk() {
+        val target = fastTarget()
+        if (target == null) saveSheet = true else save(typedName, target)
+    }
+
+    /** Saves the document as [typedName], or (null) as the suggested name once the text is read. */
+    fun save(typedName: String?, target: Target) {
         if (saving || pages.isEmpty() || demo) return
-        val name = DocumentName.clean(typedName).ifEmpty { DocumentName.suggest(today, null) }
         saving = true
         val document = pages.toList()
         val pdf = File(context.cacheDir, "pdf/${UUID.randomUUID()}.pdf")
@@ -779,6 +814,10 @@ class QuireModel(
                 snapshotFlow { document.all { it.textKey in texts && lookOf(it) != null } }
                     .first { it }
                 val looks = document.map { lookOf(it) ?: Look.COLOUR }
+                val name =
+                    DocumentName.clean(typedName ?: suggestedName.orEmpty()).ifEmpty {
+                        DocumentName.suggest(today, null)
+                    }
                 withContext(Dispatchers.IO) {
                     pdf.parentFile!!.mkdirs()
                     pdf.outputStream().use { out ->

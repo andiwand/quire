@@ -37,6 +37,25 @@
 	<string>Open Scanner uses the camera to scan your documents.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Open Scanner saves your scans to the WebDAV places you add, also in your home network.</string>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>viewfinder</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Scan</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>at.stefl.quire.scan</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>photo.on.rectangle</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Import</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>at.stefl.quire.import</string>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

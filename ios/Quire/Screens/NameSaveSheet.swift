@@ -183,7 +183,7 @@ struct NameSaveSheet: View {
         let lines = model.settings.nameFromText ? draft.firstPageLines : nil
         name = lines == nil && reading
             ? DocumentName.day(of: draft.created, calendar: model.calendar)
-            : DocumentName.suggest(date: draft.created, lines: lines, calendar: model.calendar)
+            : model.suggestedName(for: draft)
     }
 
     private func save() {

@@ -7,6 +7,10 @@ struct PagesView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Bindable var flow: Flow
     @State private var discarding = false
+    /// Save without asking is under way: the text is read, then the PDF is saved.
+    @State private var quickSaving = false
+    /// Why Save without asking failed.
+    @State private var failure: String?
 
     private var draft: Draft { flow.draft }
     /// 2 columns, 3 on a tablet (spec/flow.md).
@@ -46,9 +50,10 @@ struct PagesView: View {
                 .centredColumn()
             }
             .scrollIndicators(.hidden)
+            // Nothing changes the pages while they are saved without asking.
+            .disabled(quickSaving)
             UndoToast(flow: flow)
-            Button("Save") { flow.naming = true }
-                .buttonStyle(PrimaryButtonStyle())
+            saveButtons
                 .disabled(draft.pages.isEmpty)
                 .padding(.horizontal, 18)
                 .padding(.bottom, 8)
@@ -59,6 +64,10 @@ struct PagesView: View {
         .onChange(of: draft.textRead) { _, read in
             if read { AccessibilityNotification.Announcement(String(localized: "The text is read.")).post() }
         }
+        .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("Change…") { flow.naming = true }
+            Button("OK", role: .cancel) {}
+        }
         .confirmationDialog("Discard this scan?", isPresented: $discarding, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { model.closeFlow() }
         } message: {
@@ -67,6 +76,47 @@ struct PagesView: View {
         #if DEBUG
             .screenshotReady(for: .pages)
         #endif
+    }
+
+    /// Save, or with Save without asking (spec/fast.md) "Save to <place>" and a small Change….
+    @ViewBuilder private var saveButtons: some View {
+        if model.settings.saveWithoutAsking {
+            HStack(spacing: 10) {
+                Button(action: saveWithoutAsking) {
+                    if quickSaving {
+                        HStack(spacing: 8) {
+                            ProgressView().tint(Color.onTeal)
+                            Text(draft.textRead ? "Saving…" : "Reading the text…")
+                        }
+                    } else {
+                        Text(model.quickSaveTitle).lineLimit(2)
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("save-without-asking")
+                Button("Change…") { flow.naming = true }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityHint(Text("Choose the name and the place."))
+            }
+            .disabled(quickSaving)
+        } else {
+            Button("Save") { flow.naming = true }
+                .buttonStyle(PrimaryButtonStyle())
+        }
+    }
+
+    private func saveWithoutAsking() {
+        quickSaving = true
+        Task {
+            let outcome = await model.saveWithoutAsking(draft)
+            quickSaving = false
+            if case .failed(let message) = outcome {
+                failure = message
+            } else {
+                flow.saved = outcome
+            }
+        }
     }
 
     private func close() {

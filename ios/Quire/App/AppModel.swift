@@ -81,6 +81,20 @@ final class AppModel {
         flow = Flow(draft: newDraft(), filing: true)
     }
 
+    /// A way in from outside the app (spec/fast.md): it starts as Scan or Import on Home. An
+    /// unfinished scan is never thrown away: it stays open instead.
+    func open(_ way: WayIn) {
+        settings.welcomeSeen = true
+        if let flow {
+            guard flow.saved != nil else { return }
+            closeFlow()
+        }
+        switch way {
+        case .scan: scan()
+        case .importPhotos: importPhotos()
+        }
+    }
+
     func closeFlow() {
         flow?.draft.discard()
         flow = nil
@@ -113,6 +127,33 @@ final class AppModel {
     /// The place to select in the Save sheet: the one used last.
     var preferredDestination: Destination {
         Destination(key: settings.lastDestination).flatMap { destinations.contains($0) ? $0 : nil } ?? .phone
+    }
+
+    /// Save without asking (spec/fast.md): the place used last, the phone when it is gone; never
+    /// Share, which needs the user to pick an app.
+    var quickDestination: Destination {
+        let destination = preferredDestination
+        return destination == .share ? .phone : destination
+    }
+
+    /// The primary button of Pages with Save without asking: "Save to Nextcloud".
+    var quickSaveTitle: String {
+        switch quickDestination {
+        case .place(let id): String(localized: "Save to \(places.place(id)?.name ?? "")")
+        case .phone, .share: String(localized: "Save to this phone")
+        }
+    }
+
+    /// The suggested name (spec/names.md), once the text is read.
+    func suggestedName(for draft: Draft) -> String {
+        DocumentName.suggest(date: draft.created, lines: settings.nameFromText ? draft.firstPageLines : nil, calendar: calendar)
+    }
+
+    /// Saves without asking: waits for the text, then saves with the suggested name to the place
+    /// used last, with Look scanned as last chosen.
+    func saveWithoutAsking(_ draft: Draft) async -> SaveOutcome {
+        await draft.waitForText()
+        return await save(draft, name: suggestedName(for: draft), to: quickDestination)
     }
 
     /// Writes the PDF and sends it where the user chose.

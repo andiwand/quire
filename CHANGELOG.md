@@ -5,6 +5,8 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- Save without asking: one tap saves to the last place with the suggested name (iOS and Android).
+- Quick ways in: shortcuts on the app icon, Shortcuts and Siri on iOS, a Quick Settings tile on Android.
 - Import PDFs and pictures from Files; each page is cleaned and read like a scan (iOS and Android).
 - Look scanned: the PDF looks as if it came out of a scanner, slightly tilted, with toner and paper grain (iOS and Android).
 - The website explains how the app works: the docs.

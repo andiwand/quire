@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app shortcut: the teal glyph on the light teal of the design. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FFD8EFEA"
+        android:pathData="M24,2a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
+    <group
+        android:translateX="12"
+        android:translateY="12">
+        <path
+            android:pathData="M9,4h9a2,2 0,0 1,2 2v9a2,2 0,0 1,-2 2H9a2,2 0,0 1,-2 -2V6a2,2 0,0 1,2 -2z"
+            android:strokeColor="#FF0F8C7E"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2" />
+        <path
+            android:pathData="M4,8v10a2,2 0,0 0,2 2h10"
+            android:strokeColor="#FF0F8C7E"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2" />
+        <path
+            android:pathData="M10,14l2.5,-2.5 2,2 1.5,-1.5 1.5,1.5"
+            android:strokeColor="#FF0F8C7E"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2" />
+    </group>
+</vector>

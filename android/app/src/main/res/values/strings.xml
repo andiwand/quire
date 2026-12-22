@@ -133,6 +133,9 @@
     <string name="move_earlier">Move earlier</string>
     <string name="move_later">Move later</string>
     <string name="open">Open</string>
+    <!-- Save without asking: the primary button of Pages, e.g. "Save to Nextcloud". -->
+    <string name="save_to_place">Save to %s</string>
+    <string name="change">Change…</string>
 
     <!-- One page -->
     <string name="page_of">Page %1$d of %2$d</string>
@@ -184,6 +187,9 @@
     <string name="last_used">%s · last used</string>
     <string name="phone_folder_none">No folder picked yet</string>
     <string name="one_language">The text is read in at least one language.</string>
+    <string name="saving">Saving</string>
+    <string name="save_without_asking">Save without asking</string>
+    <string name="save_without_asking_more">One tap saves to the last place with the suggested name. Change… still asks.</string>
     <string name="scanning">Scanning</string>
     <string name="look_new_scans">Look for new scans</string>
     <string name="file_size">File size</string>
@@ -246,6 +252,10 @@
     <string name="discard_changes_title">Discard the changes?</string>
     <string name="discard_place_text">What you typed is not kept.</string>
     <string name="keep_editing">Keep editing</string>
+
+    <!-- Ways in: the app shortcuts and the Quick Settings tile -->
+    <string name="shortcut_scan_long">Scan a document</string>
+    <string name="shortcut_import_long">Import photos</string>
 
     <!-- Messages -->
     <string name="no_app">No app on this phone can open this.</string>

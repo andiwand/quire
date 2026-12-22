@@ -90,6 +90,16 @@ fun SettingsScreen(
                 )
             }
 
+            SectionLabel(stringResource(R.string.saving))
+            QuireCard {
+                SwitchRow(
+                    stringResource(R.string.save_without_asking),
+                    settings.saveWithoutAsking,
+                    { on -> onChange { it.copy(saveWithoutAsking = on) } },
+                    subtitle = stringResource(R.string.save_without_asking_more),
+                )
+            }
+
             SectionLabel(stringResource(R.string.scanning))
             QuireCard {
                 Column(Modifier.padding(16.dp)) {

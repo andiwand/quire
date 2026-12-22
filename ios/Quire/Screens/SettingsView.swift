@@ -36,6 +36,16 @@ struct SettingsView: View {
             .listRowBackground(Color.card)
 
             Section {
+                Toggle("Save without asking", isOn: $settings.saveWithoutAsking)
+                    .accessibilityIdentifier("save-without-asking")
+            } header: {
+                Text("Saving")
+            } footer: {
+                Text("Save on Pages saves at once to the place used last, with the suggested name. Change… still asks.")
+            }
+            .listRowBackground(Color.card)
+
+            Section {
                 Picker("Look for new scans", selection: $settings.look) {
                     ForEach(Look.allCases) { look in Text(look.title).tag(look) }
                 }

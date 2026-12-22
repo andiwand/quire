@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app shortcuts on a long press of the icon (spec/fast.md, Ways in). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutId="scan"
+        android:shortcutLongLabel="@string/shortcut_scan_long"
+        android:shortcutShortLabel="@string/scan">
+        <intent
+            android:action="at.stefl.quire.action.SCAN"
+            android:targetClass="at.stefl.quire.MainActivity"
+            android:targetPackage="at.stefl.quire" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_import"
+        android:shortcutId="import"
+        android:shortcutLongLabel="@string/shortcut_import_long"
+        android:shortcutShortLabel="@string/import_photos">
+        <intent
+            android:action="at.stefl.quire.action.IMPORT"
+            android:targetClass="at.stefl.quire.MainActivity"
+            android:targetPackage="at.stefl.quire" />
+    </shortcut>
+</shortcuts>

@@ -152,6 +152,9 @@
     "Change the password; the scans that wait go up after the check." : {
 
     },
+    "Change…" : {
+
+    },
     "Check and add" : {
 
     },
@@ -165,6 +168,9 @@
 
     },
     "Choose an app to send the PDF to." : {
+
+    },
+    "Choose the name and the place." : {
 
     },
     "Close" : {
@@ -341,6 +347,9 @@
     "Only the first %lld pages were taken." : {
 
     },
+    "Opens Open Scanner with the camera ready." : {
+
+    },
     "Opens the page. Move it with the actions." : {
 
     },
@@ -372,6 +381,27 @@
 
     },
     "Put the next page under this one" : {
+
+    },
+    "Save on Pages saves at once to the place used last, with the suggested name. Change… still asks." : {
+
+    },
+    "Save to %@" : {
+
+    },
+    "Save to this phone" : {
+
+    },
+    "Save without asking" : {
+
+    },
+    "Saving" : {
+
+    },
+    "Saving…" : {
+
+    },
+    "Scan a document" : {
 
     },
     "Split" : {

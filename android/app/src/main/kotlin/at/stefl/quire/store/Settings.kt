@@ -54,6 +54,8 @@ data class Settings(
     val autoShot: Boolean = true,
     /** Look scanned in Name & save (spec/scanned.md): the PDF looks as if from a scanner. */
     val lookScanned: Boolean = false,
+    /** Save without asking (spec/fast.md): Pages saves at once to the last place. */
+    val saveWithoutAsking: Boolean = false,
     val languages: Set<String> = setOf("eng", "deu"),
     val nameFromText: Boolean = true,
     val places: List<Place> = emptyList(),
@@ -73,6 +75,7 @@ data class Settings(
             .put("fileSize", fileSize.name)
             .put("autoShot", autoShot)
             .put("lookScanned", lookScanned)
+            .put("saveWithoutAsking", saveWithoutAsking)
             .put("languages", JSONArray(languages.toList()))
             .put("nameFromText", nameFromText)
             .put("places", JSONArray(places.map(::placeJson)))
@@ -100,6 +103,7 @@ data class Settings(
                         ?: defaults.fileSize,
                 autoShot = o.optBoolean("autoShot", defaults.autoShot),
                 lookScanned = o.optBoolean("lookScanned", defaults.lookScanned),
+                saveWithoutAsking = o.optBoolean("saveWithoutAsking", defaults.saveWithoutAsking),
                 languages =
                     o.optJSONArray("languages")?.let { a ->
                         List(a.length()) { a.getString(it) }.toSet()

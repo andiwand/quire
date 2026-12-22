@@ -91,18 +91,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) handleIntent(intent)
         setContent { QuireRoot(model) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleShare(intent)
+        handleIntent(intent)
     }
 
-    /** Pictures and PDFs shared to the app are imported like files from Files. */
-    private fun handleShare(intent: Intent?) {
+    /**
+     * A way in (a shortcut, the tile) opens the camera or the photo picker; pictures and PDFs
+     * shared to the app are imported like files from Files.
+     */
+    private fun handleIntent(intent: Intent?) {
         if (intent == null || model.demo) return
+        // Opened again from Recents: the shortcut or the share was handled already.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        WayIn.of(intent.action)?.let {
+            model.wayIn(it)
+            return
+        }
         val uris =
             when (intent.action) {
                 Intent.ACTION_SEND -> listOfNotNull(intent.streamExtra())
@@ -182,6 +191,7 @@ private fun QuireRoot(model: QuireModel) {
     }
 
     LaunchedEffect(model) { model.intents.collect { start(it) } }
+    LaunchedEffect(model) { model.photoPicks.collect { pickPhotos() } }
     LaunchedEffect(model) {
         model.messages.collect { message ->
             val text =
@@ -403,7 +413,17 @@ private fun Screen(
                 onMove = model::movePage,
                 onScanMore = { model.push(Screen.Camera()) },
                 onFromPhotos = pickPhotos,
-                onSave = { model.saveSheet = true },
+                fastPlace =
+                    remember(settings) { model.fastTarget(settings) }
+                        ?.let {
+                            when (it) {
+                                is Target.WebDavPlace -> it.place.name
+                                else -> stringResource(R.string.place_phone)
+                            }
+                        },
+                saving = model.saving,
+                onSave = model::saveOrAsk,
+                onChange = { model.saveSheet = true },
                 onDiscard = {
                     onAskDiscard(false)
                     model.discard()

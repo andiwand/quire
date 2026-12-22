@@ -87,7 +87,15 @@ fun PagesScreen(
     onMove: (Int, Int) -> Unit,
     onScanMore: () -> Unit,
     onFromPhotos: () -> Unit,
+    /**
+     * The place Save saves to at once (Save without asking, spec/fast.md); null: Save opens Name &
+     * save.
+     */
+    fastPlace: String?,
+    saving: Boolean,
     onSave: () -> Unit,
+    /** Change… next to Save without asking: Name & save. */
+    onChange: () -> Unit,
     onDiscard: () -> Unit,
     askDiscard: Boolean,
     onAskDiscard: (Boolean) -> Unit,
@@ -318,12 +326,36 @@ fun PagesScreen(
                 )
             }
         }
-        PrimaryButton(
-            stringResource(R.string.save_pdf),
-            onSave,
-            Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-            enabled = pages.isNotEmpty(),
-        )
+        if (fastPlace == null) {
+            PrimaryButton(
+                stringResource(R.string.save_pdf),
+                onSave,
+                Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                enabled = pages.isNotEmpty(),
+            )
+        } else {
+            Row(
+                Modifier.padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PrimaryButton(
+                    // The name comes from the text: until it is read, the button says so.
+                    if (textRead) stringResource(R.string.save_to_place, fastPlace)
+                    else stringResource(R.string.reading_the_text),
+                    onSave,
+                    Modifier.weight(1f),
+                    enabled = pages.isNotEmpty(),
+                    busy = saving,
+                )
+                TextButton(onClick = onChange, enabled = !saving) {
+                    Text(
+                        stringResource(R.string.change),
+                        style = Type.bodyStrong,
+                        color = colors.tealText,
+                    )
+                }
+            }
+        }
     }
 
     if (askDiscard) {

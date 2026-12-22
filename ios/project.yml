@@ -55,6 +55,14 @@ targets:
           NSAllowsLocalNetworking: true
         # Uploads that wait are tried again from a background task.
         UIBackgroundModes: [fetch]
+        # The quick actions of the icon (spec/fast.md); WaysIn.swift handles them.
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: at.stefl.quire.scan
+            UIApplicationShortcutItemTitle: Scan
+            UIApplicationShortcutItemIconSymbolName: viewfinder
+          - UIApplicationShortcutItemType: at.stefl.quire.import
+            UIApplicationShortcutItemTitle: Import
+            UIApplicationShortcutItemIconSymbolName: photo.on.rectangle
         BGTaskSchedulerPermittedIdentifiers: [at.stefl.quire.upload]
   QuireTests:
     type: bundle.unit-test

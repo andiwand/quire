@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct QuireApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
 
@@ -46,6 +47,12 @@ struct RootView: View {
         }
         .fullScreenCover(item: $model.flow) { flow in
             ScanFlowView(flow: flow)
+        }
+        // A quick action of the icon, or Shortcuts (spec/fast.md); also the one that started the app.
+        .onChange(of: WaysIn.shared.pending, initial: true) { _, way in
+            guard let way else { return }
+            WaysIn.shared.pending = nil
+            model.open(way)
         }
         .alert("The camera is not available here.", isPresented: $model.cameraMissing) {
             Button("Import photos") { model.importPhotos() }
