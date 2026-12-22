@@ -214,7 +214,7 @@ final class Draft {
         let page = pages[index]
         let (left, right) = (page.quad ?? .whole).halves(quarterTurns: page.rotation)
         let halves = [left, right].map { quad in
-            var half = DraftPage(source: page.source, quad: quad, detected: quad)
+            var half = DraftPage(source: page.source, quad: quad, detected: quad, fromPDF: page.fromPDF)
             half.rotation = page.rotation
             half.look = page.look
             return half
@@ -278,18 +278,27 @@ final class Draft {
     }
 
     /// The mark of a page: the same as the page before (Delete) comes before blurry (Retake). Two
-    /// pages on one are not marked, nor compared with the page after them.
+    /// pages on one are not marked, nor compared with the page after them; a page of a PDF is never
+    /// blurry (it was not photographed).
     func mark(of page: DraftPage) -> PageMark? {
         guard !page.keptWhole, page.under == nil, let index = pages.firstIndex(where: { $0.id == page.id }),
             let quality = checks[Self.checked(page)] ?? nil
         else { return nil }
-        if index > 0, !pages[index - 1].keptWhole, pages[index - 1].under == nil,
-            let before = checks[Self.checked(pages[index - 1])] ?? nil,
-            PageQuality.isSame(quality, before)
-        {
-            return .same(as: index)
+        if index > 0, !pages[index - 1].keptWhole, pages[index - 1].under == nil {
+            let pair = [Self.checked(pages[index - 1]), Self.checked(page)]
+            if let before = checks[pair[0]] ?? nil, isSame(pair, quality, before) { return .same(as: index) }
         }
-        return quality.isBlurry ? .blurry : nil
+        return quality.isBlurry && !page.fromPDF ? .blurry : nil
+    }
+
+    /// Two prints compared once: the marks are asked for each time Pages is drawn, on the main thread.
+    @ObservationIgnored private var compared: [[PageGeometry]: Bool] = [:]
+
+    private func isSame(_ pair: [PageGeometry], _ quality: PageQuality, _ before: PageQuality) -> Bool {
+        if let known = compared[pair] { return known }
+        let same = PageQuality.isSame(quality, before)
+        compared[pair] = same
+        return same
     }
 
     // MARK: - Text
@@ -348,27 +357,29 @@ final class Draft {
 
     /// The text is read at 2480 px whatever the size; only the page images follow it.
     /// With `scanned`, each page gets the look of a scanner (ScannedLook) on top of its own; with
-    /// a `password`, the PDF is encrypted.
-    func makePDF(title: String, version: String, size: FileSize, scanned: Bool = false, password: String? = nil) async -> Data {
+    /// a `password`, the PDF is encrypted. `saved` is its creation date: the time of saving.
+    func makePDF(
+        title: String, version: String, size: FileSize, scanned: Bool = false, password: String? = nil, saved: Date = .now
+    ) async -> Data {
         await waitForText()
         let jobs = pages.map { page in (render(page, maxSide: size.maxSide), text(of: page) ?? [], scanned ? page.id : nil) }
-        let created = created
         return await Task.detached(priority: .userInitiated) {
             let inputs = jobs.compactMap { request, lines, scanned in
                 // One page's pixels at a time.
                 autoreleasepool { () -> PDFPageInput? in
-                    guard var (image, look) = PageImaging.renderPage(request) else { return nil }
+                    guard let drawn = PageImaging.renderPage(request) else { return nil }
+                    var image = drawn.image
                     // The text stays where it is on the straight page.
                     if let scanned, let tilted = ScannedLook.apply(to: image, id: scanned) { image = tilted }
                     // A B&W page has two colours only: one bit a pixel, not a JPEG.
-                    if look == .bw, let bits = PDFPageInput.Bits(image) {
+                    if drawn.look == .bw, let bits = PDFPageInput.Bits(image) {
                         return PDFPageInput(image: .bits(bits), lines: lines)
                     }
                     guard let jpeg = PageImaging.jpeg(image, quality: size.jpegQuality) else { return nil }
                     return PDFPageInput(jpeg: jpeg, lines: lines)
                 }
             }
-            return PDFWriter.write(pages: inputs, title: title, version: version, created: created, password: password)
+            return PDFWriter.write(pages: inputs, title: title, version: version, created: saved, password: password)
         }.value
     }
 }
@@ -379,7 +390,7 @@ final class ImportBatch {
     struct Photo: Identifiable {
         var page: DraftPage
         /// A page of a PDF, not a photo.
-        var fromPDF = false
+        var fromPDF: Bool { page.fromPDF }
         var found: Bool { !page.keptWhole }
         var id: UUID { page.id }
     }
@@ -435,7 +446,7 @@ final class ImportBatch {
             say(String(localized: "This PDF is locked."))
             return
         case .failure:
-            say(String(localized: "This file could not be opened."))
+            say(String(localized: "A PDF could not be read."))
             return
         }
         let count = min(pdf.pageCount, pageLimit)
@@ -450,7 +461,7 @@ final class ImportBatch {
                 let url = folder.appending(path: "\(UUID().uuidString).jpg")
                 return (try? jpeg.write(to: url, options: .atomic)) == nil ? nil : url
             }.value
-            if let url { photos.append(Photo(page: DraftPage(source: url, quad: .whole, detected: .whole), fromPDF: true)) }
+            if let url { photos.append(Photo(page: DraftPage(source: url, quad: .whole, detected: .whole, fromPDF: true))) }
             if index < count - 1 { loading -= 1 }
         }
     }

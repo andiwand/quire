@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -48,6 +49,9 @@ import at.stefl.quire.SavedResult
 fun SavedScreen(
     result: SavedResult,
     uploaded: Boolean,
+    /** The first try of the upload was refused: the place did not accept the password. */
+    refused: Boolean,
+    onChangePassword: () -> Unit,
     onOpen: () -> Unit,
     onScanAnother: () -> Unit,
     onDone: () -> Unit,
@@ -67,7 +71,7 @@ fun SavedScreen(
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Spacer(Modifier.height(12.dp))
-                SavedContent(result, waiting, onOpen)
+                SavedContent(result, waiting, refused, onChangePassword, onOpen)
                 Column {
                     Spacer(Modifier.height(28.dp))
                     PrimaryButton(
@@ -86,7 +90,13 @@ fun SavedScreen(
 
 /** The check, where the file went, and the file. */
 @Composable
-private fun SavedContent(result: SavedResult, waiting: Boolean, onOpen: () -> Unit) {
+private fun SavedContent(
+    result: SavedResult,
+    waiting: Boolean,
+    refused: Boolean,
+    onChangePassword: () -> Unit,
+    onOpen: () -> Unit,
+) {
     val context = LocalContext.current
     val pop = remember { Animatable(0.4f) }
     LaunchedEffect(Unit) {
@@ -122,6 +132,7 @@ private fun SavedContent(result: SavedResult, waiting: Boolean, onOpen: () -> Un
         val line =
             when {
                 result.where == null -> stringResource(R.string.shared_more)
+                refused -> stringResource(R.string.place_refused, result.placeName)
                 waiting -> stringResource(R.string.waiting_for, result.placeName)
                 else -> stringResource(R.string.saved_to, result.where)
             }
@@ -132,13 +143,22 @@ private fun SavedContent(result: SavedResult, waiting: Boolean, onOpen: () -> Un
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp),
         )
-        if (waiting)
+        if (refused) {
+            TextButton(onClick = onChangePassword, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(
+                    stringResource(R.string.change_password),
+                    style = Type.bodyStrong,
+                    color = colors.tealText,
+                )
+            }
+        } else if (waiting) {
             Text(
                 stringResource(R.string.waiting_more),
                 style = Type.caption,
                 color = colors.secondary,
                 textAlign = TextAlign.Center,
             )
+        }
         Spacer(Modifier.height(28.dp))
         QuireCard {
             CardRow(

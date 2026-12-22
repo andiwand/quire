@@ -107,6 +107,14 @@
     <string name="pdf_locked">This PDF is locked.</string>
     <string name="pdf_cut">Only the first 100 pages were taken.</string>
     <string name="pdf_unreadable">A PDF could not be read.</string>
+    <string name="pdf" translatable="false">PDF</string>
+    <string name="import_photo">Photo %d</string>
+    <string name="import_photo_found">Photo %d, page found</string>
+    <string name="import_photo_kept">Photo %d, kept as is</string>
+    <string name="import_pdf_page">Page %d, from a PDF</string>
+    <string name="remove">Remove</string>
+    <string name="discard_photos_title">Discard these photos?</string>
+    <string name="discard_photos_text">Their pages are not added.</string>
     <plurals name="add_pages">
         <item quantity="one">Add %d page</item>
         <item quantity="other">Add %d pages</item>
@@ -117,6 +125,14 @@
     <string name="whole_photo">Whole photo</string>
     <string name="detect_again">Detect again</string>
     <string name="no_page_found">No page was found. Move the corners by hand.</string>
+    <string name="corner_top_left">Top left corner</string>
+    <string name="corner_top_right">Top right corner</string>
+    <string name="corner_bottom_right">Bottom right corner</string>
+    <string name="corner_bottom_left">Bottom left corner</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="move_left">Move left</string>
+    <string name="move_right">Move right</string>
     <string name="corners_description">The photo with the corners of the page. Drag a round handle to move a corner, or use Whole photo or Detect again.</string>
 
     <!-- Pages -->
@@ -185,6 +201,7 @@
     <string name="shared_more">Sent to the app you picked. It is not kept here.</string>
     <string name="searchable">searchable</string>
     <string name="scan_another">Scan another</string>
+    <string name="change_password">Change the password</string>
 
     <!-- Settings -->
     <string name="places">Places to save</string>

@@ -74,6 +74,8 @@ data class Page(
      * upper half. Its own photo, corners and turn; its look and [under] are not used.
      */
     val under: Page? = null,
+    /** Drawn from a page of a PDF (spec/scanned.md): it was never photographed, so never blurry. */
+    val pdf: Boolean = false,
 ) {
     /** The parts of the page: itself, and the page under it if there is one. */
     val parts: List<Page>

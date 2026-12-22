@@ -401,6 +401,7 @@ private fun Screen(
                 onMore = pickPhotos,
                 onMoreFiles = pickFiles,
                 onCorners = { model.push(Screen.Corners(it)) },
+                onRemove = model::removeImport,
                 onAdd = model::addImports,
             )
         is Screen.Corners -> {
@@ -476,12 +477,14 @@ private fun Screen(
             if (result == null) {
                 LaunchedEffect(Unit) { model.back() }
             } else {
-                val uploaded =
-                    settings.recent.firstOrNull { it.id == result.entryId }?.state ==
-                        Recent.State.DONE
+                val entry = settings.recent.firstOrNull { it.id == result.entryId }
                 SavedScreen(
                     result = result,
-                    uploaded = uploaded,
+                    uploaded = entry?.state == Recent.State.DONE,
+                    // The first try was refused (spec/flow.md, Saved).
+                    refused =
+                        entry?.state == Recent.State.FAILED && entry.problem == Recent.Problem.AUTH,
+                    onChangePassword = { entry?.let(model::fixUpload) },
                     onOpen = {
                         settings.recent.firstOrNull { it.uri == result.uri }?.let(model::openRecent)
                     },

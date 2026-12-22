@@ -51,7 +51,7 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
    another**, **Done**.
 10. **Settings**: Places (each place, **Add a place**), Scanning (Look for new scans: Auto /
     Colour / Grey / B&W, Auto first; File size: Small / Standard / Best, see pdf.md; Take the photo by itself: on, Android only, because the camera of iOS has its own
-    switch), Text (Languages: on iOS every language the system reads, on Android English, German,
+    switch), Text (Languages, on iOS a screen of its own: on iOS every language the system reads, on Android English, German,
     French, Spanish, Italian, Portuguese and Dutch; at first the languages of the phone that can be
     read, in their order, and English), Names (Name from
     the text: on), About (the version, Help → the website, Privacy, Source code, MIT licence).

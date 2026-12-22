@@ -5,6 +5,9 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- Pages from a PDF are never marked as blurry; an unreadable PDF says so (iOS and Android).
+- Import: remove a photo or page, and leaving asks first; Name & save has Cancel; Saved says when the password was refused; TalkBack moves each corner (Android).
+- The date in the PDF is the time of saving; the languages to read are on their own screen; Save and Change… stack at large text; no copies of shared PDFs are left behind (iOS).
 - Protect a PDF with a password (iOS and Android).
 - More languages for the text: every language the phone reads on iOS; French, Spanish, Italian, Portuguese and Dutch added on Android; the phone's language first.
 - Save without asking: one tap saves to the last place with the suggested name (iOS and Android).

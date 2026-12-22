@@ -38,6 +38,7 @@ struct HomeView: View {
                 switch route {
                 case .settings: SettingsView()
                 case .place(let id): PlaceView(id: id)
+                case .languages: LanguagesView()
                 }
             }
         }

@@ -20,7 +20,7 @@ enum ScannedLook {
     static let edgeWidth: CGFloat = 0.015
 
     /// No colour management: the values are the sRGB values of the page, as the spec counts them.
-    nonisolated(unsafe) private static let context = CIContext(options: [
+    private static let context = CIContext(options: [
         .workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false,
         .workingFormat: NSNumber(value: CIFormat.RGBAf.rawValue),
     ])

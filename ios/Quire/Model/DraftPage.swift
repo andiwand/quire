@@ -19,18 +19,24 @@ struct DraftPage: Identifiable, Hashable, Sendable {
     /// The page put under this one (spec/pages.md): both are drawn on one A4 page, this one in the
     /// upper half. Nil for a page of its own.
     var under: PagePart?
+    /// A page of an imported PDF (spec/scanned.md): never marked blurry.
+    var fromPDF = false
 
-    init(id: UUID = UUID(), source: URL, quad: Quad? = nil, detected: Quad? = nil, keptWhole: Bool = false) {
+    init(
+        id: UUID = UUID(), source: URL, quad: Quad? = nil, detected: Quad? = nil, keptWhole: Bool = false, fromPDF: Bool = false
+    ) {
         self.id = id
         self.source = source
         self.quad = quad
         self.detected = detected
         self.keptWhole = keptWhole
+        self.fromPDF = fromPDF
     }
 
     /// A page of its own made from a part, with the look of the page it was part of.
     init(id: UUID = UUID(), part: PagePart, look: Look?) {
-        self.init(id: id, source: part.source, quad: part.quad, detected: part.detected, keptWhole: part.keptWhole)
+        self.init(
+            id: id, source: part.source, quad: part.quad, detected: part.detected, keptWhole: part.keptWhole, fromPDF: part.fromPDF)
         rotation = part.rotation
         self.look = look
     }
@@ -40,13 +46,14 @@ struct DraftPage: Identifiable, Hashable, Sendable {
 
     /// The page itself as a part (the upper one when another is under it).
     var part: PagePart {
-        get { PagePart(source: source, quad: quad, detected: detected, rotation: rotation, keptWhole: keptWhole) }
+        get { PagePart(source: source, quad: quad, detected: detected, rotation: rotation, keptWhole: keptWhole, fromPDF: fromPDF) }
         set {
             source = newValue.source
             quad = newValue.quad
             detected = newValue.detected
             rotation = newValue.rotation
             keptWhole = newValue.keptWhole
+            fromPDF = newValue.fromPDF
         }
     }
 
@@ -61,6 +68,7 @@ struct PagePart: Hashable, Sendable {
     var detected: Quad?
     var rotation: Int = 0
     var keptWhole = false
+    var fromPDF = false
 
     var geometry: PageGeometry { PageGeometry(source: source, quad: quad, rotation: rotation) }
 }

@@ -5,6 +5,7 @@ import SwiftUI
 struct PagesView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var flow: Flow
     @State private var discarding = false
     /// Save without asking is under way: the text is read, then the PDF is saved.
@@ -81,7 +82,10 @@ struct PagesView: View {
     /// Save, or with Save without asking (spec/fast.md) "Save to <place>" and a small Change….
     @ViewBuilder private var saveButtons: some View {
         if model.settings.saveWithoutAsking {
-            HStack(spacing: 10) {
+            // Side by side; one above the other at the largest text sizes, where Change… would
+            // leave the main button no room.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 Button(action: saveWithoutAsking) {
                     if quickSaving {
                         HStack(spacing: 8) {
@@ -96,7 +100,7 @@ struct PagesView: View {
                 .accessibilityIdentifier("save-without-asking")
                 Button("Change…") { flow.naming = true }
                     .buttonStyle(SecondaryButtonStyle())
-                    .fixedSize(horizontal: true, vertical: false)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                     .accessibilityHint(Text("Choose the name and the place."))
             }
             .disabled(quickSaving)

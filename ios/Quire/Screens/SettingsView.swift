@@ -60,9 +60,11 @@ struct SettingsView: View {
             .listRowBackground(Color.card)
 
             Section {
-                ForEach(Settings.readableLanguages, id: \.code) { language in
-                    Toggle(language.name, isOn: languageBinding(language.code))
+                // About 30 languages: on a screen of their own, so the rest of Settings stays in reach.
+                NavigationLink(value: HomeRoute.languages) {
+                    LabeledContent("Languages", value: languageNames)
                 }
+                .accessibilityIdentifier("languages")
             } header: {
                 Text("Text")
             } footer: {
@@ -102,6 +104,35 @@ struct SettingsView: View {
         let folder = WebDAVAddress.folderComponents(place.folder).joined(separator: " › ")
         let shown = folder.isEmpty ? place.kind.title : folder
         return model.settings.lastDestination == place.id.uuidString ? String(localized: "\(shown) · last used") : shown
+    }
+
+    /// The languages that are on, in their order: "English (United States), German (Germany)".
+    private var languageNames: String {
+        model.settings.languages
+            .map { code in Settings.readableLanguages.first { $0.code == code }?.name ?? code }
+            .formatted(.list(type: .and, width: .narrow))
+    }
+}
+
+/// Settings › Text › Languages: every language the system reads (spec/flow.md, Settings).
+struct LanguagesView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Settings.readableLanguages, id: \.code) { language in
+                    Toggle(language.name, isOn: languageBinding(language.code))
+                }
+            } footer: {
+                Text("The languages to read. The text is read on this phone.")
+            }
+            .listRowBackground(Color.card)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.ground)
+        .navigationTitle("Languages")
+        .toolbar(.visible, for: .navigationBar)
     }
 
     /// At least one language stays on.

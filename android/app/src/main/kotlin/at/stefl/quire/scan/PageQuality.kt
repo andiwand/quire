@@ -189,13 +189,19 @@ object PageQuality {
 
     /**
      * The mark of a page with [measure], after a page with [before] (null: none, or not looked at;
-     * its number is [beforeNumber]). The same page wins over blurry: Delete is the better help.
+     * its number is [beforeNumber]). The same page wins over blurry: Delete is the better help. A
+     * page that was never photographed ([photographed] false: a page of a PDF) is never blurry.
      */
-    fun mark(measure: Measure?, before: Measure?, beforeNumber: Int): Mark? =
+    fun mark(
+        measure: Measure?,
+        before: Measure?,
+        beforeNumber: Int,
+        photographed: Boolean = true,
+    ): Mark? =
         when {
             measure == null -> null
             before != null && same(measure.print, before.print) -> Mark.Same(beforeNumber)
-            measure.sharpness < BLURRY -> Mark.Blurry
+            photographed && measure.sharpness < BLURRY -> Mark.Blurry
             else -> null
         }
 

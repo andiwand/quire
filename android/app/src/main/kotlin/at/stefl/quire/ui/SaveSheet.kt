@@ -29,6 +29,7 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import at.stefl.quire.R
 import at.stefl.quire.Target
 import at.stefl.quire.places.PlaceKind
 import at.stefl.quire.store.Settings
+import kotlinx.coroutines.launch
 
 /**
  * Name & save (spec/flow.md, 8): the name (suggested, editable, ".pdf" after it), the places, Look
@@ -74,6 +76,7 @@ fun SaveSheet(
     onDismiss: () -> Unit,
     onSave: (String, Target) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     // The suggestion fills the field until the user types.
     val name = typedName ?: suggestedName ?: dateOnlyName
     // The place by its key, so it outlives a rotation.
@@ -222,6 +225,14 @@ fun SaveSheet(
                 { onSave(name, target) },
                 enabled = passwordReady,
                 busy = saving,
+            )
+            Spacer(Modifier.height(10.dp))
+            // The sheet slides away first, as when it is swiped down.
+            SecondaryButton(
+                stringResource(R.string.cancel),
+                {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+                },
             )
             Spacer(Modifier.height(16.dp))
         }

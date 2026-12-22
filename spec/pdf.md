@@ -29,7 +29,8 @@
   is never needed (iOS sets it to the same password, Android to a random one). Android takes the
   password as Latin-1 (revision 4 can hold no more); other characters become "?", as readers do. It is never kept by the
   app, and it is asked for each document (it is not remembered). Save without asking (fast.md)
-  never sets one.
+  never sets one. On iOS an encrypted PDF keeps the Producer Core Graphics writes (our own
+  metadata would need the key of the file); the title, the creator and the date are ours.
 
 iOS writes it with Core Graphics (`UIGraphicsPDFRenderer`, `setTextDrawingMode(.invisible)`).
 Android writes it with its own small writer (`PdfWriter`): JPEG images as `DCTDecode`, the text

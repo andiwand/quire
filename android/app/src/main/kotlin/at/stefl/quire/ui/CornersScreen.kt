@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,9 +42,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -130,6 +134,36 @@ fun CornersScreen(
                         drawCircle(EDGE, radius, p, style = Stroke(3.dp.toPx()))
                     }
                     dragging?.let { drawLoupe(image, fit, corners[it]) }
+                }
+                // For TalkBack: each corner is a handle of its own, moved by its actions.
+                val names = CORNER_NAMES.map { stringResource(it) }
+                val moves = MOVES.map { (text, step) -> stringResource(text) to step }
+                val half = with(LocalDensity.current) { HANDLE.toPx() / 2 }
+                corners.forEachIndexed { i, p ->
+                    Box(
+                        Modifier.offset {
+                                IntOffset((p.x - half).roundToInt(), (p.y - half).roundToInt())
+                            }
+                            .size(HANDLE)
+                            .semantics {
+                                contentDescription = names[i]
+                                customActions = moves.map { (text, step) ->
+                                    CustomAccessibilityAction(text) {
+                                        val point = quad.points[i]
+                                        quad =
+                                            quad.with(
+                                                i,
+                                                Point(
+                                                    (point.x + step.x).coerceIn(0f, 1f),
+                                                    (point.y + step.y).coerceIn(0f, 1f),
+                                                ),
+                                            )
+                                        whole = false
+                                        true
+                                    }
+                                }
+                            }
+                    )
                 }
             }
         }
@@ -259,4 +293,25 @@ private fun androidx.compose.foundation.layout.RowScope.Pill(
 }
 
 private val EDGE = Color(0xFF3FD1BF)
+
+/** The size of a corner for TalkBack. */
+private val HANDLE = 48.dp
+
+/** The corners in the order of [Quad.points]. */
+private val CORNER_NAMES =
+    listOf(
+        R.string.corner_top_left,
+        R.string.corner_top_right,
+        R.string.corner_bottom_right,
+        R.string.corner_bottom_left,
+    )
+
+/** The actions of a corner for TalkBack: each moves it by 2 % of the photo. */
+private val MOVES =
+    listOf(
+        R.string.move_up to Point(0f, -0.02f),
+        R.string.move_down to Point(0f, 0.02f),
+        R.string.move_left to Point(-0.02f, 0f),
+        R.string.move_right to Point(0.02f, 0f),
+    )
 val TEAL_DARK = Color(0xFF2DBFAD)

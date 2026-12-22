@@ -224,6 +224,9 @@ class QuireModel(
             // app) are dropped.
             val kept = pages.flatMap { it.parts }.map { it.source.name }.toSet() + Draft.FILE
             workDir.listFiles()?.filter { it.name !in kept }?.forEach { it.delete() }
+            // Copies of PDFs being imported and PDFs being written when the app was ended.
+            File(context.cacheDir, Scanner.IMPORTS).deleteRecursively()
+            File(context.cacheDir, PDFS).deleteRecursively()
             val restored = state.get<List<String>>(SCREENS)?.mapNotNull(Screen::of)?.filter(::shown)
             if (
                 !restored.isNullOrEmpty() &&
@@ -523,6 +526,13 @@ class QuireModel(
         showPages()
     }
 
+    /** Leaves the photo (or the page of a PDF) [id] out of the import. */
+    fun removeImport(id: String) {
+        val item = imports.firstOrNull { it.id == id } ?: return
+        item.page?.let(scanner::delete)
+        dropImport(id, null)
+    }
+
     /** Leaves the import without its pages. */
     fun cancelImport() {
         imports.forEach { item -> item.page?.let(scanner::delete) }
@@ -761,6 +771,8 @@ class QuireModel(
             measures[page.qualityKey],
             before?.let { measures[it.qualityKey] },
             index,
+            // A page of a PDF is never blurry (spec/scanned.md).
+            photographed = !page.pdf,
         )
     }
 
@@ -824,7 +836,7 @@ class QuireModel(
         if (saving || pages.isEmpty() || demo) return
         saving = true
         val document = pages.toList()
-        val pdf = File(context.cacheDir, "pdf/${UUID.randomUUID()}.pdf")
+        val pdf = File(context.cacheDir, "$PDFS/${UUID.randomUUID()}.pdf")
         viewModelScope.launch {
             try {
                 // The PDF has the text of every page, so it waits for the text still being read.
@@ -1148,5 +1160,8 @@ class QuireModel(
         const val SCREENS = "screens"
         const val SHEET = "sheet"
         const val NAME = "name"
+
+        /** The folder in the cache of the PDFs being written. */
+        const val PDFS = "pdf"
     }
 }

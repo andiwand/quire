@@ -254,5 +254,12 @@ class PageQualityTest {
         assertEquals(PageQuality.Mark.Blurry, PageQuality.mark(blurryOther, sharp, 1))
         // The same page wins over blurry.
         assertEquals(PageQuality.Mark.Same(1), PageQuality.mark(blurry, sharp, 1))
+        // A page of a PDF is never blurry, but can be the same (spec/scanned.md).
+        assertNull(PageQuality.mark(blurryOther, sharp, 1, photographed = false))
+        assertNull(PageQuality.mark(blurry, null, 0, photographed = false))
+        assertEquals(
+            PageQuality.Mark.Same(1),
+            PageQuality.mark(blurry, sharp, 1, photographed = false),
+        )
     }
 }

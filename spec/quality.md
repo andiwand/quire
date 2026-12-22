@@ -44,7 +44,7 @@ After a page is added (camera, import, retake), the app looks at it once and may
 
 ## Not marked
 
-A page kept as is, a page from a PDF (never blurry; scanned.md) and two pages put on one page
+A page kept as is, a page from a PDF (never blurry, also its halves and after Corners; scanned.md) and two pages put on one page
 (pages.md) get no blurry mark.
 
 ## Words

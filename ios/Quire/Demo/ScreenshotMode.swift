@@ -10,6 +10,9 @@
         case importing = "05-import"
         // Not in the store: more screens to look at during the development.
         case welcome, settings, addPlace = "add-place", onePage = "one-page", saved, waiting, refused, grey, bw
+        /// Pages with the look Auto and what it chose; Save without asking; the same page twice
+        /// (marked); two pages on one on One page.
+        case auto, quick, marks, combined
         /// The pages without their text, so it is read as after a scan.
         case read
     }
@@ -72,9 +75,12 @@
                 settings.welcomeSeen = false
             case .settings, .addPlace:
                 model.showSettings()
-            case .pages, .save, .onePage, .saved, .waiting, .refused, .grey, .bw, .read:
+            case .pages, .save, .onePage, .saved, .waiting, .refused, .grey, .bw, .read, .auto, .quick, .marks, .combined:
+                if scene == .auto || scene == .marks || scene == .combined { settings.look = .auto }
+                if scene == .quick { settings.saveWithoutAsking = true }
                 let flow = Flow(draft: model.newDraft())
-                for kind in [DemoPages.Kind.invoice, .letter, .contract] { add(kind, to: flow.draft, withText: scene != .read) }
+                let kinds: [DemoPages.Kind] = scene == .marks ? [.invoice, .invoice, .letter] : [.invoice, .letter, .contract]
+                for kind in kinds { add(kind, to: flow.draft, withText: scene != .read) }
                 model.flow = flow
                 let file = SaveOutcome.File(name: "2026-12-21 Brightline Energy Invoice", pages: 3, bytes: 1_240_000)
                 switch scene {
@@ -85,6 +91,10 @@
                 case .refused: flow.saved = .refused(file, place: nextcloud.name, id: nextcloud.id)
                 case .grey: flow.draft.look = .grey
                 case .bw: flow.draft.look = .bw
+                case .auto, .marks: flow.draft.checkPages()
+                case .combined:
+                    flow.draft.putNextUnder(flow.draft.pages[0].id)
+                    flow.path = [flow.draft.pages[0].id]
                 default: break
                 }
             case .corners:

@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+
+    },
     "%@ · %@ · searchable" : {
       "localizations" : {
         "en" : {
@@ -84,6 +87,9 @@
 
     },
     "1 scan waits for this place." : {
+
+    },
+    "A PDF could not be read." : {
 
     },
     "About" : {
@@ -282,6 +288,9 @@
 
     },
     "Kind" : {
+
+    },
+    "Languages" : {
 
     },
     "Like “2026-12-21 Brightline Energy Invoice”. Without it, the name is the date and “Scan”." : {
@@ -643,9 +652,6 @@
 
     },
     "This address is not encrypted." : {
-
-    },
-    "This file could not be opened." : {
 
     },
     "This file is no longer on this phone." : {

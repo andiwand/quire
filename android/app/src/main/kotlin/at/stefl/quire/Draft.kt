@@ -41,6 +41,7 @@ object Draft {
             .put("rotation", page.rotation)
             .put("look", page.look?.name)
             .put("under", page.under?.let(::toJson))
+            .put("pdf", page.pdf)
 
     private fun pageOf(o: JSONObject, workDir: File): Page =
         Page(
@@ -58,6 +59,7 @@ object Draft {
             rotation = o.getInt("rotation"),
             look = if (o.isNull("look")) null else Look.valueOf(o.getString("look")),
             under = o.optJSONObject("under")?.let { pageOf(it, workDir) },
+            pdf = o.optBoolean("pdf"),
         )
 
     /** The pages and the look, or null; pages whose photo is gone are left out. */

@@ -44,6 +44,8 @@ final class AppModel {
     static func live() -> AppModel {
         // The photos of a scan that was never saved or discarded, because the app was ended.
         try? FileManager.default.removeItem(at: Draft.directory)
+        // The copies for the share sheet and Quick Look of the last run.
+        try? FileManager.default.removeItem(at: shareFolder)
         let defaults = UserDefaults.standard
         let places = PlaceStore(defaults: defaults)
         let recents = RecentStore(defaults: defaults)
@@ -161,7 +163,8 @@ final class AppModel {
     func save(_ draft: Draft, name: String, to destination: Destination, password: String? = nil) async -> SaveOutcome {
         let cleaned = DocumentName.clean(name)
         let name = cleaned.isEmpty ? DocumentName.suggest(date: draft.created, lines: nil, calendar: calendar) : cleaned
-        let pdf = await draft.makePDF(title: name, version: Self.version, size: settings.fileSize, scanned: settings.lookScanned, password: password)
+        let pdf = await draft.makePDF(title: name, version: Self.version, size: settings.fileSize, scanned: settings.lookScanned, password: password,
+            saved: now())
         let pages = draft.pages.count
         let searchable = draft.pages.contains { !(draft.text(of: $0) ?? []).isEmpty }
         switch destination {
@@ -205,9 +208,12 @@ final class AppModel {
         }
     }
 
+    /// The copies of PDFs for the share sheet and Quick Look, in the temporary folder.
+    nonisolated static var shareFolder: URL { URL.temporaryDirectory.appending(path: "Share", directoryHint: .isDirectory) }
+
     /// Writes the PDF under its name into the temporary folder, for the share sheet and Quick Look.
     private static func copyToShare(_ pdf: Data, name: String) -> URL? {
-        let url = URL.temporaryDirectory.appending(path: "Share/\(name).pdf")
+        let url = shareFolder.appending(path: "\(name).pdf")
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try pdf.write(to: url, options: .atomic)
@@ -231,6 +237,8 @@ final class AppModel {
 enum HomeRoute: Hashable {
     case settings
     case place(UUID)
+    /// Settings › Text › Languages.
+    case languages
 }
 
 /// What happened when a document was saved.

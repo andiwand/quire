@@ -96,6 +96,46 @@ final class ScannedTests: XCTestCase {
         XCTAssertEqual(batch.notices, ["This PDF is locked."])
     }
 
+    func testAFileThatIsNoPDFIsSaidOnce() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+        try Data("not a PDF".utf8).write(to: url)
+        let draft = Draft(look: .auto, languages: [], created: .now)
+        defer { draft.discard() }
+        let batch = ImportBatch()
+        batch.expect(2)
+        await batch.load(files: [url, url], into: draft)
+        XCTAssertEqual(batch.photos.count, 0)
+        XCTAssertEqual(batch.loading, 0)
+        XCTAssertEqual(batch.notices, ["A PDF could not be read."])
+    }
+
+    /// An empty page of a PDF has no sharpness at all, but it was never photographed (quality.md).
+    func testAnEmptyPageOfAPDFIsNotBlurry() async throws {
+        let url = try pdf([CGSize(width: 595, height: 842)])
+        let draft = Draft(look: .colour, languages: [], created: .now)
+        defer { draft.discard() }
+        let batch = ImportBatch()
+        batch.expect(1)
+        await batch.load(files: [url], into: draft)
+        var page = try XCTUnwrap(batch.photos.first?.page)
+        // The same page without its text: white only.
+        let white = UIGraphicsImageRenderer(size: CGSize(width: 707, height: 1000)).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 707, height: 1000))
+        }
+        page.source = try draft.store(white)
+        var photo = page
+        photo.fromPDF = false
+        photo.source = try draft.store(white)
+        draft.pages = [page, photo]
+        draft.checkPages()
+        for _ in 0..<200 where draft.checks.count < 2 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(draft.checks.count, 2)
+        XCTAssertNil(draft.mark(of: draft.pages[0]))
+        // A photo of an empty page is blurry as before (and not the same: there is nothing to compare).
+        XCTAssertEqual(draft.mark(of: draft.pages[1]), .blurry)
+    }
+
     // MARK: - Look scanned
 
     /// A white page with a black horizontal line across the middle.

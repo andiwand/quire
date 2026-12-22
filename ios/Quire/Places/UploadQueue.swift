@@ -151,7 +151,7 @@ final class UploadQueue {
 
     /// Copies of the waiting PDFs under their names, for the share sheet.
     func copiesToShare(for placeID: UUID) -> [URL] {
-        let folder = URL.temporaryDirectory.appending(path: "Share", directoryHint: .isDirectory)
+        let folder = AppModel.shareFolder
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return waiting(for: placeID).compactMap { item in
             let copy = folder.appending(path: "\(item.name).pdf")

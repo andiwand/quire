@@ -58,7 +58,7 @@ class Scanner(context: Context, private val workDir: File) {
         taken: (PdfImport.Count) -> Boolean,
         added: (Int, Page) -> Boolean,
     ) {
-        val copy = File(context.cacheDir, "import/${UUID.randomUUID()}.pdf")
+        val copy = File(context.cacheDir, "$IMPORTS/${UUID.randomUUID()}.pdf")
         try {
             withContext(Dispatchers.IO) { PdfImport.copy(context, uri, copy) }
             val pdf = withContext(Dispatchers.IO) { PdfImport.open(copy) }
@@ -74,7 +74,13 @@ class Scanner(context: Context, private val workDir: File) {
                             sources.put(file.path, picture)
                             // Already straight: the corners on the whole page, which is paper, so
                             // the looks and Auto apply (found).
-                            Page(id = id, source = file, quad = Quad.WHOLE, found = true)
+                            Page(
+                                id = id,
+                                source = file,
+                                quad = Quad.WHOLE,
+                                found = true,
+                                pdf = true,
+                            )
                         }
                     if (!added(i, page)) return
                 }
@@ -135,7 +141,7 @@ class Scanner(context: Context, private val workDir: File) {
             val id = UUID.randomUUID().toString()
             val file = File(workDir, "$id.jpg")
             page.source.copyTo(file)
-            Page(id = id, source = file, quad = page.quad, found = page.found)
+            Page(id = id, source = file, quad = page.quad, found = page.found, pdf = page.pdf)
         }
 
     /**
@@ -251,5 +257,10 @@ class Scanner(context: Context, private val workDir: File) {
             sources.remove(part.source.path)
             part.source.delete()
         }
+    }
+
+    companion object {
+        /** The folder in the cache of the copies of PDFs being imported. */
+        const val IMPORTS = "import"
     }
 }
