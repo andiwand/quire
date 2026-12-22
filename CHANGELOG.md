@@ -5,9 +5,37 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+## iOS 0.2.0 (2026-12-22)
+
+- Pages from a PDF are never marked as blurry; an unreadable PDF says so (iOS and Android).
+- The date in the PDF is the time of saving; the languages to read are on their own screen; Save and Change… stack at large text; no copies of shared PDFs are left behind (iOS).
+- Protect a PDF with a password (iOS and Android).
+- More languages for the text: every language the phone reads on iOS; French, Spanish, Italian, Portuguese and Dutch added on Android; the phone's language first.
+- Save without asking: one tap saves to the last place with the suggested name (iOS and Android).
+- Quick ways in: shortcuts on the app icon, Shortcuts and Siri on iOS, a Quick Settings tile on Android.
+- Import PDFs and pictures from Files; each page is cleaned and read like a scan (iOS and Android).
+- Look scanned: the PDF looks as if it came out of a scanner, slightly tilted, with toner and paper grain (iOS and Android).
+- The website explains how the app works: the docs.
+- ID cards and books: put the next page under this one (both sides of a card on one A4 page, at the real size), or split a two-page spread in two (iOS and Android).
+- The look Auto, the new default: each page becomes Colour, Grey or B&W by what is on it (iOS and Android).
+- Pages that may be blurry or the same as the page before are marked, with Retake or Delete at hand (iOS and Android).
+- Smaller PDFs: black-and-white pages are stored as 1-bit images, a File size setting (Small, Standard, Best), and the size shown after saving (iOS and Android).
+- Change the user or password of a place; a refused password, a failed scan and the home banner lead there, and the Saved screen says at once when the password was refused (iOS and Android).
+- Adding a place confirms "Connected", asks before throwing away typed fields, and says server errors as they are (iOS and Android).
+- Recently saved shows the date and two lines of the name; waiting and failed scans are never dropped, and a removed place takes its waiting scans with it (iOS and Android).
+- Deleting the only page asks first; Undo after deleting a page lasts longer and shows on Pages too (iOS and Android).
+- Import: remove a photo, a hint to adjust the corners, a question before photos are lost (iOS).
+- Retake from a photo replaces the page; without a camera, Retake offers a photo (iOS and Android). A retake of several pages keeps them all (iOS).
+- Open the saved PDF from the Saved screen (iOS). "Searchable" only when text was read, and Share shows Saved only after an app was picked (Android).
+- Large text, landscape, tablets and camera cutouts: titles and buttons scale, screens scroll, the dock and grids adapt, nothing sits under the cutout (iOS and Android).
+- Dark mode: readable page numbers and better contrast; no glow behind button labels; larger tap targets; a cross for Close; "Adjust corners" (iOS and Android).
+- VoiceOver and TalkBack: move pages and corners, selected looks and places announced, labelled fields and pages, announcements when text is read or a photo is taken (iOS and Android).
+- The paper is the same white on every page, whatever the light: warm lamps, shadows and the colour the camera saw are divided out, the colours on the page are kept (iOS and Android).
+
+## Android 0.2.0 (2026-12-22)
+
 - Pages from a PDF are never marked as blurry; an unreadable PDF says so (iOS and Android).
 - Import: remove a photo or page, and leaving asks first; Name & save has Cancel; Saved says when the password was refused; TalkBack moves each corner (Android).
-- The date in the PDF is the time of saving; the languages to read are on their own screen; Save and Change… stack at large text; no copies of shared PDFs are left behind (iOS).
 - Protect a PDF with a password (iOS and Android).
 - More languages for the text: every language the phone reads on iOS; French, Spanish, Italian, Portuguese and Dutch added on Android; the phone's language first.
 - Save without asking: one tap saves to the last place with the suggested name (iOS and Android).
@@ -24,7 +52,6 @@ What changed for people who use Quire, newest first. Each platform is released o
 - Uploads make a missing folder on the server again, give up after repeated refusals and say why (Android).
 - Recently saved shows the date and two lines of the name; waiting and failed scans are never dropped, and a removed place takes its waiting scans with it (iOS and Android).
 - Deleting the only page asks first; Undo after deleting a page lasts longer and shows on Pages too (iOS and Android).
-- Import: remove a photo, a hint to adjust the corners, a question before photos are lost (iOS).
 - Retake from a photo replaces the page; without a camera, Retake offers a photo (iOS and Android). A retake of several pages keeps them all (iOS).
 - Open the saved PDF from the Saved screen (iOS). "Searchable" only when text was read, and Share shows Saved only after an app was picked (Android).
 - Zoom into a page with a pinch or a double tap (Android).
