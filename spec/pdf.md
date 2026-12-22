@@ -25,11 +25,13 @@
 - **A password** (Name & save: **Protect with a password**, off, a password field and a second one
   to repeat it): the PDF is encrypted with **AES** (128-bit at least; Android writes the standard
   security handler revision 4 with AESV2, iOS what Core Graphics writes with a user password).
-  The password opens the PDF; printing and copying are allowed once open. It is never kept by the
+  The password opens the PDF; printing and copying are allowed once open, so the owner password
+  is never needed (iOS sets it to the same password, Android to a random one). Android takes the
+  password as Latin-1 (revision 4 can hold no more); other characters become "?", as readers do. It is never kept by the
   app, and it is asked for each document (it is not remembered). Save without asking (fast.md)
   never sets one.
 
 iOS writes it with Core Graphics (`UIGraphicsPDFRenderer`, `setTextDrawingMode(.invisible)`).
 Android writes it with its own small writer (`PdfWriter`): JPEG images as `DCTDecode`, the text
-in Helvetica with WinAnsiEncoding (enough for English and German; other characters are dropped
+in Helvetica with WinAnsiEncoding (enough for the Latin languages that are read; other characters are dropped
 from the text layer, never from the image).

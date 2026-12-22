@@ -16,7 +16,7 @@
 <symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </defs></svg>
 <div class="dshell">
-<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/" aria-current="page">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../import/">Files, Look scanned</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/" aria-current="page">The PDF</a><a href="../places/">Places and uploads</a><a href="../fast/">The fast path</a><a href="../architecture/">Privacy and design</a></nav></aside>
 <main id="main" class="doc">
 <div class="eb">How it works</div><h1>The PDF</h1>
 <p class="lead">A plain PDF: the page images and an invisible layer of text. Pages of black and white are stored as 1-bit images.</p>
@@ -58,11 +58,22 @@
 <p>Every line that was read is written over the image in its box, in text render mode 3: the text is there but not painted. It is stretched across to fill its box, so selecting text in a reader marks the right words on the image, and search finds them where they are.</p>
 <ul>
 <li><b>iPhone:</b> the PDF is drawn with Core Graphics (<code>UIGraphicsPDFRenderer</code>), the text with the invisible drawing mode.</li>
-<li><b>Android:</b> the app has its own small PDF writer. It writes the JPEGs as they are, the 1-bit images with Flate, and the text in Helvetica with WinAnsiEncoding. That covers English and German; a character outside it is left out of the text layer, never out of the image. Unit tests read the PDF back with PDFBox.</li>
+<li><b>Android:</b> the app has its own small PDF writer. It writes the JPEGs as they are, the 1-bit images with Flate, and the text in Helvetica with WinAnsiEncoding. That covers the seven languages the Android app reads; a character outside it is left out of the text layer, never out of the image. Unit tests read the PDF back with PDFBox.</li>
 </ul>
-<p>PDF/A for archives and a password for the file are planned, not built.</p>
+<p>With <a href="../import/#scanned">Look scanned</a>, the page images are drawn with the look of a scanner first; the text stays where it is on the straight page.</p>
 
-<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/pdf.md">pdf.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Document/PDFWriter.swift">PDFWriter.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/pdf/PdfWriter.kt">PdfWriter.kt</a>.</p>
+<h2 id="password">A password</h2>
+<p>In Name &amp; save, <b>Protect with a password</b> (off at first) shows a field for the password and a second one to repeat it. The PDF is then encrypted with AES at 128 bits, and the password is needed to open it. Once it is open, printing and copying are allowed.</p>
+<ul>
+<li><b>iPhone:</b> what Core Graphics writes with a user password and a key of 128 bits.</li>
+<li><b>Android:</b> the app's own writer writes the standard security handler of PDF, revision 4, with AES-128 (<code>AESV2</code>). The key comes from the password as the standard says; every image and the text are encrypted with it. The owner password is random and never kept, so nobody can change what is allowed. This revision takes the password as Latin-1: a character outside it (such as €) counts as "?", as it does in the readers.</li>
+</ul>
+<p>The password is never kept by the app: not in the settings, not in the Keychain. It is asked for each document and not remembered. Save without asking never sets one. If you forget it, the app cannot open the PDF either.</p>
+
+<h2 id="pdfa">PDF/A: later</h2>
+<p>PDF/A is the PDF for archives. It is not written yet. PDF/A needs every font embedded in the file, also the one of the invisible text. Core Graphics on iOS cannot do that, so it would need our own PDF writer on iOS too. Until then the file is plain PDF 1.7.</p>
+
+<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/pdf.md">pdf.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Document/PDFWriter.swift">PDFWriter.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/pdf/PdfWriter.kt">PdfWriter.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/pdf/PdfSecurity.kt">PdfSecurity.kt</a>.</p>
 <div class="pn"><a class="p" href="../text/"><small>Before</small>The text and the name</a><a class="n" href="../places/"><small>Next</small>Places and uploads</a></div>
 </main>
 </div>

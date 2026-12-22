@@ -9,6 +9,8 @@ For people who scan often into the same place (a Paperless "consume" folder, a N
   the phone when none was used yet) and saves at once with the suggested name (spec/names.md),
   after the text is read ("Reading the text…" on the button meanwhile), with **Look scanned** as
   last chosen. Then **Saved** as usual. A small **Change…** next to it opens Name & save as before.
+- On Android the phone folder must have been picked once (the picker needs the user); until
+  then Save opens Name & save as before.
 - Share is never used without asking (it needs the user to pick an app).
 
 ## Ways in

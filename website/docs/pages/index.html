@@ -16,7 +16,7 @@
 <symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </defs></svg>
 <div class="dshell">
-<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/" aria-current="page">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/" aria-current="page">The page</a><a href="../import/">Files, Look scanned</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../fast/">The fast path</a><a href="../architecture/">Privacy and design</a></nav></aside>
 <main id="main" class="doc">
 <div class="eb">How it works</div><h1>From a photo to a clean page</h1>
 <p class="lead">The page is found, straightened, and the light of the room is divided out, so the paper is white. Then the look.</p>
@@ -27,7 +27,7 @@
 <li><b>iPhone, a photo:</b> Vision's document segmentation finds the page. Where that is not available, Vision's rectangle detection does.</li>
 <li><b>Android:</b> the app's own camera looks at the preview several times a second with OpenCV. It looks for edges (Canny, with thresholds from the median brightness) and for bright areas (Otsu), takes their outlines, and keeps the largest one with four corners that covers at least 12 % of the picture and does not run along its border. The outline is drawn live in teal. When the page has held still for 1 second, the photo is taken. The same search runs on imported photos.</li>
 </ul>
-<p>A photo with no page in it is kept whole: it is a picture, not paper. On Adjust corners you can drag each corner, look again, or take the whole photo.</p>
+<p>A photo with no page in it is kept whole: it is a picture, not paper. On Adjust corners you can drag each corner, look again, or take the whole photo. A page of a PDF from Files is already straight: its corners are the whole page (see <a href="../import/#pdf-pages">Files</a>).</p>
 
 <h2 id="straighten">Straightening</h2>
 <p>The four corners are mapped to a rectangle: a perspective transform, so a page taken at an angle looks as if taken from straight above. To keep enough detail, the app reads the photo with more pixels than it will draw, then scales the page to its size: 2480 pixels on the long side for reading the text, and the size of the File size setting for the PDF.</p>
@@ -77,7 +77,7 @@
 <tr><td>Grey</td><td>The grey of Colour.</td><td>Grey JPEG</td></tr>
 <tr><td>B&amp;W</td><td>Only black and white. iPhone: the grey divided by its blur, then a threshold. Android: an adaptive threshold.</td><td>1-bit image</td></tr>
 </table></div>
-<p>The look of the document is set on Pages. Each page can have its own look on One page. A photo kept whole is a picture: Colour leaves it as it is, Grey is its grey.</p>
+<p>New scans start with Auto, or with the look chosen in Settings › Scanning. The look of the document is set on Pages; each page can have its own look on One page. A photo kept whole is a picture: Colour leaves it as it is, Grey is its grey, and Auto makes it Colour.</p>
 
 <h3 id="auto">Auto</h3>
 <p>Auto looks at the small evened copy of the page and asks two questions.</p>
@@ -88,7 +88,7 @@
 <p>Otherwise the page is <b>Grey</b>: a grey photo, pencil, a faint print. Pages and One page show what Auto chose, for example "Auto · B&amp;W". Auto is the reason most PDFs are small: a page of text becomes a 1-bit image (see <a href="../pdf/#bw">the PDF</a>).</p>
 
 <p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/looks.md">looks.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/PaperLight.swift">PaperLight.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/AutoLook.swift">AutoLook.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/PageImaging.swift">PageImaging.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/PaperLight.kt">PaperLight.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/PageFinder.kt">PageFinder.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/AutoLook.kt">AutoLook.kt</a>.</p>
-<div class="pn"><a class="p" href="../"><small>Before</small>How it works</a><a class="n" href="../checks/"><small>Next</small>Checks, cards and books</a></div>
+<div class="pn"><a class="p" href="../"><small>Before</small>How it works</a><a class="n" href="../import/"><small>Next</small>Files in, a scanner's look out</a></div>
 </main>
 </div>
 <footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>

@@ -33,7 +33,7 @@ a searchable PDF out, saved where the user chooses. Rules and layout: [AGENTS.md
   pages; Vision reads the text; PDFKit writes the PDF. Most of the scanning comes with the system.
 - **Android** (Kotlin, Compose): the open way, so the app can be on F-Droid and on phones
   without Google Play services: CameraX for the camera, OpenCV for the page, the straightening and
-  the looks, Tesseract (tessdata_fast, English and German, downloaded at build time) for the text,
+  the looks, Tesseract (tessdata_fast, seven languages, downloaded at build time) for the text,
   our own small PDF writer, OkHttp for WebDAV, WorkManager for the upload queue.
 - No PWA: the camera, edge detection and OCR in a browser are too weak, and a scanner should
   not need a server to load its code from.
@@ -51,7 +51,7 @@ auto-capture on an Android phone, self-signed certificates for a NAS.
 3. **Documents:** several pages, the page editor, filters, the PDF written, saved on the phone
    and through the share sheet.
 4. **Text:** OCR into the PDF's text layer; the languages to read chosen in the settings
-   (German and English first).
+   (seven languages on Android, every language Vision reads on iOS).
 5. **Places to save:** WebDAV folders (address, user, app password, folder; checked once when
    added), presets for Nextcloud and ownCloud, the upload queue.
 6. **Names:** date and words from the text, a pattern the user can change.

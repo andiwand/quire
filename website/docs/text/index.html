@@ -16,19 +16,21 @@
 <symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </defs></svg>
 <div class="dshell">
-<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/" aria-current="page">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../import/">Files, Look scanned</a><a href="../checks/">Checks, cards, books</a><a href="../text/" aria-current="page">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../fast/">The fast path</a><a href="../architecture/">Privacy and design</a></nav></aside>
 <main id="main" class="doc">
 <div class="eb">How it works</div><h1>The text and the name</h1>
 <p class="lead">The text is read on the phone and the file is named by its date and its largest words.</p>
 <h2 id="ocr">Reading the text on the phone</h2>
 <p>The text is read on the phone, never in a cloud. Each app uses the reader that its system has or that can be shipped openly.</p>
 <ul>
-<li><b>iPhone:</b> Vision, built into iOS, at its accurate level and with its language correction, in the languages chosen in Settings › Text.</li>
-<li><b>Android:</b> Tesseract (through Tesseract4Android) with the <code>tessdata_fast</code> models for English and German. The models are in the app: they are downloaded when the app is built, checked against their SHA-256 sums, and copied into the app's storage on the first start. Nothing is downloaded on the phone.</li>
+<li><b>iPhone:</b> Vision, built into iOS, at its accurate level and with its language correction. Settings › Text offers every language Vision reads on that phone, by name.</li>
+<li><b>Android:</b> Tesseract (through Tesseract4Android) with the <code>tessdata_fast</code> models for seven languages: English, German, French, Spanish, Italian, Portuguese and Dutch. The models are in the app: they are downloaded when the app is built, at a fixed version, checked against their SHA-256 sums, and copied into the app's storage when first needed. Nothing is downloaded on the phone.</li>
 </ul>
 <p>The text is always read from the straightened page at 2480 pixels on the long side, whatever the File size, so a small PDF is as searchable as a large one. The reader gives lines of text, each with its box on the page. The reader gets the straightened page before its look, so the look you choose does not change what is read.</p>
 <p>The lines go into the PDF as an invisible layer over the image: see <a href="../pdf/#text">the PDF</a>. Then you can search the file and copy its text wherever it ends up: Files, Nextcloud, Paperless.</p>
-<div class="tip">Languages: English and German for now. More are planned.</div>
+<h3 id="languages">The languages</h3>
+<p>Choose them in Settings › Text; the text is read in those. At first the app picks the language of the phone, if it can read it, and English. On iPhone the phone's preferred languages are taken in their order; on Android the language of the phone. On Android each language more makes reading a little slower, so choose only the ones you need.</p>
+<p>On Android the invisible text is written with the standard PDF encoding for Western languages (see <a href="../pdf/#text">the PDF</a>). It covers the seven languages above. A character outside it is left out of the text layer, never out of the image.</p>
 
 <h2 id="name">The name from the text</h2>
 <p>A document is named <code>&lt;date&gt; &lt;words&gt;.pdf</code>: the day of the scan and up to five words from the first page. With no words, the name is <code>&lt;date&gt; Scan.pdf</code>. You can change it before saving.</p>

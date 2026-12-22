@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Files in, a scanner's look out · Open Scanner</title>
+<meta name="description" content="PDFs and pictures from Files are cleaned and read like a scan. Any PDF can be made to look as if it came out of a flatbed scanner.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:title" content="Files in, a scanner's look out · Open Scanner"><meta property="og:description" content="PDFs and pictures from Files are cleaned and read like a scan. Any PDF can be made to look as if it came out of a flatbed scanner."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../../docs/" aria-current="page">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="dshell">
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../import/" aria-current="page">Files, Look scanned</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../fast/">The fast path</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<main id="main" class="doc">
+<div class="eb">How it works</div><h1>Files in, a scanner's look out</h1>
+<p class="lead">PDFs and pictures from Files are cleaned and read like a scan. Any PDF can be made to look as if it came out of a flatbed scanner.</p>
+
+<h2 id="files">PDFs and pictures from Files</h2>
+<p><b>Import</b> offers two ways in: the photos, and <b>Files</b>. Files takes PDFs and pictures from the phone: on iPhone through the document picker, on Android through the system's file picker. On Android you can also share a PDF or a picture to Open Scanner from another app. The pages can be mixed with camera pages in one document.</p>
+<ul>
+<li><b>A picture</b> is a photo like one from the photo picker: the page is looked for in it, and if none is found, it is kept whole.</li>
+<li><b>A PDF</b> gives one page for each of its pages, up to 100. A longer one is cut there, and the app says "Only the first 100 pages were taken."</li>
+<li>A PDF with a password is not opened: "This PDF is locked." One that cannot be read: "A PDF could not be read."</li>
+</ul>
+
+<h2 id="pdf-pages">A page of a PDF</h2>
+<p>Each page of the PDF is drawn as an image, 2480 pixels on its long side, on white. It is already straight, so its corners are the whole page. From there it is a page like any other: the look of the document applies (Auto picks per page, see <a href="../pages/#auto">Auto</a>), and you can rotate it, give it its own look, or delete it.</p>
+<p>The text is read again on the phone, as for a photo. Whatever text layer the PDF had is not used, so the result is the same for a PDF from a scanner, from an office program, or one without text.</p>
+<p>A page from a PDF is never marked blurry: it was never photographed. It can be marked as the same as the page before (see <a href="../checks/#double">the checks</a>).</p>
+<p>On iPhone the PDF is drawn with PDFKit, on Android with the system's <code>PdfRenderer</code>. Both draw one page at a time, so a long PDF does not fill the memory.</p>
+
+<h2 id="scanned">Look scanned</h2>
+<p>Some offices and forms want a scan, not a photo and not a PDF from a computer. <b>Look scanned</b> makes every page of the PDF look as if it came out of a flatbed scanner, whatever it came from: a camera page, a photo kept as is, a page of a PDF.</p>
+<p>It is a switch in <b>Name &amp; save</b>, off at first. The app remembers it, like the last place. It is drawn on top of the page's look: a Colour page stays in colour, a Grey page grey. It goes only into the PDF, which the Saved screen opens. The pages in the app and the text that is read stay as they were.</p>
+<figure class="fig"><svg class="dg" viewBox="0 0 720 240" role="img" aria-labelledby="sc-t"><title id="sc-t">The four steps of Look scanned on a page of text: the page is tilted a little, the toner is softened, the paper becomes off-white with grain, and the edges get the faint shadow of a scanner lid.</title>
+<defs><filter id="sc-blur"><feGaussianBlur stdDeviation=".7"/></filter><pattern id="sc-grain" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1" cy="2" r=".6" fill="#000" opacity=".12"/><circle cx="4" cy="5" r=".5" fill="#000" opacity=".09"/></pattern>
+<linearGradient id="sc-l" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><linearGradient id="sc-r" x1="1" x2="0"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><linearGradient id="sc-t2" y1="0" y2="1" x1="0" x2="0"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><linearGradient id="sc-b" y1="1" y2="0" x1="0" x2="0"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs>
+<text class="h" x="90" y="26" text-anchor="middle">1. Tilt</text><rect x="40" y="44" width="100" height="136" fill="#fff" stroke="#D8D8DE"/><g transform="rotate(-3 90 112)"><g stroke="#8A8A90" stroke-width="3" stroke-linecap="round"><path d="M54 68H126M54 82H118M54 96H124M54 110H104M54 124H120M54 138H112"/></g></g><text class="s" x="90" y="208" text-anchor="middle">0.2° to 0.6°, either way</text><text class="s" x="90" y="226" text-anchor="middle">(drawn larger here)</text>
+<path class="ar" d="M152 112H196"/><path class="ah" d="M202 112L194 108.1L194 115.9Z"/>
+<text class="h" x="270" y="26" text-anchor="middle">2. Toner</text><rect x="220" y="44" width="100" height="136" fill="#fff" stroke="#D8D8DE"/><g stroke="#8A8A90" stroke-width="3" stroke-linecap="round" filter="url(#sc-blur)" stroke-width="3.6"><path d="M234 68H306M234 82H298M234 96H304M234 110H284M234 124H300M234 138H292"/></g><text class="s" x="270" y="208" text-anchor="middle">a slight blur,</text><text class="s" x="270" y="226" text-anchor="middle">a little more contrast</text>
+<path class="ar" d="M332 112H376"/><path class="ah" d="M382 112L374 108.1L374 115.9Z"/>
+<text class="h" x="450" y="26" text-anchor="middle">3. Paper</text><rect x="400" y="44" width="100" height="136" fill="#F5F5F5" stroke="#D8D8DE"/><rect x="400" y="44" width="100" height="136" fill="url(#sc-grain)"/><g stroke="#8A8A90" stroke-width="3" stroke-linecap="round"><path d="M414 68H486M414 82H478M414 96H484M414 110H464M414 124H480M414 138H472"/></g><text class="s" x="450" y="208" text-anchor="middle">white becomes 0.96,</text><text class="s" x="450" y="226" text-anchor="middle">with grain</text>
+<path class="ar" d="M512 112H556"/><path class="ah" d="M562 112L554 108.1L554 115.9Z"/>
+<text class="h" x="630" y="26" text-anchor="middle">4. Edge</text><rect x="580" y="44" width="100" height="136" fill="#fff" stroke="#D8D8DE"/><g stroke="#8A8A90" stroke-width="3" stroke-linecap="round"><path d="M594 68H666M594 82H658M594 96H664M594 110H644M594 124H660M594 138H652"/></g><rect x="580" y="44" width="8" height="136" fill="url(#sc-l)"/><rect x="672" y="44" width="8" height="136" fill="url(#sc-r)"/><rect x="580" y="44" width="100" height="8" fill="url(#sc-t2)"/><rect x="580" y="172" width="100" height="8" fill="url(#sc-b)"/><text class="s" x="630" y="208" text-anchor="middle">the shadow of the lid,</text><text class="s" x="630" y="226" text-anchor="middle">8 % at the edge</text>
+</svg><figcaption>Look scanned, step by step, drawn on top of the page's own look. The numbers are the same in both apps.</figcaption></figure>
+<p>The numbers of each page come from a random source seeded by that page. The same page always looks the same, and two pages are not tilted alike.</p>
+<ol>
+<li><b>Tilt:</b> the page is turned around its centre by 0.2° to 0.6°, either way. The corners that come free are paper white.</li>
+<li><b>Toner:</b> a Gaussian blur of 0.6 pixels at 2480 pixels (scaled with the size), then a little more contrast: each channel becomes <code>(v − 0.5) × 1.15 + 0.5</code>, kept between 0 and 1.</li>
+<li><b>Paper:</b> white becomes 0.96, because a scanner's paper is not pure white. Then grain: Gaussian noise with a standard deviation of 0.015, the same in all channels so it adds no colour, mostly on the paper.</li>
+<li><b>Edge:</b> the shadow of the scanner lid. Each edge is 8 % darker, fading to nothing over 1.5 % of the short side.</li>
+</ol>
+<p>Both apps follow the same steps with the same numbers; the exact noise may differ.</p>
+
+<h3 id="bw">B&amp;W stays 1-bit</h3>
+<p>A B&amp;W page is stored as a 1-bit image (see <a href="../pdf/#bw">the PDF</a>), and Look scanned does not change that. The effect is drawn in grey, and then the page is made black and white again. Of the effect, the tilt and the softer toner stay; the off-white paper, the grain and the edge do not survive the threshold. The file stays small.</p>
+
+<h3 id="text">The text is not tilted</h3>
+<p>The invisible text stays where the text is on the straight page. The tilt is at most 0.6°, so on a line across an A4 page the image and the text are less than 2 mm apart at the end. Selecting and searching still mark the right words.</p>
+
+<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/scanned.md">scanned.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/PDFImport.swift">PDFImport.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Scan/ScannedLook.swift">ScannedLook.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/PdfImport.kt">PdfImport.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/ScannedLook.kt">ScannedLook.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/scan/PageRenderer.kt">PageRenderer.kt</a>.</p>
+<div class="pn"><a class="p" href="../pages/"><small>Before</small>From a photo to a clean page</a><a class="n" href="../checks/"><small>Next</small>Checks, cards and books</a></div>
+</main>
+</div>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../../docs/">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>

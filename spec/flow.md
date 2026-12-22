@@ -33,7 +33,7 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
    VoiceOver and TalkBack can move each corner.
 6. **Pages**: the document being made. A grid of pages (2 columns, 3 on a tablet), drag to reorder
    (or the actions Move earlier / Move later); pages kept as is are marked; a tap opens
-   **One page**. The look for all pages: **Colour**, **Grey**, **B&W** (segmented). The buttons:
+   **One page**. The look for all pages: **Auto**, **Colour**, **Grey**, **B&W** (segmented; looks.md). The buttons:
    **Scan more**, **From photos**, and the primary **Save**. Close (a cross) asks "Discard this scan?".
 7. **One page**: the page large, pinch or double tap to zoom; **Rotate**, **Corners** (Adjust
    corners), **Retake** (camera or a photo, then replaces this page; without a camera, a photo),
@@ -49,11 +49,11 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
    amber when offline; or "Nextcloud did not accept the password." with **Change the password**),
    the file row ("searchable" only when text was read; a tap opens the PDF on iOS); **Scan
    another**, **Done**.
-10. **Settings**: Places (each place, **Add a place**), Scanning (Look for new scans: Colour /
-    Grey / B&W; File size: Small / Standard / Best, see pdf.md; Take the photo by itself: on, Android only, because the camera of iOS has its own
+10. **Settings**: Places (each place, **Add a place**), Scanning (Look for new scans: Auto /
+    Colour / Grey / B&W, Auto first; File size: Small / Standard / Best, see pdf.md; Take the photo by itself: on, Android only, because the camera of iOS has its own
     switch), Text (Languages: on iOS every language the system reads, on Android English, German,
-    French, Spanish, Italian, Portuguese and Dutch; at first the language of the phone if it is
-    one of them, and English), Names (Name from
+    French, Spanish, Italian, Portuguese and Dutch; at first the languages of the phone that can be
+    read, in their order, and English), Names (Name from
     the text: on), About (the version, Help → the website, Privacy, Source code, MIT licence).
 11. **Add a place**: the kind (**Nextcloud**, **ownCloud**, **WebDAV**), then the address, the user,
     the app password, the folder; **Check and add** (see places.md), then "Connected". The same

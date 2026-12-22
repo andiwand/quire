@@ -16,7 +16,7 @@
 <symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </defs></svg>
 <div class="dshell">
-<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="./" aria-current="page">Overview</a><a href="pages/">The page</a><a href="checks/">Checks, cards, books</a><a href="text/">Text and names</a><a href="pdf/">The PDF</a><a href="places/">Places and uploads</a><a href="architecture/">Privacy and design</a></nav></aside>
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="./" aria-current="page">Overview</a><a href="pages/">The page</a><a href="import/">Files, Look scanned</a><a href="checks/">Checks, cards, books</a><a href="text/">Text and names</a><a href="pdf/">The PDF</a><a href="places/">Places and uploads</a><a href="fast/">The fast path</a><a href="architecture/">Privacy and design</a></nav></aside>
 <main id="main" class="doc">
 <div class="eb">How it works</div><h1>How it works</h1>
 <p class="lead">What happens between the camera and the PDF, step by step. All of it runs on the phone.</p>
@@ -28,16 +28,16 @@
 
 <h2 id="steps">The steps</h2>
 <ol class="flow">
-<li><b>A photo</b>The camera, or photos you already have.</li>
+<li><b>A photo</b>The camera, photos you already have, or a PDF from Files. <a href="import/">More</a></li>
 <li><b>Find the page</b>Its four corners. You can move them. <a href="pages/#find">More</a></li>
 <li><b>Straighten</b>The four corners become a rectangle. <a href="pages/#straighten">More</a></li>
 <li><b>Divide out the light</b>Shadows and the colour of the lamp go. <a href="pages/#light">More</a></li>
 <li><b>The look</b>Auto, Colour, Grey or B&amp;W. <a href="pages/#looks">More</a></li>
 <li><b>Check</b>Blurry? The same as the page before? <a href="checks/">More</a></li>
-<li><b>Read the text</b>On the phone, in English and German. <a href="text/">More</a></li>
+<li><b>Read the text</b>On the phone, in the languages you choose. <a href="text/">More</a></li>
 <li><b>Name it</b>The date and the largest words. <a href="text/#name">More</a></li>
-<li><b>Write the PDF</b>The images and an invisible text layer. <a href="pdf/">More</a></li>
-<li><b>Save</b>The phone, an app, or a WebDAV folder. <a href="places/">More</a></li>
+<li><b>Write the PDF</b>The images and an invisible text layer; if you like, the look of a scanner and a password. <a href="pdf/">More</a></li>
+<li><b>Save</b>The phone, an app, or a WebDAV folder; in one tap if you like. <a href="places/">More</a></li>
 </ol>
 
 <h2 id="where">What does the work</h2>
@@ -47,23 +47,26 @@
 <tr><td>Camera</td><td>VisionKit's document camera</td><td>Its own camera (CameraX): live edges, the photo taken when the page holds still</td></tr>
 <tr><td>Find the page in a photo</td><td>Vision (document segmentation, then rectangles)</td><td>OpenCV (edges and bright areas)</td></tr>
 <tr><td>Straighten, light, looks</td><td>Core Image and the app's own code</td><td>OpenCV and the app's own code</td></tr>
-<tr><td>Read the text</td><td>Vision</td><td>Tesseract</td></tr>
-<tr><td>Write the PDF</td><td>Core Graphics</td><td>The app's own small PDF writer</td></tr>
+<tr><td>Open a PDF from Files</td><td>PDFKit</td><td>The system's PdfRenderer</td></tr>
+<tr><td>Read the text</td><td>Vision, every language it reads</td><td>Tesseract, seven languages in the app</td></tr>
+<tr><td>Write the PDF, the password</td><td>Core Graphics</td><td>The app's own small PDF writer</td></tr>
 <tr><td>Upload</td><td>URLSession, a background task</td><td>OkHttp, WorkManager</td></tr>
 </table></div>
 
 <h2 id="topics">The topics</h2>
 <div class="grid g2">
 <a class="box" href="pages/"><h3>From a photo to a clean page</h3><p>The page is found, straightened, and the light of the room is divided out, so the paper is white. Then the look.</p></a>
+<a class="box" href="import/"><h3>Files in, a scanner's look out</h3><p>PDFs and pictures from Files are cleaned and read like a scan. Look scanned makes any PDF look as if it came out of a scanner.</p></a>
 <a class="box" href="checks/"><h3>Checks, cards and books</h3><p>Pages that may be blurry or taken twice are marked. Two sides of a card go on one page; a book spread becomes two.</p></a>
 <a class="box" href="text/"><h3>The text and the name</h3><p>The text is read on the phone and the file is named by its date and its largest words.</p></a>
-<a class="box" href="pdf/"><h3>The PDF</h3><p>A plain PDF: the page images and an invisible layer of text. Pages of black and white are stored as 1-bit images.</p></a>
+<a class="box" href="pdf/"><h3>The PDF</h3><p>A plain PDF: the page images and an invisible layer of text. Pages of black and white are stored as 1-bit images. A password if you want one.</p></a>
 <a class="box" href="places/"><h3>Places and uploads</h3><p>Save on the phone, share, or upload to a WebDAV folder. Uploads wait in a queue and are tried again.</p></a>
+<a class="box" href="fast/"><h3>The fast path</h3><p>Save in one tap to the last place. Start a scan from the icon, Siri or a Quick Settings tile.</p></a>
 <a class="box" href="architecture/"><h3>Privacy and how it is built</h3><p>No server, no account. Two native apps that share a written spec, not code.</p></a>
 </div>
 
 <h2 id="spec">Where the rules are written</h2>
-<p>What both apps must do the same way is written down once, in <a href="https://github.com/andiwand/quire/blob/main/spec/README.md"><code>spec/</code></a>, one file per topic: the screens, the looks, the checks, the names, the PDF, the places. A change there is made in both apps. These pages explain the same rules in fewer words.</p>
+<p>What both apps must do the same way is written down once, in <a href="https://github.com/andiwand/quire/blob/main/spec/README.md"><code>spec/</code></a>, one file per topic: the screens, the looks, the checks, cards and books, the files imported and the look of a scanner, the names, the PDF, the places, the fast path. A change there is made in both apps. These pages explain the same rules in fewer words.</p>
 <div class="pn"><a class="n" href="pages/"><small>Next</small>From a photo to a clean page</a></div>
 </main>
 </div>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The fast path · Open Scanner</title>
+<meta name="description" content="For people who scan often into the same place. Save in one tap, and start a scan from outside the app.">
+<meta name="theme-color" content="#F2F2F4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta property="og:title" content="The fast path · Open Scanner"><meta property="og:description" content="For people who scan often into the same place. Save in one tap, and start a scan from outside the app."><meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/quire/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+</head><body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><div class="wrap"><a class="br" href="../../"><svg width="30" height="30" aria-hidden="true"><use href="#S-icon"/></svg>Open Scanner</a>
+<div class="ln"><a href="../../docs/" aria-current="page">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire">Source</a><a class="cta" href="../../#get">Get the app</a></div></div></nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="S-icon" viewBox="0 0 100 100"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16A393"/><stop offset="1" stop-color="#0D7F72"/></linearGradient></defs><rect width="100" height="100" rx="23" fill="url(#sg)"/><use href="#S-glyph" width="100" height="100"/></symbol>
+<symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="dshell">
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../import/">Files, Look scanned</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../fast/" aria-current="page">The fast path</a><a href="../architecture/">Privacy and design</a></nav></aside>
+<main id="main" class="doc">
+<div class="eb">How it works</div><h1>The fast path</h1>
+<p class="lead">For people who scan often into the same place. Save in one tap, and start a scan from outside the app.</p>
+
+<h2 id="save">Save without asking</h2>
+<p>A Paperless "consume" folder or a Nextcloud inbox gets every scan, under the name the app suggests. For that, <b>Settings › Saving › Save without asking</b> skips the save sheet. It is off at first.</p>
+<ul>
+<li>When it is on, the primary button of <b>Pages</b> says <b>Save to</b> and the last place used (the phone, when none was used yet).</li>
+<li>A tap waits until the text is read ("Reading the text…" on the button), then saves at once with the suggested name (see <a href="../text/#name">the name</a>) and Look scanned as last chosen. Then <b>Saved</b>, as always.</li>
+<li>A small <b>Change…</b> next to it opens Name &amp; save as before, for a scan that should go elsewhere or get another name.</li>
+<li>On Android, while no folder on the phone was picked yet, the sheet opens as before: picking a folder needs you.</li>
+<li>Share is never used without asking: it needs you to pick an app. A password is never set without asking.</li>
+</ul>
+
+<h2 id="ways">Ways in</h2>
+<p>Each of these opens the app straight into the camera, or for Import into the photo picker, as if you had tapped Scan or Import on Home. Without a camera, they behave like Scan on Home: the app says so and offers to import photos.</p>
+<div class="tscroll"><table class="t">
+<tr><th></th><th>iPhone</th><th>Android</th></tr>
+<tr><td>A long press on the icon</td><td>Quick actions: <b>Scan</b>, <b>Import</b></td><td>App shortcuts: <b>Scan</b>, <b>Import</b></td></tr>
+<tr><td>Shortcuts and Siri</td><td>An App Intent, "Scan a document": in Shortcuts, Siri, Spotlight and on the Action button, with nothing to set up</td><td>—</td></tr>
+<tr><td>A control</td><td>Later</td><td>A Quick Settings tile: <b>Scan</b></td></tr>
+</table></div>
+<p>The tile works on a locked phone too: Android asks to unlock first, then the camera opens.</p>
+
+<h3 id="later">Control Center: later</h3>
+<p>A control in the iPhone's Control Center is planned. It needs an app extension, and an app extension needs its own App ID and provisioning profile. That waits until the app is signed for the App Store.</p>
+
+<p class="src">Code and rules: <a href="https://github.com/andiwand/quire/blob/main/spec/fast.md">fast.md</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/App/WaysIn.swift">WaysIn.swift</a>, <a href="https://github.com/andiwand/quire/blob/main/ios/Quire/Info.plist">Info.plist</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/FastSave.kt">FastSave.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/WayIn.kt">WayIn.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/kotlin/at/stefl/quire/ScanTileService.kt">ScanTileService.kt</a>, <a href="https://github.com/andiwand/quire/blob/main/android/app/src/main/res/xml/shortcuts.xml">shortcuts.xml</a>.</p>
+<div class="pn"><a class="p" href="../places/"><small>Before</small>Places and uploads</a><a class="n" href="../architecture/"><small>Next</small>Privacy and how it is built</a></div>
+</main>
+</div>
+<footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
+<a href="../../docs/">How it works</a><a href="../../help/">Help</a><a href="../../privacy/">Privacy</a><a href="https://github.com/andiwand/quire/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/quire">GitHub</a><a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a></div></footer>
+</body></html>

@@ -26,7 +26,7 @@ Two actions on **One page** (spec/flow.md), for ID cards and books.
 
 ## In two (books)
 
-- **Split in two** (on a page that was found, camera pages included, wider than high after its turn): the page becomes two
+- **Split in two** (on a page that was found, camera pages and pages of a PDF included, wider than high after its turn): the page becomes two
   pages, the left half and then the right half. Their corners are the halves of the page's
   corners, cut at the middle of the top and of the bottom edge, so each half can be adjusted with
   **Corners** like any page. Each half keeps the turn and look of the page.

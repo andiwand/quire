@@ -16,7 +16,7 @@
 <symbol id="S-glyph" viewBox="0 0 100 100"><rect x="34" y="22" width="40" height="52" rx="9" fill="#fff" opacity=".45" transform="rotate(8 54 48)"/><path d="M30 30a8 8 0 0 1 8-8h18l14 14v34a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z" fill="#fff"/><path d="M56 22v8a6 6 0 0 0 6 6h8" fill="#BFE6DF"/><path d="M38 52l6 6 12-12" fill="none" stroke="#0F8C7E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </defs></svg>
 <div class="dshell">
-<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../architecture/" aria-current="page">Privacy and design</a></nav></aside>
+<aside class="dside" aria-label="How it works"><b>How it works</b><nav><a href="../">Overview</a><a href="../pages/">The page</a><a href="../import/">Files, Look scanned</a><a href="../checks/">Checks, cards, books</a><a href="../text/">Text and names</a><a href="../pdf/">The PDF</a><a href="../places/">Places and uploads</a><a href="../fast/">The fast path</a><a href="../architecture/" aria-current="page">Privacy and design</a></nav></aside>
 <main id="main" class="doc">
 <div class="eb">How it works</div><h1>Privacy and how it is built</h1>
 <p class="lead">No server, no account. Two native apps that share a written spec, not code.</p>
@@ -26,7 +26,8 @@
 <li>No account, no server of ours, no analytics, no ads, no crash reports.</li>
 <li>Pages being worked on live in the app's own storage until they are saved or discarded. On Android, an unfinished scan comes back after the system closes the app.</li>
 <li>After saving, the PDF is where you saved it. The app keeps only a list of the recent names, no copies.</li>
-<li>Photos come through the system photo picker, which gives the app only the photos you pick.</li>
+<li>Photos come through the system photo picker, and files through the system's file picker. Both give the app only what you pick.</li>
+<li>The password of a PDF is used once, to encrypt it, and never kept.</li>
 </ul>
 <p>The <a href="../../privacy/">privacy policy</a> says the same in full.</p>
 
@@ -44,21 +45,21 @@
 <p>Why not one shared code base? A scanner lives on the camera, the image libraries and the text reader of its system. Native code gets the best of each: on iOS, VisionKit and Vision, which come with the phone; on Android, open libraries that work without Google Play services, so the app can be on F-Droid. A web app was ruled out: the camera, finding edges and reading text are too weak in a browser, and a scanner should not need a server to load its code from.</p>
 
 <h2 id="libraries">The libraries</h2>
-<p>The iPhone app uses only what comes with iOS: VisionKit, Vision, Core Image, Core Graphics, URLSession, the Network framework, BackgroundTasks and the Keychain. It has no other dependencies.</p>
+<p>The iPhone app uses only what comes with iOS: VisionKit, Vision, Core Image, Core Graphics, PDFKit, App Intents, URLSession, the Network framework, BackgroundTasks and the Keychain. It has no other dependencies.</p>
 <p>The Android app uses open libraries:</p>
 <div class="tscroll"><table class="t">
 <tr><th>Library</th><th>For</th><th>Licence</th></tr>
 <tr><td>Jetpack Compose, CameraX, WorkManager, DataStore</td><td>The screens, the camera, the upload queue, the settings</td><td>Apache 2.0</td></tr>
 <tr><td>OpenCV</td><td>Finding the page, straightening, the looks</td><td>Apache 2.0</td></tr>
 <tr><td>Tesseract (Tesseract4Android)</td><td>Reading the text</td><td>Apache 2.0</td></tr>
-<tr><td>tessdata_fast (English, German)</td><td>The models of the text reader</td><td>Apache 2.0</td></tr>
+<tr><td>tessdata_fast (English, German, French, Spanish, Italian, Portuguese, Dutch)</td><td>The models of the text reader</td><td>Apache 2.0</td></tr>
 <tr><td>OkHttp</td><td>WebDAV</td><td>Apache 2.0</td></tr>
 </table></div>
-<p>The PDF writer, the light, Auto, the checks and the names are the app's own code. Open Scanner itself is under the <a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a>.</p>
+<p>The PDF writer and its encryption, the light, Auto, the checks, the look of a scanner and the names are the app's own code; PDFs from Files are drawn with Android's own <code>PdfRenderer</code>. Open Scanner itself is under the <a href="https://github.com/andiwand/quire/blob/main/LICENSE">MIT licence</a>.</p>
 
 <h2 id="build">Build it yourself</h2>
 <p>The <a href="https://github.com/andiwand/quire">repository</a> has both apps. iOS: Xcode and XcodeGen, then <code>xcodegen generate</code> in <code>ios/</code>. Android: a JDK 17 or later and the Android SDK, then <code>./gradlew assembleDebug</code> in <code>android/</code>. What is planned next is in <a href="https://github.com/andiwand/quire/blob/main/PLAN.md">PLAN.md</a>.</p>
-<div class="pn"><a class="p" href="../places/"><small>Before</small>Places and uploads</a></div>
+<div class="pn"><a class="p" href="../fast/"><small>Before</small>The fast path</a></div>
 </main>
 </div>
 <footer><div class="wrap"><svg width="22" height="22" aria-hidden="true"><use href="#S-icon"/></svg><span><b style="color:var(--ink)">Open Scanner</b> · a Quire project</span><span class="sp"></span>
