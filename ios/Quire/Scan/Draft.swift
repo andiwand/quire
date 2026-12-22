@@ -347,8 +347,9 @@ final class Draft {
     // MARK: - The PDF
 
     /// The text is read at 2480 px whatever the size; only the page images follow it.
-    /// With `scanned`, each page gets the look of a scanner (ScannedLook) on top of its own.
-    func makePDF(title: String, version: String, size: FileSize, scanned: Bool = false) async -> Data {
+    /// With `scanned`, each page gets the look of a scanner (ScannedLook) on top of its own; with
+    /// a `password`, the PDF is encrypted.
+    func makePDF(title: String, version: String, size: FileSize, scanned: Bool = false, password: String? = nil) async -> Data {
         await waitForText()
         let jobs = pages.map { page in (render(page, maxSide: size.maxSide), text(of: page) ?? [], scanned ? page.id : nil) }
         let created = created
@@ -367,7 +368,7 @@ final class Draft {
                     return PDFPageInput(jpeg: jpeg, lines: lines)
                 }
             }
-            return PDFWriter.write(pages: inputs, title: title, version: version, created: created)
+            return PDFWriter.write(pages: inputs, title: title, version: version, created: created, password: password)
         }.value
     }
 }

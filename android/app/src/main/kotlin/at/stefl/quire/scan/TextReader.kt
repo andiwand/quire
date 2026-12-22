@@ -7,8 +7,8 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
 
 /**
- * OCR on the phone with Tesseract and the tessdata_fast models (eng, deu) of the app's assets. Not
- * thread-safe: the caller runs it on one thread.
+ * OCR on the phone with Tesseract and the tessdata_fast models of the app's assets
+ * ([Languages.ALL]). Not thread-safe: the caller runs it on one thread.
  */
 class TextReader(private val context: Context) {
     private var api: TessBaseAPI? = null
@@ -17,7 +17,7 @@ class TextReader(private val context: Context) {
     /** The lines of [page] (a straightened page in grey), with boxes in fractions of the page. */
     fun read(page: Bitmap, languageCodes: Set<String>): List<TextLine> {
         val codes = languageCodes.filter { it in AVAILABLE }.ifEmpty { listOf("eng") }.sorted()
-        val api = api(codes.joinToString("+"))
+        val api = api(codes)
         api.setImage(page)
         // Recognises the page; the lines are read from the iterator below.
         api.getUTF8Text()
@@ -49,9 +49,10 @@ class TextReader(private val context: Context) {
         api = null
     }
 
-    private fun api(languages: String): TessBaseAPI {
+    private fun api(codes: List<String>): TessBaseAPI {
+        val languages = codes.joinToString("+")
         api?.let { if (this.languages == languages) return it else it.recycle() }
-        val dataPath = installModels()
+        val dataPath = installModels(codes)
         val created = TessBaseAPI()
         check(created.init(dataPath.absolutePath, languages)) { "Tesseract did not start" }
         created.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
@@ -60,12 +61,15 @@ class TextReader(private val context: Context) {
         return created
     }
 
-    /** Tesseract reads its models from files: they are copied from the assets once per version. */
-    private fun installModels(): File {
+    /**
+     * Tesseract reads its models from files: the models of [codes] are copied from the assets once
+     * per version.
+     */
+    private fun installModels(codes: List<String>): File {
         val root = File(context.noBackupFilesDir, "ocr")
         val dir = File(root, "tessdata")
         dir.mkdirs()
-        for (code in AVAILABLE) {
+        for (code in codes) {
             val target = File(dir, "$code.traineddata")
             val size = context.assets.openFd("tessdata/$code.traineddata").use { it.length }
             if (target.length() == size) continue
@@ -77,7 +81,7 @@ class TextReader(private val context: Context) {
     }
 
     companion object {
-        /** The models in the app: English and German. */
-        val AVAILABLE = listOf("eng", "deu")
+        /** The models in the app. */
+        val AVAILABLE = Languages.ALL
     }
 }

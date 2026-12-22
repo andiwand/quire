@@ -14,12 +14,19 @@ struct NameSaveSheet: View {
     /// The height of the content, so that the sheet is as tall as it (no empty part below Save).
     @State private var height: CGFloat = 520
     @FocusState private var focused: Bool
+    /// Protect with a password: asked for each document, never kept (spec/pdf.md).
+    @State private var protect = false
+    @State private var password = ""
+    @State private var repeated = ""
 
     private var draft: Draft { flow.draft }
     private var lookScanned: Binding<Bool> {
         Binding(get: { model.settings.lookScanned }, set: { model.settings.lookScanned = $0 })
     }
     private var reading: Bool { model.settings.nameFromText && !draft.textRead }
+    /// Both password fields are filled in and the same; always true without a password.
+    private var passwordReady: Bool { !protect || (!password.isEmpty && password == repeated) }
+    private var passwordsDiffer: Bool { protect && !repeated.isEmpty && password != repeated }
 
     var body: some View {
         ScrollView {
@@ -64,6 +71,7 @@ struct NameSaveSheet: View {
                     .accessibilityIdentifier("look-scanned")
                 }
                 .padding(.top, 12)
+                passwordCard.padding(.top, 12)
                 if let failure {
                     Text(failure).font(.footnote).foregroundStyle(Color.danger).padding(.top, 12)
                 }
@@ -77,7 +85,7 @@ struct NameSaveSheet: View {
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(saving)
+                .disabled(saving || !passwordReady)
                 .padding(.top, 20)
             }
             .padding(.horizontal, 18)
@@ -142,6 +150,40 @@ struct NameSaveSheet: View {
                 .stroke(Color.teal, lineWidth: focused ? 2 : 1.5))
     }
 
+    private var passwordCard: some View {
+        Card {
+            Toggle(isOn: $protect.animation()) {
+                Text("Protect with a password").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+            }
+            .tint(Color.teal)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .accessibilityIdentifier("protect")
+            if protect {
+                RowDivider(inset: 14)
+                SecureField("Password", text: $password)
+                    .textContentType(.newPassword)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("password")
+                RowDivider(inset: 14)
+                SecureField("Repeat the password", text: $repeated)
+                    .textContentType(.newPassword)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("password-repeat")
+                if passwordsDiffer {
+                    Text("The passwords are not the same.")
+                        .font(.caption)
+                        .foregroundStyle(Color.danger)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 10)
+                }
+            }
+        }
+        .disabled(saving)
+    }
+
     private func row(_ place: Destination) -> some View {
         Button {
             destination = place
@@ -195,7 +237,7 @@ struct NameSaveSheet: View {
                 await draft.waitForText()
                 suggest()
             }
-            let outcome = await model.save(draft, name: name, to: destination)
+            let outcome = await model.save(draft, name: name, to: destination, password: protect ? password : nil)
             saving = false
             if case .failed(let message) = outcome {
                 failure = message

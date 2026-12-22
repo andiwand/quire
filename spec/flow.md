@@ -51,7 +51,9 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
    another**, **Done**.
 10. **Settings**: Places (each place, **Add a place**), Scanning (Look for new scans: Colour /
     Grey / B&W; File size: Small / Standard / Best, see pdf.md; Take the photo by itself: on, Android only, because the camera of iOS has its own
-    switch), Text (Languages: English, German), Names (Name from
+    switch), Text (Languages: on iOS every language the system reads, on Android English, German,
+    French, Spanish, Italian, Portuguese and Dutch; at first the language of the phone if it is
+    one of them, and English), Names (Name from
     the text: on), About (the version, Help → the website, Privacy, Source code, MIT licence).
 11. **Add a place**: the kind (**Nextcloud**, **ownCloud**, **WebDAV**), then the address, the user,
     the app password, the folder; **Check and add** (see places.md), then "Connected". The same

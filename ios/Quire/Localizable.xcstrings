@@ -203,9 +203,6 @@
     "Done" : {
 
     },
-    "English" : {
-
-    },
     "Everything is uploaded." : {
 
     },
@@ -230,13 +227,22 @@
     "Folder “%@” made." : {
 
     },
+    "Password" : {
+
+    },
+    "Protect with a password" : {
+
+    },
+    "Repeat the password" : {
+
+    },
+    "The passwords are not the same." : {
+
+    },
     "from PDFs" : {
 
     },
     "From photos" : {
-
-    },
-    "German" : {
 
     },
     "Good afternoon" : {

@@ -78,12 +78,22 @@ struct PDFPageInput: Sendable {
 enum PDFWriter {
     static let longSide: CGFloat = 842
 
-    static func write(pages: [PDFPageInput], title: String, version: String, created: Date) -> Data {
+    /// With a `password`, the PDF is encrypted (spec/pdf.md): the password opens it, and printing
+    /// and copying are allowed once it is open. The password is not kept anywhere.
+    static func write(pages: [PDFPageInput], title: String, version: String, created: Date, password: String? = nil) -> Data {
         let format = UIGraphicsPDFRendererFormat()
-        format.documentInfo = [
+        var info: [String: Any] = [
             kCGPDFContextTitle as String: title,
             kCGPDFContextCreator as String: "Open Scanner",
         ]
+        if let password, !password.isEmpty {
+            info[kCGPDFContextUserPassword as String] = password
+            info[kCGPDFContextOwnerPassword as String] = password
+            info[kCGPDFContextAllowsPrinting as String] = true
+            info[kCGPDFContextAllowsCopying as String] = true
+            info[kCGPDFContextEncryptionKeyLength as String] = 128
+        }
+        format.documentInfo = info
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842), format: format)
         let data = renderer.pdfData { context in
             for page in pages {
@@ -97,7 +107,19 @@ enum PDFWriter {
                 for line in page.lines { drawInvisible(line, on: bounds, in: context.cgContext) }
             }
         }
+        guard password?.isEmpty ?? true else { return encryptedHeader(data) }
         return finish(data, title: title, version: version, created: created)
+    }
+
+    /// An encrypted PDF keeps the document information Core Graphics wrote (the title and the
+    /// creator, encrypted with the rest): an appended one would have to be encrypted with the
+    /// file's key. Only the header says 1.7.
+    private static func encryptedHeader(_ data: Data) -> Data {
+        var out = data
+        let header = Array("%PDF-1.".utf8)
+        guard out.count > header.count + 1, Array(out.prefix(header.count)) == header else { return data }
+        out[out.startIndex + header.count] = UInt8(ascii: "7")
+        return out
     }
 
     private static func cgImage(_ image: PDFPageInput.Image) -> CGImage? {

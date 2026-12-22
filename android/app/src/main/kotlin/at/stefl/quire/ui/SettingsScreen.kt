@@ -16,12 +16,14 @@ import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.stefl.quire.BuildConfig
 import at.stefl.quire.R
 import at.stefl.quire.places.PlaceKind
 import at.stefl.quire.scan.FileSize
+import at.stefl.quire.scan.Languages
 import at.stefl.quire.scan.Look
 import at.stefl.quire.store.Settings
 
@@ -141,9 +143,11 @@ fun SettingsScreen(
 
             SectionLabel(stringResource(R.string.text))
             QuireCard {
-                LanguageRow(stringResource(R.string.english), "eng", settings, onChange, onMessage)
-                RowDivider()
-                LanguageRow(stringResource(R.string.german), "deu", settings, onChange, onMessage)
+                val display = LocalConfiguration.current.locales[0]
+                Languages.ALL.forEachIndexed { i, code ->
+                    if (i > 0) RowDivider()
+                    LanguageRow(Languages.name(code, display), code, settings, onChange, onMessage)
+                }
             }
 
             SectionLabel(stringResource(R.string.names))

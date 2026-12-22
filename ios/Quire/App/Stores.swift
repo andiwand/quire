@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Vision
 
 /// The choices of the Settings screen, kept in the app's settings.
 @MainActor @Observable
@@ -19,26 +20,62 @@ final class Settings {
     /// Save on Pages saves at once to the place used last (spec/fast.md).
     var saveWithoutAsking: Bool { didSet { defaults.set(saveWithoutAsking, forKey: "saveWithoutAsking") } }
 
-    /// The languages offered, with their names.
-    static let readableLanguages: [(code: String, name: String)] = [
-        ("en-US", String(localized: "English")), ("de-DE", String(localized: "German")),
-    ]
+    /// The languages Vision reads (accurate, its current revision), as its codes.
+    static let supportedLanguages: [String] = {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.revision = VNRecognizeTextRequest.currentRevision
+        return (try? request.supportedRecognitionLanguages()) ?? ["en-US"]
+    }()
+
+    /// The languages offered, with their names in the user's language, by name.
+    static let readableLanguages: [(code: String, name: String)] =
+        supportedLanguages
+        .map { code in (code, Locale.current.localizedString(forIdentifier: code) ?? code) }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
         welcomeSeen = defaults.bool(forKey: "welcomeSeen")
         look = defaults.string(forKey: "look").flatMap(Look.init(rawValue:)) ?? .auto
         fileSize = defaults.string(forKey: "fileSize").flatMap(FileSize.init(rawValue:)) ?? .standard
-        languages = defaults.stringArray(forKey: "languages") ?? Self.defaultLanguages()
+        languages =
+            defaults.stringArray(forKey: "languages")
+            ?? Self.defaultLanguages(preferred: Locale.preferredLanguages, supported: Self.supportedLanguages)
         nameFromText = defaults.object(forKey: "nameFromText") as? Bool ?? true
         lastDestination = defaults.string(forKey: "lastDestination") ?? Destination.phone.key
         lookScanned = defaults.bool(forKey: "lookScanned")
         saveWithoutAsking = defaults.bool(forKey: "saveWithoutAsking")
     }
 
-    /// German and English, the phone's language first.
-    private static func defaultLanguages() -> [String] {
-        Locale.preferredLanguages.first?.hasPrefix("de") == true ? ["de-DE", "en-US"] : ["en-US", "de-DE"]
+    /// The first choice (spec/flow.md, Settings › Text): the phone's preferred languages that can
+    /// be read, in their order, then English.
+    static func defaultLanguages(preferred: [String], supported: [String]) -> [String] {
+        var chosen: [String] = []
+        for identifier in preferred {
+            if let code = match(identifier, in: supported), !chosen.contains(code) { chosen.append(code) }
+        }
+        if let english = match("en-US", in: supported), !chosen.contains(english) { chosen.append(english) }
+        return chosen.isEmpty ? Array(supported.prefix(1)) : chosen
+    }
+
+    /// The code of Vision for a language of the phone ("de-AT" is read as "de-DE", "zh-TW" as
+    /// "zh-Hant"): the same code, else the same language with the same script, preferring the same
+    /// region; nil when Vision does not read it.
+    static func match(_ identifier: String, in supported: [String]) -> String? {
+        let wanted = Locale.Language(identifier: identifier.replacingOccurrences(of: "_", with: "-"))
+        if let same = supported.first(where: { Locale.Language(identifier: $0) == wanted }) { return same }
+        guard let language = wanted.languageCode else { return nil }
+        func script(_ language: Locale.Language) -> Locale.Script? { Locale.Language(identifier: language.maximalIdentifier).script }
+        let wantedScript = script(wanted)
+        let candidates = supported.filter { code in
+            let candidate = Locale.Language(identifier: code)
+            guard candidate.languageCode == language else { return false }
+            let theirs = script(candidate)
+            return wantedScript == nil || theirs == nil || wantedScript == theirs
+        }
+        return candidates.first { Locale.Language(identifier: $0).region == wanted.region && wanted.region != nil }
+            ?? candidates.first
     }
 }
 

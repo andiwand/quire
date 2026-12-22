@@ -164,6 +164,11 @@
     <string name="pick_folder_text">Choose where on this phone the scans go, for example Documents › Open Scanner. The app asks only once; Settings can change it.</string>
     <string name="pick_folder_go">Choose</string>
     <string name="look_scanned">Look scanned</string>
+    <string name="protect_password">Protect with a password</string>
+    <string name="protect_password_more">The PDF opens only with it. The app does not keep it.</string>
+    <string name="pdf_password">Password</string>
+    <string name="pdf_password_again">Repeat the password</string>
+    <string name="passwords_differ">The passwords are not the same.</string>
     <string name="look_scanned_more">As if it came out of a scanner: slightly tilted, with toner and paper grain.</string>
     <string name="no_folder_picked">No folder was chosen. The scan is not saved yet.</string>
     <plurals name="save_pages">
@@ -198,8 +203,6 @@
     <string name="file_size_best">Best</string>
     <string name="auto_shot">Take the photo by itself</string>
     <string name="text">Text</string>
-    <string name="english">English</string>
-    <string name="german">German</string>
     <string name="names">Names</string>
     <string name="name_from_text">Name from the text</string>
     <string name="name_from_text_more">The date and the largest words on the first page.</string>

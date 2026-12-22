@@ -56,6 +56,39 @@ final class PDFTests: XCTestCase {
         XCTAssertEqual(date.timeIntervalSince1970, created.timeIntervalSince1970, accuracy: 1)
     }
 
+    func testAPasswordLocksThePDF() throws {
+        let pages = [
+            PDFPageInput(
+                jpeg: try drawnPage(),
+                lines: [TextLine(text: "Rechnung", box: CGRect(x: 0.08, y: 0.057, width: 0.3, height: 0.055))])
+        ]
+        let data = PDFWriter.write(pages: pages, title: "Locked", version: "1", created: .now, password: "geheim 42")
+        XCTAssertTrue(data.starts(with: Array("%PDF-1.7".utf8)))
+        let raw = String(decoding: data, as: UTF8.self)
+        XCTAssertTrue(raw.contains("/Encrypt"))
+        XCTAssertFalse(raw.contains("Rechnung"))
+
+        let document = try XCTUnwrap(PDFDocument(data: data))
+        XCTAssertTrue(document.isEncrypted)
+        XCTAssertTrue(document.isLocked)
+        XCTAssertFalse(document.unlock(withPassword: "falsch"))
+        XCTAssertTrue(document.isLocked)
+        XCTAssertTrue(document.unlock(withPassword: "geheim 42"))
+        XCTAssertFalse(document.isLocked)
+        XCTAssertEqual(document.pageCount, 1)
+        XCTAssertTrue(document.page(at: 0)?.string?.contains("Rechnung") ?? false)
+        XCTAssertTrue(document.allowsPrinting)
+        XCTAssertTrue(document.allowsCopying)
+        XCTAssertEqual(document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, "Locked")
+
+        // Without a password, nothing is encrypted.
+        let open = PDFWriter.write(pages: pages, title: "Open", version: "1", created: .now)
+        let plain = try XCTUnwrap(PDFDocument(data: open))
+        XCTAssertFalse(plain.isEncrypted)
+        XCTAssertFalse(plain.isLocked)
+        XCTAssertFalse(String(decoding: open, as: UTF8.self).contains("/Encrypt"))
+    }
+
     func testTheTextIsInvisible() throws {
         // A page with text only and no image draws nothing visible.
         let data = PDFWriter.write(

@@ -173,6 +173,18 @@ class QuireModel(
     var saving by mutableStateOf(false)
         private set
 
+    /**
+     * Protect with a password (Name & save, spec/pdf.md): for this document only. The password is
+     * never kept: not in the saved state, and gone with the document.
+     */
+    var protect by mutableStateOf(false)
+    var password by mutableStateOf("")
+    var passwordAgain by mutableStateOf("")
+
+    /** The password the PDF gets, or null: not protected (or not typed the same twice). */
+    val chosenPassword: String?
+        get() = password.takeIf { protect && it.isNotEmpty() && it == passwordAgain }
+
     /** A document given to the share sheet: done when an app is picked, else it stays. */
     private var sharing: Pair<List<Page>, SavedResult>? = null
 
@@ -661,6 +673,9 @@ class QuireModel(
         saveSheet = false
         typedName = null
         sharing = null
+        protect = false
+        password = ""
+        passwordAgain = ""
     }
 
     // The text and the name.
@@ -801,8 +816,11 @@ class QuireModel(
         if (target == null) saveSheet = true else save(typedName, target)
     }
 
-    /** Saves the document as [typedName], or (null) as the suggested name once the text is read. */
-    fun save(typedName: String?, target: Target) {
+    /**
+     * Saves the document as [typedName], or (null) as the suggested name once the text is read;
+     * with a [password], the PDF is encrypted (spec/pdf.md).
+     */
+    fun save(typedName: String?, target: Target, password: String? = null) {
         if (saving || pages.isEmpty() || demo) return
         saving = true
         val document = pages.toList()
@@ -829,6 +847,7 @@ class QuireModel(
                             PdfInfo(name, BuildConfig.VERSION_NAME, ZonedDateTime.now(clock)),
                             out,
                             scanned = settings.value.lookScanned,
+                            password = password,
                         )
                     }
                 }

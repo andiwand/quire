@@ -55,10 +55,18 @@ object PdfWriter {
 
     /**
      * Writes a PDF of [count] pages to [out]. [page] makes each page when it is written, so only
-     * one page is in memory at a time.
+     * one page is in memory at a time. With a [password], the PDF is encrypted with AES
+     * (spec/pdf.md): the password opens it; printing and copying are allowed once open.
      */
-    fun write(count: Int, info: PdfInfo, out: OutputStream, page: (Int) -> PdfPage) {
-        val pdf = Objects(out)
+    fun write(
+        count: Int,
+        info: PdfInfo,
+        out: OutputStream,
+        password: String? = null,
+        page: (Int) -> PdfPage,
+    ) {
+        val security = password?.let { PdfSecurity(it) }
+        val pdf = Objects(out, security)
         // The numbers of the objects are fixed up front: 1 catalog, 2 pages, 3 font, 4 info, then
         // three per page (the page, its content, its image).
         val pageIds = List(count) { 5 + it * 3 }
@@ -73,11 +81,19 @@ object PdfWriter {
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         )
         val date = "D:" + info.created.format(PDF_DATE) + offset(info.created)
+        // The strings of the metadata are encrypted with the key of their object.
+        val dateString =
+            if (security == null) "($date)"
+            else hex(security.encrypt(4, date.toByteArray(Charsets.ISO_8859_1)))
+        fun text(s: String): String {
+            val bytes = TEXT_BOM + s.toByteArray(Charsets.UTF_16BE)
+            return hex(security?.encrypt(4, bytes) ?: bytes)
+        }
         pdf.add(
             4,
             "<< /Title ${text(info.title)} /Creator ${text("Open Scanner")} " +
-                "/Producer ${text("Open Scanner ${info.version}")} /CreationDate ($date) " +
-                "/ModDate ($date) >>",
+                "/Producer ${text("Open Scanner ${info.version}")} /CreationDate $dateString " +
+                "/ModDate $dateString >>",
         )
         for ((i, id) in pageIds.withIndex()) {
             val page = page(i)
@@ -112,6 +128,7 @@ object PdfWriter {
                     )
             }
         }
+        if (security != null) pdf.addEncrypt(5 + count * 3, security.dictionary)
         pdf.finish(root = 1, info = 4)
     }
 
@@ -197,9 +214,12 @@ object PdfWriter {
         return out.toByteArray()
     }
 
-    /** A text string for the metadata: UTF-16BE with its byte order mark, as hex. */
-    private fun text(s: String): String =
-        "<FEFF" + s.toByteArray(Charsets.UTF_16BE).joinToString("") { "%02X".format(it) } + ">"
+    /** The byte order mark of a text string (UTF-16BE). */
+    private val TEXT_BOM = byteArrayOf(0xfe.toByte(), 0xff.toByte())
+
+    /** A PDF string of [bytes] as hex. */
+    internal fun hex(bytes: ByteArray): String =
+        "<" + bytes.joinToString("") { "%02X".format(it) } + ">"
 
     /**
      * The width of a WinAnsi character in Helvetica (1/1000 em). Accented letters take the width of
@@ -366,9 +386,16 @@ object PdfWriter {
      * The objects of the file, written as they are added (in the order of their numbers), then the
      * cross-reference table.
      */
-    private class Objects(target: OutputStream) {
+    private class Objects(target: OutputStream, private val security: PdfSecurity?) {
         private val out = CountingStream(target).apply { write(HEADER) }
         private val offsets = mutableListOf<Int>()
+        private var encrypt: Int? = null
+
+        /** Adds the encryption dictionary; it is the last object and is not encrypted itself. */
+        fun addEncrypt(id: Int, dictionary: String) {
+            add(id, dictionary)
+            encrypt = id
+        }
 
         fun add(id: Int, dictionary: String) {
             begin(id)
@@ -376,7 +403,8 @@ object PdfWriter {
             end()
         }
 
-        fun addStream(id: Int, entries: String, data: ByteArray) {
+        fun addStream(id: Int, entries: String, plain: ByteArray) {
+            val data = security?.encrypt(id, plain) ?: plain
             begin(id)
             out.write(
                 "<< $entries /Length ${data.size} >>\nstream\n".toByteArray(Charsets.ISO_8859_1)
@@ -395,12 +423,15 @@ object PdfWriter {
         private fun end() = out.write("\nendobj\n".toByteArray(Charsets.ISO_8859_1))
 
         fun finish(root: Int, info: Int) {
+            val encryption =
+                if (security == null) ""
+                else " /Encrypt $encrypt 0 R /ID [${hex(security.id)} ${hex(security.id)}]"
             val size = offsets.size + 1
             val xref = out.count
             val table = StringBuilder("xref\n0 $size\n0000000000 65535 f \n")
             for (offset in offsets) table.append("%010d 00000 n \n".format(offset))
             table.append(
-                "trailer\n<< /Size $size /Root $root 0 R /Info $info 0 R >>\n" +
+                "trailer\n<< /Size $size /Root $root 0 R /Info $info 0 R$encryption >>\n" +
                     "startxref\n$xref\n%EOF\n"
             )
             out.write(table.toString().toByteArray(Charsets.ISO_8859_1))

@@ -5,6 +5,8 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- Protect a PDF with a password (iOS and Android).
+- More languages for the text: every language the phone reads on iOS; French, Spanish, Italian, Portuguese and Dutch added on Android; the phone's language first.
 - Save without asking: one tap saves to the last place with the suggested name (iOS and Android).
 - Quick ways in: shortcuts on the app icon, Shortcuts and Siri on iOS, a Quick Settings tile on Android.
 - Import PDFs and pictures from Files; each page is cleaned and read like a scan (iOS and Android).

@@ -203,8 +203,8 @@ class Scanner(context: Context, private val workDir: File) {
     /**
      * Writes the PDF of [pages] in [looks], the look of each (Auto already picked); [texts] has the
      * text of each page by [Page.textKey]; [scanned]: the look of a scanner on each page
-     * (spec/scanned.md). One page is made at a time, so a long document does not hold all its
-     * pictures.
+     * (spec/scanned.md); [password]: the PDF is encrypted (spec/pdf.md). One page is made at a
+     * time, so a long document does not hold all its pictures.
      */
     fun writePdf(
         pages: List<Page>,
@@ -214,8 +214,9 @@ class Scanner(context: Context, private val workDir: File) {
         info: PdfInfo,
         out: OutputStream,
         scanned: Boolean = false,
+        password: String? = null,
     ) =
-        PdfWriter.write(pages.size, info, out) { i ->
+        PdfWriter.write(pages.size, info, out, password) { i ->
             val page = pages[i]
             val image =
                 PageRenderer.image(

@@ -3,7 +3,9 @@ package at.stefl.quire.store
 import at.stefl.quire.places.Place
 import at.stefl.quire.places.PlaceKind
 import at.stefl.quire.scan.FileSize
+import at.stefl.quire.scan.Languages
 import at.stefl.quire.scan.Look
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -56,7 +58,11 @@ data class Settings(
     val lookScanned: Boolean = false,
     /** Save without asking (spec/fast.md): Pages saves at once to the last place. */
     val saveWithoutAsking: Boolean = false,
-    val languages: Set<String> = setOf("eng", "deu"),
+    /**
+     * The languages of the text: at first the language of the phone if the app has it, and English
+     * (spec/flow.md); a stored choice stays.
+     */
+    val languages: Set<String> = Languages.initial(Locale.getDefault()),
     val nameFromText: Boolean = true,
     val places: List<Place> = emptyList(),
     /** The folder on the phone (a tree URI of the Storage Access Framework) and its name. */
@@ -105,9 +111,12 @@ data class Settings(
                 lookScanned = o.optBoolean("lookScanned", defaults.lookScanned),
                 saveWithoutAsking = o.optBoolean("saveWithoutAsking", defaults.saveWithoutAsking),
                 languages =
-                    o.optJSONArray("languages")?.let { a ->
-                        List(a.length()) { a.getString(it) }.toSet()
-                    } ?: defaults.languages,
+                    Languages.chosen(
+                        o.optJSONArray("languages")?.let { a ->
+                            List(a.length()) { a.getString(it) }
+                        },
+                        Locale.getDefault(),
+                    ),
                 nameFromText = o.optBoolean("nameFromText", defaults.nameFromText),
                 places = o.optJSONArray("places").objects().map(::place),
                 phoneFolder = o.optStringOrNull("phoneFolder"),

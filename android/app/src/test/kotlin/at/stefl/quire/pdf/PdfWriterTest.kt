@@ -10,9 +10,12 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import javax.imageio.ImageIO
 import org.apache.pdfbox.Loader
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,7 +57,7 @@ class PdfWriterTest {
                         pages.size,
                         PdfInfo("2026-12-21 Wien Energie", "1.0.0", created),
                         it,
-                        pages::get,
+                        page = pages::get,
                     )
                 }
                 .toByteArray()
@@ -220,6 +223,103 @@ class PdfWriterTest {
                 val expected = if (ink(x, y)) 0 else 255
                 assertEquals("pixel $x, $y", expected, read.getRGB(x, y) and 0xff)
             }
+        }
+    }
+
+    /** A PDF of a colour page with text and a 1-bit page, protected with [password] (or not). */
+    private fun twoPages(password: String?): ByteArray {
+        val colour = page(listOf(TextLine("Rechnung für Strom (Jänner)", 0.1f, 0.2f, 0.6f, 0.02f)))
+        val width = 11
+        val height = 3
+        val grey = ByteArray(width * height) { 255.toByte() }
+        grey[0] = 0
+        grey[2 * width + 10] = 0
+        val (w, h) = PdfWriter.pageSize(width, height)
+        val bits =
+            PdfPage(
+                PdfWriter.packBits(grey, width, height),
+                width,
+                height,
+                PdfImage.BITS,
+                w,
+                h,
+                emptyList(),
+            )
+        val pages = listOf(colour, bits)
+        return ByteArrayOutputStream()
+            .also {
+                PdfWriter.write(
+                    pages.size,
+                    PdfInfo("2026-12-21 Strom Jänner", "1.0.0", created),
+                    it,
+                    password,
+                    pages::get,
+                )
+            }
+            .toByteArray()
+    }
+
+    @Test
+    fun aPasswordProtectsThePdf() {
+        val bytes = twoPages("Geheim 1")
+        val raw = String(bytes, Charsets.ISO_8859_1)
+        // Neither the text nor the title can be read without the password.
+        assertFalse("Rechnung" in raw)
+        assertFalse("Strom" in raw)
+        assertTrue("/AESV2" in raw)
+        assertThrows(InvalidPasswordException::class.java) { Loader.loadPDF(bytes).close() }
+        assertThrows(InvalidPasswordException::class.java) {
+            Loader.loadPDF(bytes, "geheim 1").close()
+        }
+
+        Loader.loadPDF(bytes, "Geheim 1").use { document ->
+            assertTrue(document.isEncrypted)
+            assertEquals(4, document.encryption.revision)
+            assertEquals(128, document.encryption.length)
+            val permissions = document.currentAccessPermission
+            assertTrue(permissions.canPrint())
+            assertTrue(permissions.canExtractContent())
+            assertFalse(permissions.isOwnerPermission)
+            assertEquals("2026-12-21 Strom Jänner", document.documentInformation.title)
+            assertEquals("Open Scanner 1.0.0", document.documentInformation.producer)
+            assertEquals(
+                2026,
+                document.documentInformation.creationDate.get(java.util.Calendar.YEAR),
+            )
+
+            val stripper = PDFTextStripper()
+            stripper.startPage = 1
+            stripper.endPage = 1
+            assertTrue("Rechnung für Strom (Jänner)" in stripper.getText(document))
+
+            fun image(index: Int): PDImageXObject {
+                val resources = document.getPage(index).resources
+                return resources.getXObject(resources.xObjectNames.first()) as PDImageXObject
+            }
+            val jpeg = image(0).image
+            assertEquals(620, jpeg.width)
+            // White paper, and the dark bar of the drawing.
+            assertTrue((jpeg.getRGB(5, 5) and 0xff) > 240)
+            assertTrue((jpeg.getRGB(200, 95) and 0xff) < 100)
+            val bits = image(1)
+            assertEquals(1, bits.bitsPerComponent)
+            val read = bits.image
+            assertEquals(0, read.getRGB(0, 0) and 0xff)
+            assertEquals(255, read.getRGB(1, 0) and 0xff)
+            assertEquals(0, read.getRGB(10, 2) and 0xff)
+        }
+    }
+
+    @Test
+    fun withoutAPasswordThePdfIsNotEncrypted() {
+        val bytes = twoPages(null)
+        val raw = String(bytes, Charsets.ISO_8859_1)
+        assertFalse("/Encrypt" in raw)
+        assertFalse("/ID" in raw)
+        Loader.loadPDF(bytes).use { document ->
+            assertFalse(document.isEncrypted)
+            assertEquals("2026-12-21 Strom Jänner", document.documentInformation.title)
+            assertTrue("Rechnung für Strom (Jänner)" in PDFTextStripper().getText(document))
         }
     }
 

@@ -150,17 +150,18 @@ final class AppModel {
     }
 
     /// Saves without asking: waits for the text, then saves with the suggested name to the place
-    /// used last, with Look scanned as last chosen.
+    /// used last, with Look scanned as last chosen. It never sets a password.
     func saveWithoutAsking(_ draft: Draft) async -> SaveOutcome {
         await draft.waitForText()
         return await save(draft, name: suggestedName(for: draft), to: quickDestination)
     }
 
-    /// Writes the PDF and sends it where the user chose.
-    func save(_ draft: Draft, name: String, to destination: Destination) async -> SaveOutcome {
+    /// Writes the PDF and sends it where the user chose. A `password` encrypts it; it is not kept,
+    /// and the upload queue keeps the encrypted PDF.
+    func save(_ draft: Draft, name: String, to destination: Destination, password: String? = nil) async -> SaveOutcome {
         let cleaned = DocumentName.clean(name)
         let name = cleaned.isEmpty ? DocumentName.suggest(date: draft.created, lines: nil, calendar: calendar) : cleaned
-        let pdf = await draft.makePDF(title: name, version: Self.version, size: settings.fileSize, scanned: settings.lookScanned)
+        let pdf = await draft.makePDF(title: name, version: Self.version, size: settings.fileSize, scanned: settings.lookScanned, password: password)
         let pages = draft.pages.count
         let searchable = draft.pages.contains { !(draft.text(of: $0) ?? []).isEmpty }
         switch destination {

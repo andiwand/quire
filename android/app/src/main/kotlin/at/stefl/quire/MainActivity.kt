@@ -150,6 +150,9 @@ private fun QuireRoot(model: QuireModel) {
     // picker. The name to save is kept until then.
     var askFolder by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingSave by rememberSaveable { mutableStateOf<String?>(null) }
+    // A save waiting for the folder was protected: if Android closed the app meanwhile, the
+    // password is gone, and the sheet asks again instead of saving without it.
+    var pendingProtected by rememberSaveable { mutableStateOf(false) }
     // The page that a photo picked in the camera replaces.
     var retakeFor by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -176,10 +179,14 @@ private fun QuireRoot(model: QuireModel) {
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
             if (tree != null) model.setPhoneFolder(tree)
             pendingSave?.let { name ->
-                if (tree != null) model.save(name, Target.Phone)
-                else model.say(R.string.no_folder_picked)
+                when {
+                    tree == null -> model.say(R.string.no_folder_picked)
+                    pendingProtected && model.chosenPassword == null -> model.saveSheet = true
+                    else -> model.save(name, Target.Phone, model.chosenPassword)
+                }
             }
             pendingSave = null
+            pendingProtected = false
         }
 
     fun start(intent: Intent) {
@@ -292,12 +299,24 @@ private fun QuireRoot(model: QuireModel) {
                 pageCount = model.pages.size,
                 saving = model.saving,
                 onLookScanned = { on -> model.updateSettings { it.copy(lookScanned = on) } },
+                protect = model.protect,
+                onProtect = { on ->
+                    model.protect = on
+                    if (!on) {
+                        model.password = ""
+                        model.passwordAgain = ""
+                    }
+                },
+                password = model.password,
+                onPassword = { model.password = it },
+                passwordAgain = model.passwordAgain,
+                onPasswordAgain = { model.passwordAgain = it },
                 onDismiss = { model.saveSheet = false },
                 onSave = { name, target ->
                     if (target == Target.Phone && model.needsPhoneFolder()) {
                         askFolder = name
                     } else {
-                        model.save(name, target)
+                        model.save(name, target, model.chosenPassword)
                     }
                 },
             )
@@ -312,6 +331,7 @@ private fun QuireRoot(model: QuireModel) {
                         onClick = {
                             askFolder = null
                             pendingSave = name
+                            pendingProtected = model.protect
                             pickFolder.launch(DOCUMENTS)
                         }
                     ) {

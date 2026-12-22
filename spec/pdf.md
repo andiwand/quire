@@ -20,7 +20,14 @@
   (render mode 3), scaled horizontally to fill the box, so selection and search match the image.
 - Metadata: Title = the name without `.pdf`, Creator = "Open Scanner", Producer = "Open Scanner
   <version>", creation date = the time of saving.
-- PDF 1.7. PDF/A is an open question (PLAN.md).
+- PDF 1.7. PDF/A is later (PLAN.md): it needs every font embedded, also for the invisible text,
+  which Core Graphics on iOS cannot do; it would need our own writer on iOS.
+- **A password** (Name & save: **Protect with a password**, off, a password field and a second one
+  to repeat it): the PDF is encrypted with **AES** (128-bit at least; Android writes the standard
+  security handler revision 4 with AESV2, iOS what Core Graphics writes with a user password).
+  The password opens the PDF; printing and copying are allowed once open. It is never kept by the
+  app, and it is asked for each document (it is not remembered). Save without asking (fast.md)
+  never sets one.
 
 iOS writes it with Core Graphics (`UIGraphicsPDFRenderer`, `setTextDrawingMode(.invisible)`).
 Android writes it with its own small writer (`PdfWriter`): JPEG images as `DCTDecode`, the text
