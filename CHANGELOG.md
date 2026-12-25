@@ -5,6 +5,8 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+- Adjust corners: the loupe stays out of the way of the finger (Android), and shows black beyond the photo on every side (iOS and Android).
+
 ## iOS 0.2.0 (2026-12-22)
 
 - Pages from a PDF are never marked as blurry; an unreadable PDF says so (iOS and Android).

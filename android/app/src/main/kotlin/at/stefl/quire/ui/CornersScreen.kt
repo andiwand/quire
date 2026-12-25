@@ -197,7 +197,10 @@ fun CornersScreen(
     }
 }
 
-/** The loupe: the photo under the finger, larger, in a circle at the top of the picture. */
+/**
+ * The loupe: the photo under the finger, larger, in a circle in the top corner away from the
+ * finger. Beyond the photo it is black on every side.
+ */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLoupe(
     image: ImageBitmap,
     fit: Rect,
@@ -205,16 +208,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLoupe(
 ) {
     val radius = 52.dp.toPx()
     val zoom = 2.5f
-    // The loupe sits above the finger, or below it near the top.
-    val center =
-        Offset(
-            at.x.coerceIn(radius, size.width - radius),
-            if (at.y > radius * 3) at.y - radius * 2f else at.y + radius * 2f,
-        )
-    val scale = fit.width / image.width
-    val srcSide = radius * 2 / zoom / scale
-    val srcX = ((at.x - fit.left) / scale - srcSide / 2)
-    val srcY = ((at.y - fit.top) / scale - srcSide / 2)
+    val inset = radius + 8.dp.toPx()
+    val center = Offset(if (at.x < fit.center.x) size.width - inset else inset, inset)
+    // The whole photo, enlarged and moved so that the corner is in the middle; the circle clips it.
+    val origin = center - (at - fit.topLeft) * zoom
     val circle = Path().apply { addOval(Rect(center, radius)) }
     clipPath(circle) {
         drawRect(
@@ -224,19 +221,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLoupe(
         )
         drawImage(
             image,
-            srcOffset =
-                IntOffset(
-                    srcX.roundToInt().coerceIn(0, image.width - 1),
-                    srcY.roundToInt().coerceIn(0, image.height - 1),
-                ),
-            srcSize =
-                IntSize(
-                    srcSide.roundToInt().coerceIn(1, image.width),
-                    srcSide.roundToInt().coerceIn(1, image.height),
-                ),
-            dstOffset =
-                IntOffset((center.x - radius).roundToInt(), (center.y - radius).roundToInt()),
-            dstSize = IntSize((radius * 2).roundToInt(), (radius * 2).roundToInt()),
+            dstOffset = IntOffset(origin.x.roundToInt(), origin.y.roundToInt()),
+            dstSize = IntSize((fit.width * zoom).roundToInt(), (fit.height * zoom).roundToInt()),
         )
     }
     drawCircle(Color.White, radius, center, style = Stroke(3.dp.toPx()))

@@ -28,7 +28,8 @@ The design has the pictures: `design/2026-12-21-open-scanner-design-soft.html`, 
    and clean it. A photo with no page found is kept whole (marked "Kept as is"); with the look
    Colour it keeps its colours. A tap adjusts the corners; a photo can be removed. The button counts
    every photo ("Add 4 pages"). Then **Pages**. Leaving with photos asks "Discard these photos?".
-5. **Adjust corners**: four round handles on the photo, a loupe while dragging; **Detect again**
+5. **Adjust corners**: four round handles on the photo, a loupe while dragging (in the top corner
+   away from the finger, black beyond the photo); **Detect again**
    (finds the page again, with a spinner while it looks), **Whole photo** (Android), **Done**.
    VoiceOver and TalkBack can move each corner.
 6. **Pages**: the document being made. A grid of pages (2 columns, 3 on a tablet), drag to reorder

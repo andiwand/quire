@@ -121,6 +121,8 @@ struct CornersView: View {
             .frame(width: size.width * zoom, height: size.height * zoom)
             .offset(x: diameter / 2 - point.x * size.width * zoom, y: diameter / 2 - point.y * size.height * zoom)
             .frame(width: diameter, height: diameter, alignment: .topLeading)
+            // Beyond the photo: black, not the picture behind the loupe.
+            .background(Color.black)
             .clipShape(Circle())
             .overlay {
                 Image(systemName: "plus").font(.system(size: 14, weight: .light)).foregroundStyle(Color.teal)
