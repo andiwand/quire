@@ -5,6 +5,12 @@ What changed for people who use Quire, newest first. Each platform is released o
 
 ## Unreleased
 
+## iOS 0.2.1 (2026-12-27)
+
+- Adjust corners: the loupe shows black beyond the photo on every side (iOS and Android).
+
+## Android 0.2.1 (2026-12-27)
+
 - Adjust corners: the loupe stays out of the way of the finger (Android), and shows black beyond the photo on every side (iOS and Android).
 
 ## iOS 0.2.0 (2026-12-22)
